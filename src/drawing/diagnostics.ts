@@ -1,6 +1,6 @@
 import {evaluateDimension} from './dimensions/engine';
 import type {Diagnostic,DrawingContext,DrawingDocument} from './types';
-import {emptyContext,resolveField,resolveStyle,plainText} from './model';
+import {emptyContext,resolveField,resolveStyle,plainText,resolveDrawingBomPosition} from './model';
 import {layoutText} from './layout';
 export function diagnoseDrawing(doc:DrawingDocument,context:DrawingContext=emptyContext):Diagnostic[]{
  const result:Diagnostic[]=[];
@@ -21,6 +21,7 @@ export function diagnoseDrawing(doc:DrawingDocument,context:DrawingContext=empty
   for(const p of paragraphs)for(const run of p.runs)if(run.field&&resolveField(run.field,doc,{...context,sheetId:sheet.id}).broken)add('broken-field','Источник поля недоступен: '+run.field.key,'error');
   for(const leader of entity.leaders??[]){if(leader.attachment?.entityId&&!ids.has(leader.attachment.entityId)||leader.attachment?.modelItemId&&!modelIds.has(leader.attachment.modelItemId))add('broken-leader','Опора выноски недоступна','error');if(leader.shape==='spline')add('spline-backend','Сплайновая выноска требует геометрического backend');}
   if(entity.reference){const ref=entity.reference;const valid=ref.kind==='model'?modelIds.has(ref.targetId):ref.kind==='sheet'?doc.sheets.some(s=>s.id===ref.targetId):ids.has(ref.targetId);if(!valid)add('broken-reference','Цель ссылки недоступна','error');}
+  if(entity.bomPosition&&!resolveDrawingBomPosition(entity,doc))add('broken-bom-position','Строка спецификации для позиционного обозначения недоступна','error');
   if(entity.annotation?.sourceId&&!ids.has(entity.annotation.sourceId)&&!modelIds.has(entity.annotation.sourceId))add('broken-annotation-source',entity.dimension?.frozen?'Исходный объект снимка недоступен; используется явно зафиксированное значение':'Источник обозначения недоступен',entity.dimension?.frozen?'info':'error');
   if(entity.annotation&&['hole','thread','bend'].includes(entity.annotation.type)&&entity.annotation.fields.mode!=='manual')add('unsupported-derived-annotation','Нет данных точного CAD-элемента для вычисленного обозначения','error');
   if(plainText(entity,doc,context).includes('\ufffd'))add('replacement-character','Найден символ замены Unicode; проверьте кодировку');

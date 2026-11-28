@@ -26,15 +26,16 @@ export function createAssemblyBomTable(
     ...(nameCounts.get(row.name)!>1 ? [row.sourceBodyId] : []),
     ...(row.available ? [] : ['Исходное тело недоступно']),
   ].join('\n');
+  entity.bom = {rows:rows.map(({sourceBodyId},index) => ({sourceBodyId,position:String(index+1)}))};
   entity.rows = [
-    ['Деталь','Количество','Размещение'],
-    ...rows.map(row => [
-      part(row),
+    ['Поз.','Деталь','Количество','Размещение'],
+    ...rows.map((row,index) => [
+      String(index+1),part(row),
       String(row.quantity),locations(row),
     ]),
   ].map(row => row.map(textParagraphs));
   // Native tables assign the same height to all rows. Use the tallest wrapped cell.
-  const cellWidth = entity.width / 3 - 2;
+  const cellWidth = entity.width / 4 - 2;
   let rowHeight = 8;
   let tooWide = false;
   for (const row of entity.rows) {
