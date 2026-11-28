@@ -157,7 +157,7 @@ function validateBomMetadata(entity:DrawingEntity,path:string):void {
   if(entity.kind!=='table'||entity.bomPosition!==undefined)fail(path,'BOM metadata requires a table');
   const bom=object(entity.bom,path+'.bom');keys(bom,['rows'],path+'.bom');
   const rows=array(bom.rows,path+'.bom.rows',100),ids:string[]=[];
-  if(!rows.length||entity.rows?.length!==rows.length+1||entity.rows.some(row=>row.length!==4))fail(path,'BOM rows do not match table');
+  if(entity.rows?.length!==rows.length+1||entity.rows.some(row=>row.length!==4))fail(path,'BOM rows do not match table');
   for(const [index,raw] of rows.entries()){
    const row=object(raw,path+'.bom.rows');keys(row,['sourceBodyId','position'],path+'.bom.rows');
    string(row.sourceBodyId,path+'.bom.sourceBodyId',true);

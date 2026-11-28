@@ -1,7 +1,7 @@
 import {AssemblyBomBalloonDialog} from './AssemblyBomBalloonDialog';
 import {BOM_BALLOON_TITLE,createAssemblyBomBalloon} from './assemblyBomBalloon';
 import type {AssemblyBomRow} from '../documents/assemblyBom';
-import {createAssemblyBomTable} from './assemblyBomTable';
+import {createAssemblyBomTable,refreshAssemblyBomTable} from './assemblyBomTable';
 import {useEffect,useRef,useState} from 'react';
 import type {Diagnostic,DrawingCommandInput,DrawingContext,DrawingDocument,DrawingEntity,Point2} from './types';
 import {activeDrawingSheet,cloneDrawing,createTextEntity,drawingId,geometryLineEndpoints,plainText,validateDrawingDocument} from './model';
@@ -22,6 +22,8 @@ import {defaultDimensionDefinition} from './dimensions/defaults';
 import {saveDimension} from './dimensions/operations';
 export type DrawingWorkspaceProps={assemblyBom?:readonly AssemblyBomRow[];document:DrawingDocument;context:DrawingContext;selection:string[];onSelect:(ids:string[])=>void;onChange:(doc:DrawingDocument,label:string)=>void;onUndo:()=>void;onRedo:()=>void;historyCount:number;futureCount:number};
 type Edit={command:string;entity:DrawingEntity;selection:string[]};
+type BomRefresh={tableId:string;document:DrawingDocument;rows:readonly AssemblyBomRow[]};
+const EMPTY_BOM:readonly AssemblyBomRow[]=[];
 type Files='text'|'dxf'|'json'|'ocr'|'outlines'|'table';
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 const unavailable:Record<string,string>={'TXT-050':'Нет топологических данных отверстий, резьбы и сгибов. Ручные инженерные обозначения доступны в соседних командах.','TXT-091':'Не подключён движок распознавания SHX-геометрии PDF. Доступны импорт текстового DXF и OCR растровых изображений.'};
@@ -31,9 +33,10 @@ const readOnly=new Set(['TXT-073','TXT-082','TXT-094','TXT-095']);
 
 /** All mutations cross the validated document hook once; editors operate on detached drafts. */
 export function DrawingWorkspace(props:DrawingWorkspaceProps){
- const {document:doc,context,selection,onSelect,onChange,onUndo,onRedo,historyCount,futureCount,assemblyBom=[]}=props;
+ const {document:doc,context,selection,onSelect,onChange,onUndo,onRedo,historyCount,futureCount,assemblyBom=EMPTY_BOM}=props;
  const root=useRef<HTMLDivElement>(null),file=useRef<HTMLInputElement>(null),fileMode=useRef<Files>('text');
  const [toolMode,setToolMode]=useState<'text'|'dimensions'>('text'),[dimensionRequest,setDimensionRequest]=useState(0),[dimensionEdit,setDimensionEdit]=useState<string|undefined>(),[geometryEdit,setGeometryEdit]=useState<DrawingEntity|null>(null);
+ const [bomRefresh,setBomRefresh]=useState<BomRefresh>();
  const [bomBalloonDialog,setBomBalloonDialog]=useState(false);
  const [bomBalloonPlacement,setBomBalloonPlacement]=useState<{
   reference:NonNullable<DrawingEntity['bomPosition']>;sheetId:string;
@@ -48,21 +51,38 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const controller=useRef<AbortController|null>(null);
  const sheet=activeDrawingSheet(doc);
  const selected=sheet.entities.filter(e=>selection.includes(e.id));
- const bomTables=sheet.entities.filter(entity=>entity.bom);
+ const bomTables=sheet.entities.filter(entity=>entity.bom?.rows.length);
+ const selectedBom=selected.length===1&&selected[0].bom?selected[0]:undefined;
+ const refreshStale=!!bomRefresh&&(bomRefresh.document!==doc||bomRefresh.rows!==assemblyBom);
  const activeBomPlacement=bomBalloonPlacement?.sheetId===sheet.id?bomBalloonPlacement:undefined;
- useEffect(()=>{setBomBalloonPlacement(undefined);setBomBalloonDialog(false);},[sheet.id]);
+ useEffect(()=>{setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);},[sheet.id]);
  const svg=()=>{const element=root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]');if(!element)throw new Error('Лист ещё не отрисован');return element;};
  const commit=(next:DrawingDocument,label:string,ids=selection)=>{if(!alive.current||latest.current!==doc)return;const validated=validateDrawingDocument(next);onChange(validated,label);onSelect(ids);setStatus(label);setError('');};
  const fail=(reason:unknown)=>setError(reason instanceof Error?reason.message:String(reason));
+ const reportBomOverflow=(entityId:string,exceedsSheet:boolean)=>setReport(previous=>[
+  ...previous.filter(item=>item.entityId!==entityId||item.code!=='assembly-bom-overflow'),
+  ...(exceedsSheet?[{severity:'warning' as const,code:'assembly-bom-overflow',entityId,
+   message:'Спецификация содержит текст или строки за пределами таблицы или листа. Скорректируйте размер и размещение перед печатью.'}]:[]),
+ ]);
  const insertAssemblyBom=()=>{
   try {
    const {entity,exceedsSheet}=createAssemblyBomTable(doc,assemblyBom);
    const next=cloneDrawing(doc);
    activeDrawingSheet(next).entities.push(entity);
    commit(next,'Добавлена спецификация сборки',[entity.id]);
-   setReport(exceedsSheet?[{severity:'warning',code:'assembly-bom-overflow',entityId:entity.id,
-    message:'Спецификация содержит текст или строки за пределами таблицы или листа. Скорректируйте размер и размещение перед печатью.'}]:[]);
+   reportBomOverflow(entity.id,exceedsSheet);
   } catch(e) {fail(e);}
+ };
+ const refreshBom=()=>{
+  if(!bomRefresh||refreshStale)return;
+  try {
+   const {entity,exceedsSheet}=refreshAssemblyBomTable(doc,bomRefresh.tableId,bomRefresh.rows);
+   const next=cloneDrawing(doc);
+   activeDrawingSheet(next).entities=sheet.entities.map(item=>item.id===entity.id?entity:item);
+   commit(next,'Обновлена спецификация сборки',[entity.id]);
+   reportBomOverflow(entity.id,exceedsSheet);
+   setBomRefresh(undefined);
+  }catch(error){fail(error);setBomRefresh(undefined);}
  };
  const placeBomBalloon=(point:Point2)=>{
   if(!activeBomPlacement)return;
@@ -158,7 +178,11 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    {drawingCommandGroups.map(group=><section key={group.id} data-drawing-group={group.id}><h3>{group.label}</h3>{group.commands.filter(filtered).map(definition=>{const reason=blockReason(definition);return <button key={definition.id} type="button" data-drawing-command={definition.id} aria-label={`${definition.id} ${definition.label}`} disabled={busy||Boolean(reason)} title={reason??definition.description} onClick={()=>open(definition.id)}><TechnicalIcon kind={definition.icon} size={18}/><span>{definition.label}<small>{definition.id}</small></span>{unavailable[definition.id]&&<span aria-label="Недоступно">⊘</span>}</button>})}</section>)}
   </div><div hidden={toolMode!=='dimensions'}><DimensionTools document={doc} selection={selection} onSelect={onSelect} onChange={(next,label,ids)=>commit(next,label,ids)} onError={fail} onExport={type=>{if(type==='svg')exportSvg();else if(type==='dxf')exportDxf();else void exportPdf()}} onImport={()=>chooseFile('json')} onUndo={onUndo} onRedo={onRedo} openRequest={dimensionRequest} editEntityId={dimensionEdit} onEditorClose={()=>setDimensionEdit(undefined)}/></div></aside>
   <section className="drawing-studio"><div className="drawing-toolbar" aria-label="Команды листа">
-   <button onClick={()=>open('TXT-002')}>Текст</button><button onClick={()=>open('TXT-005')}>Выноска</button><button onClick={()=>open('TXT-007')}>Таблица</button><button onClick={insertAssemblyBom} disabled={busy||!assemblyBom.length} title={assemblyBom.length?'Вставить текущий снимок спецификации':'В сборке пока нет вхождений'}>Спецификация сборки</button><button disabled={busy||!bomTables.length||!!activeBomPlacement}
+   <button onClick={()=>open('TXT-002')}>Текст</button><button onClick={()=>open('TXT-005')}>Выноска</button><button onClick={()=>open('TXT-007')}>Таблица</button><button onClick={insertAssemblyBom} disabled={busy||!assemblyBom.length} title={assemblyBom.length?'Вставить текущий снимок спецификации':'В сборке пока нет вхождений'}>Спецификация сборки</button>
+   <button type="button" disabled={busy||!selectedBom||selectedBom.locked||!!activeBomPlacement}
+    onClick={()=>{if(selectedBom)setBomRefresh({tableId:selectedBom.id,document:doc,rows:assemblyBom});}}
+    title={selectedBom?.locked?'Разблокируйте выбранную спецификацию':selectedBom?'Обновить выбранный снимок из текущей сборки':'Выберите одну таблицу спецификации на текущем листе'}
+   >Обновить спецификацию</button><button disabled={busy||!bomTables.length||!!activeBomPlacement}
     title={bomTables.length?'Связать позицию со строкой на листе':'Вставьте спецификацию сборки на этот лист'}
     onClick={()=>setBomBalloonDialog(true)}>{BOM_BALLOON_TITLE}</button><button onClick={addReferenceLine}>Опорная линия</button><button onClick={()=>addRound()}>Окружность</button><button onClick={()=>addRound(true)}>Дуга</button><button onClick={()=>openDimension()}>Размеры</button><button onClick={addDimension} disabled={!selected.some(e=>e.geometry?.type==='line')}>Размер линии</button>
    <button onClick={onUndo} disabled={!historyCount}>Отменить чертёж</button><button onClick={onRedo} disabled={!futureCount}>Повторить чертёж</button><button onClick={duplicate} disabled={!selection.length}>Копия</button><button onClick={remove} disabled={!selection.length}>Удалить текст</button>
@@ -175,7 +199,14 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   </section>
   <input ref={file} type="file" hidden aria-label="Файл инструментария чертежа" onChange={e=>void handleFile(e)}/>
   {geometryEdit&&<GeometryEditor entity={geometryEdit} onCancel={()=>setGeometryEdit(null)} onConfirm={entity=>{try{const next=cloneDrawing(doc);activeDrawingSheet(next).entities=sheet.entities.map(e=>e.id===entity.id?entity:e);commit(next,'Изменена геометрия опоры',[entity.id]);setGeometryEdit(null)}catch(e){fail(e);throw e}}}/>}
-  {bomBalloonDialog&&<AssemblyBomBalloonDialog tables={bomTables} selectedTableId={selected.find(entity=>entity.bom)?.id}
+  {bomRefresh&&<Dialog open title="Обновить спецификацию" confirmLabel="Обновить" confirmDisabled={refreshStale||busy}
+    onCancel={()=>setBomRefresh(undefined)} onConfirm={refreshBom}>
+    <p>Данные текущей сборки заменят содержимое ячеек, включая ручные правки. Отмена сохранит текущую таблицу.</p>
+    <p>{bomRefresh.rows.length?'Существующие детали сохранят порядок, а новые добавятся в конец.':'Сборка пуста. После обновления в таблице останется заголовок.'}</p>
+    <p>Позиции пересчитываются. Выноска удалённой строки отобразит «?».</p>
+    {refreshStale&&<p role="alert">Сборка или чертёж изменились. Закройте диалог и повторите обновление.</p>}
+  </Dialog>}
+  {bomBalloonDialog&&<AssemblyBomBalloonDialog tables={bomTables} selectedTableId={selected.find(entity=>entity.bom?.rows.length)?.id}
     onCancel={()=>setBomBalloonDialog(false)} onChoose={reference=>{
      setBomBalloonDialog(false);setBomBalloonPlacement({reference,sheetId:sheet.id});
     }}/>}
