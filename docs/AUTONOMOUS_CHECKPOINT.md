@@ -79,8 +79,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - A position balloon refers to the BOM table and source body row on its own sheet. Native schema v23 stores the link. It is independent of the balloon pose and resolves to `?` if the source table is deleted. DXF exports the resolved current number as static text.
 - Production build, focused model and DXF tests, and the new Chromium workflow passed. Overall product readiness remains approximately 40%.
 
+## Refreshing drawing BOM snapshots
+
+- [PR #71](https://github.com/Do4ent/CADGUI/pull/71), branch `feat/refresh-drawing-bom`, worktree `/tmp/wt-refresh-drawing-bom`, head `17774b0`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46176901017) was in progress.
+- Explicit refresh preserves table identity, placement, format and the relative order of retained parts. It regenerates cells after confirmation and updates the positions resolved from surviving source IDs. Empty snapshots are valid and removed links show `?`. Refresh is one drawing history operation.
+- Core tests and the initial targeted Chromium suite passed. Exact-head build, local suite, and browser tests were underway. Product readiness remains approximately 40%.
+
 ## Resume
 
-Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before extending assembly drawings. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
+Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Inspect PR #71 at its latest head and merge only after review and successful CI. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
 
 The worktrees for this stage use `/tmp` because the workspace overlay ran out of space. Fresh installs can use `npm ci --cache /tmp/cadgui-npm-cache`. Restore a missing worktree from the remote branch using Git. Preserve uncommitted changes and inspect actual agent status when resuming.
