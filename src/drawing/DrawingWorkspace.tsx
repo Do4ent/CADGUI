@@ -179,9 +179,9 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   </div><div hidden={toolMode!=='dimensions'}><DimensionTools document={doc} selection={selection} onSelect={onSelect} onChange={(next,label,ids)=>commit(next,label,ids)} onError={fail} onExport={type=>{if(type==='svg')exportSvg();else if(type==='dxf')exportDxf();else void exportPdf()}} onImport={()=>chooseFile('json')} onUndo={onUndo} onRedo={onRedo} openRequest={dimensionRequest} editEntityId={dimensionEdit} onEditorClose={()=>setDimensionEdit(undefined)}/></div></aside>
   <section className="drawing-studio"><div className="drawing-toolbar" aria-label="Команды листа">
    <button onClick={()=>open('TXT-002')}>Текст</button><button onClick={()=>open('TXT-005')}>Выноска</button><button onClick={()=>open('TXT-007')}>Таблица</button><button onClick={insertAssemblyBom} disabled={busy||!assemblyBom.length} title={assemblyBom.length?'Вставить текущий снимок спецификации':'В сборке пока нет вхождений'}>Спецификация сборки</button>
-   <button type="button" disabled={busy||!selectedBom||!!activeBomPlacement}
+   <button type="button" disabled={busy||!selectedBom||selectedBom.locked||!!activeBomPlacement}
     onClick={()=>{if(selectedBom)setBomRefresh({tableId:selectedBom.id,document:doc,rows:assemblyBom});}}
-    title={selectedBom?'Обновить выбранный снимок из текущей сборки':'Выберите одну таблицу спецификации на текущем листе'}
+    title={selectedBom?.locked?'Разблокируйте выбранную спецификацию':selectedBom?'Обновить выбранный снимок из текущей сборки':'Выберите одну таблицу спецификации на текущем листе'}
    >Обновить спецификацию</button><button disabled={busy||!bomTables.length||!!activeBomPlacement}
     title={bomTables.length?'Связать позицию со строкой на листе':'Вставьте спецификацию сборки на этот лист'}
     onClick={()=>setBomBalloonDialog(true)}>{BOM_BALLOON_TITLE}</button><button onClick={addReferenceLine}>Опорная линия</button><button onClick={()=>addRound()}>Окружность</button><button onClick={()=>addRound(true)}>Дуга</button><button onClick={()=>openDimension()}>Размеры</button><button onClick={addDimension} disabled={!selected.some(e=>e.geometry?.type==='line')}>Размер линии</button>
