@@ -75,12 +75,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## Drawing positions linked to an assembly BOM
 
-- [PR #70](https://github.com/Do4ent/CADGUI/pull/70), branch `feat/bom-position-balloon-delivery`, worktree `/tmp/wt-bom-balloons-resume`, head `acf9dab`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46172848253) was in progress.
+- [PR #70](https://github.com/Do4ent/CADGUI/pull/70), branch `feat/bom-position-balloon-delivery`, worktree `/tmp/wt-bom-balloons-resume`, head `acf9dab`. It passed [full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46172848253) and merged as `e827adc`.
 - A position balloon refers to the BOM table and source body row on its own sheet. Native schema v23 stores the link. It is independent of the balloon pose and resolves to `?` if the source table is deleted. DXF exports the resolved current number as static text.
 - Production build, focused model and DXF tests, and the new Chromium workflow passed. Overall product readiness remains approximately 40%.
 
 ## Resume
 
-Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Inspect PR #70 at its current head. Merge only after independent review, focused acceptance and full CI pass. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
+Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before extending assembly drawings. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
 
 The worktrees for this stage use `/tmp` because the workspace overlay ran out of space. Fresh installs can use `npm ci --cache /tmp/cadgui-npm-cache`. Restore a missing worktree from the remote branch using Git. Preserve uncommitted changes and inspect actual agent status when resuming.
