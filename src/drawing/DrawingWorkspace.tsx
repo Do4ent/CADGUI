@@ -59,14 +59,18 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const svg=()=>{const element=root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]');if(!element)throw new Error('Лист ещё не отрисован');return element;};
  const commit=(next:DrawingDocument,label:string,ids=selection)=>{if(!alive.current||latest.current!==doc)return;const validated=validateDrawingDocument(next);onChange(validated,label);onSelect(ids);setStatus(label);setError('');};
  const fail=(reason:unknown)=>setError(reason instanceof Error?reason.message:String(reason));
+ const reportBomOverflow=(entityId:string,exceedsSheet:boolean)=>setReport(previous=>[
+  ...previous.filter(item=>item.entityId!==entityId||item.code!=='assembly-bom-overflow'),
+  ...(exceedsSheet?[{severity:'warning' as const,code:'assembly-bom-overflow',entityId,
+   message:'Спецификация содержит текст или строки за пределами таблицы или листа. Скорректируйте размер и размещение перед печатью.'}]:[]),
+ ]);
  const insertAssemblyBom=()=>{
   try {
    const {entity,exceedsSheet}=createAssemblyBomTable(doc,assemblyBom);
    const next=cloneDrawing(doc);
    activeDrawingSheet(next).entities.push(entity);
    commit(next,'Добавлена спецификация сборки',[entity.id]);
-   setReport(exceedsSheet?[{severity:'warning',code:'assembly-bom-overflow',entityId:entity.id,
-    message:'Спецификация содержит текст или строки за пределами таблицы или листа. Скорректируйте размер и размещение перед печатью.'}]:[]);
+   reportBomOverflow(entity.id,exceedsSheet);
   } catch(e) {fail(e);}
  };
  const refreshBom=()=>{
@@ -76,11 +80,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    const next=cloneDrawing(doc);
    activeDrawingSheet(next).entities=sheet.entities.map(item=>item.id===entity.id?entity:item);
    commit(next,'Обновлена спецификация сборки',[entity.id]);
-   setReport(previous=>[
-    ...previous.filter(item=>item.entityId!==entity.id||item.code!=='assembly-bom-overflow'),
-    ...(exceedsSheet?[{severity:'warning' as const,code:'assembly-bom-overflow',entityId:entity.id,
-     message:'Спецификация содержит текст или строки за пределами таблицы или листа. Скорректируйте размер и размещение перед печатью.'}]:[]),
-   ]);
+   reportBomOverflow(entity.id,exceedsSheet);
    setBomRefresh(undefined);
   }catch(error){fail(error);setBomRefresh(undefined);}
  };
