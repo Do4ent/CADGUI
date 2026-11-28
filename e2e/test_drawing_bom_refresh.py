@@ -53,7 +53,7 @@ def test_refresh_drawing_bom_reconciles_links_and_is_one_undo_step(page, tmp_pat
     expect(table).to_have_count(1)
 
     def place_balloon(part_name, point):
-        page.locator('button').get_by_text('Позиция спецификации', exact=True).click()
+        page.locator('button:text-is("Позиция спецификации")').click()
         dialog = page.get_by_role('dialog', name='Позиция спецификации', exact=True)
         picker = dialog.get_by_label('Строка спецификации', exact=True)
         option = picker.locator('option').filter(has_text=part_name)
