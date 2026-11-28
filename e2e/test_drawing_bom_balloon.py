@@ -79,7 +79,7 @@ def test_bom_balloon_placement_reopen_and_table_deletion_undo(page, tmp_path):
     assert bom_cells(snapshot)[0] == ['Поз.', 'Деталь', 'Количество', 'Размещение']
     assert bom_cells(snapshot)[2][:3] == ['2', 'Фланец', '1']
     assert position['bomPosition'] == {'tableId': snapshot['id'], 'sourceBodyId': 'balloon-flange'}
-    assert position['leaders'][0]['points'][-1] == pytest.approx(paper_point, abs=1)
+    assert position['leaders'][0]['points'][0] == pytest.approx(paper_point, abs=1)
     assert saved['assemblyInstances'] == document['assemblyInstances']
 
     page.evaluate('document.activeElement?.blur()')
