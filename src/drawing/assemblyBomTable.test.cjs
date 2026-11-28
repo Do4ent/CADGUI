@@ -75,6 +75,8 @@ sheet.entities[0] = empty.entity;
 assert.deepEqual(validateDrawingDocument(document).sheets[0].entities[0].bom.rows,[]);
 sheet.entities[0] = {...table, rotation:90, x:0};
 assert.equal(refreshAssemblyBomTable(document,table.id,rows).exceedsSheet,true);
+sheet.entities[0] = {...table, width:7};
+assert.equal(refreshAssemblyBomTable(document,table.id,rows).exceedsSheet,true);
 sheet.entities[0] = {...table, locked:true};
 assert.throws(()=>refreshAssemblyBomTable(document,table.id,rows),/незаблокированную/);
 assert.throws(()=>refreshAssemblyBomTable(document,'not-on-sheet',rows),/текущем листе/);

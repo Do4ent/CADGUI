@@ -63,10 +63,10 @@ function populateBomTable(
   // Native tables assign the same height to all rows. Use the tallest wrapped cell.
   const cellWidth = entity.width / 4 - 2;
   let rowHeight = 8;
-  let tooWide = false;
+  let tooWide = cellWidth <= 0;
   for (const row of entity.rows) {
     for (const paragraphs of row) {
-      const layout = layoutText({...entity,paragraphs,width:cellWidth,height:0},document);
+      const layout = layoutText({...entity,paragraphs,width:Math.max(1,cellWidth),height:0},document);
       rowHeight = Math.max(rowHeight,Math.ceil(layout.height + 1));
       tooWide ||= layout.overflow;
     }
