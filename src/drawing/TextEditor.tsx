@@ -144,7 +144,8 @@ export function TextEditor({entity, styles, onConfirm, onCancel, onApply}: TextE
   };
   const row = tableRows?.[rowIndex];
   const cell = row?.[cellIndex];
-  const plainCell = cell?.every(paragraph => Object.keys(paragraph).length === 1 &&
+  const positionCell = !!draft.bom && cellIndex===0;
+  const plainCell = !positionCell && cell?.every(paragraph => Object.keys(paragraph).length === 1 &&
     paragraph.runs.every(run => Object.keys(run).length === 1));
   const contentParagraphs = tableRows?.length ? tableRows.flat(2) : draft.paragraphs;
   const contentError = !contentParagraphs.some(paragraph => paragraph.runs.some(run => run.text.trim() || run.field || run.stack)) ? 'Введите текст: пустой объект не сохраняется' : undefined;
@@ -185,7 +186,7 @@ export function TextEditor({entity, styles, onConfirm, onCancel, onApply}: TextE
                 ? cells.map((paragraphs, c) => c === cellIndex ? replacement : paragraphs)
                 : cells));
             }}/>}</Field>}
-          {cell && !plainCell && <p>Ячейка содержит поля или форматирование и доступна для просмотра.</p>}
+          {cell && !plainCell && <p>{positionCell?'Номер позиции назначается автоматически.':'Ячейка содержит поля или форматирование и доступна для просмотра.'}</p>}
         </> : <>
         {draft.paragraphs.map((paragraph, index) => <section key={index} className="drawing-paragraph-editor">
           <Field label={`Абзац ${index + 1}`} icon="paragraph">{id => <textarea id={id} ref={element => {inputs.current[index] = element;}} rows={3} value={paragraphText(paragraph)} spellCheck

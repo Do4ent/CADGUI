@@ -1,7 +1,9 @@
+import {AssemblyBomBalloonDialog} from './AssemblyBomBalloonDialog';
+import {BOM_BALLOON_TITLE,createAssemblyBomBalloon} from './assemblyBomBalloon';
 import type {AssemblyBomRow} from '../documents/assemblyBom';
 import {createAssemblyBomTable} from './assemblyBomTable';
 import {useEffect,useRef,useState} from 'react';
-import type {Diagnostic,DrawingCommandInput,DrawingContext,DrawingDocument,DrawingEntity} from './types';
+import type {Diagnostic,DrawingCommandInput,DrawingContext,DrawingDocument,DrawingEntity,Point2} from './types';
 import {activeDrawingSheet,cloneDrawing,createTextEntity,drawingId,geometryLineEndpoints,plainText,validateDrawingDocument} from './model';
 import {executeDrawingCommand} from './operations';
 import {diagnoseDrawing} from './diagnostics';
@@ -32,6 +34,10 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const {document:doc,context,selection,onSelect,onChange,onUndo,onRedo,historyCount,futureCount,assemblyBom=[]}=props;
  const root=useRef<HTMLDivElement>(null),file=useRef<HTMLInputElement>(null),fileMode=useRef<Files>('text');
  const [toolMode,setToolMode]=useState<'text'|'dimensions'>('text'),[dimensionRequest,setDimensionRequest]=useState(0),[dimensionEdit,setDimensionEdit]=useState<string|undefined>(),[geometryEdit,setGeometryEdit]=useState<DrawingEntity|null>(null);
+ const [bomBalloonDialog,setBomBalloonDialog]=useState(false);
+ const [bomBalloonPlacement,setBomBalloonPlacement]=useState<{
+  reference:NonNullable<DrawingEntity['bomPosition']>;sheetId:string;
+ }>();
  const [query,setQuery]=useState(''),[command,setCommand]=useState<DrawingCommand|null>(null),[edit,setEdit]=useState<Edit|null>(null);
  const [error,setError]=useState(''),[status,setStatus]=useState('Готово'),[report,setReport]=useState<Diagnostic[]>([]),[reportText,setReportText]=useState('');
  const [busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[zoom,setZoom]=useState(.8),[preview,setPreview]=useState<string|null>(null);
@@ -42,6 +48,9 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const controller=useRef<AbortController|null>(null);
  const sheet=activeDrawingSheet(doc);
  const selected=sheet.entities.filter(e=>selection.includes(e.id));
+ const bomTables=sheet.entities.filter(entity=>entity.bom);
+ const activeBomPlacement=bomBalloonPlacement?.sheetId===sheet.id?bomBalloonPlacement:undefined;
+ useEffect(()=>{setBomBalloonPlacement(undefined);setBomBalloonDialog(false);},[sheet.id]);
  const svg=()=>{const element=root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]');if(!element)throw new Error('Лист ещё не отрисован');return element;};
  const commit=(next:DrawingDocument,label:string,ids=selection)=>{if(!alive.current||latest.current!==doc)return;const validated=validateDrawingDocument(next);onChange(validated,label);onSelect(ids);setStatus(label);setError('');};
  const fail=(reason:unknown)=>setError(reason instanceof Error?reason.message:String(reason));
@@ -55,6 +64,16 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     message:'Спецификация содержит текст или строки за пределами таблицы или листа. Скорректируйте размер и размещение перед печатью.'}]:[]);
   } catch(e) {fail(e);}
  };
+ const placeBomBalloon=(point:Point2)=>{
+  if(!activeBomPlacement)return;
+  try{
+   const entity=createAssemblyBomBalloon(doc,activeBomPlacement.reference,point);
+   const next=cloneDrawing(doc);
+   activeDrawingSheet(next).entities.push(entity);
+   commit(next,'Добавлена позиция спецификации',[entity.id]);
+   setBomBalloonPlacement(undefined);
+  }catch(error){fail(error);setBomBalloonPlacement(undefined);}
+ };
  const busyTask=async(task:()=>Promise<void>)=>{const request=++epoch.current;setBusy(true);setError('');try{await task();}catch(e){if(alive.current&&epoch.current===request)fail(e);}finally{if(alive.current&&epoch.current===request)setBusy(false);}};
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;epoch.current++;controller.current?.abort();}},[]);
  useEffect(()=>()=>{if(image)URL.revokeObjectURL(image)},[image]);
@@ -64,6 +83,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   if((event.ctrlKey||event.metaKey)&&['z','y'].includes(event.key.toLowerCase())){event.preventDefault();event.stopImmediatePropagation();event.key.toLowerCase()==='z'?onUndo():onRedo();return;}
   if(event.key==='Delete'&&selection.length){event.preventDefault();event.stopImmediatePropagation();remove();}
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='d'&&selection.length){event.preventDefault();event.stopImmediatePropagation();duplicate();}
+  if(event.key==='Escape'&&activeBomPlacement){event.preventDefault();event.stopImmediatePropagation();setBomBalloonPlacement(undefined);return;}
   if(event.key==='Escape'){onSelect([]);setCommand(null);setEdit(null);}
  };window.addEventListener('keydown',handler,true);return()=>window.removeEventListener('keydown',handler,true);});
  const remove=()=>{const next=cloneDrawing(doc);activeDrawingSheet(next).entities=sheet.entities.filter(e=>!selection.includes(e.id));commit(next,'Удалены объекты чертежа',[]);};
@@ -138,7 +158,9 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    {drawingCommandGroups.map(group=><section key={group.id} data-drawing-group={group.id}><h3>{group.label}</h3>{group.commands.filter(filtered).map(definition=>{const reason=blockReason(definition);return <button key={definition.id} type="button" data-drawing-command={definition.id} aria-label={`${definition.id} ${definition.label}`} disabled={busy||Boolean(reason)} title={reason??definition.description} onClick={()=>open(definition.id)}><TechnicalIcon kind={definition.icon} size={18}/><span>{definition.label}<small>{definition.id}</small></span>{unavailable[definition.id]&&<span aria-label="Недоступно">⊘</span>}</button>})}</section>)}
   </div><div hidden={toolMode!=='dimensions'}><DimensionTools document={doc} selection={selection} onSelect={onSelect} onChange={(next,label,ids)=>commit(next,label,ids)} onError={fail} onExport={type=>{if(type==='svg')exportSvg();else if(type==='dxf')exportDxf();else void exportPdf()}} onImport={()=>chooseFile('json')} onUndo={onUndo} onRedo={onRedo} openRequest={dimensionRequest} editEntityId={dimensionEdit} onEditorClose={()=>setDimensionEdit(undefined)}/></div></aside>
   <section className="drawing-studio"><div className="drawing-toolbar" aria-label="Команды листа">
-   <button onClick={()=>open('TXT-002')}>Текст</button><button onClick={()=>open('TXT-005')}>Выноска</button><button onClick={()=>open('TXT-007')}>Таблица</button><button onClick={insertAssemblyBom} disabled={busy||!assemblyBom.length} title={assemblyBom.length?'Вставить текущий снимок спецификации':'В сборке пока нет вхождений'}>Спецификация сборки</button><button onClick={addReferenceLine}>Опорная линия</button><button onClick={()=>addRound()}>Окружность</button><button onClick={()=>addRound(true)}>Дуга</button><button onClick={()=>openDimension()}>Размеры</button><button onClick={addDimension} disabled={!selected.some(e=>e.geometry?.type==='line')}>Размер линии</button>
+   <button onClick={()=>open('TXT-002')}>Текст</button><button onClick={()=>open('TXT-005')}>Выноска</button><button onClick={()=>open('TXT-007')}>Таблица</button><button onClick={insertAssemblyBom} disabled={busy||!assemblyBom.length} title={assemblyBom.length?'Вставить текущий снимок спецификации':'В сборке пока нет вхождений'}>Спецификация сборки</button><button disabled={busy||!bomTables.length||!!activeBomPlacement}
+    title={bomTables.length?'Связать позицию со строкой на листе':'Вставьте спецификацию сборки на этот лист'}
+    onClick={()=>setBomBalloonDialog(true)}>{BOM_BALLOON_TITLE}</button><button onClick={addReferenceLine}>Опорная линия</button><button onClick={()=>addRound()}>Окружность</button><button onClick={()=>addRound(true)}>Дуга</button><button onClick={()=>openDimension()}>Размеры</button><button onClick={addDimension} disabled={!selected.some(e=>e.geometry?.type==='line')}>Размер линии</button>
    <button onClick={onUndo} disabled={!historyCount}>Отменить чертёж</button><button onClick={onRedo} disabled={!futureCount}>Повторить чертёж</button><button onClick={duplicate} disabled={!selection.length}>Копия</button><button onClick={remove} disabled={!selection.length}>Удалить текст</button>
    <button onClick={exportSvg}>Экспорт SVG</button><button onClick={exportDxf}>Экспорт DXF</button><button onClick={()=>void exportPdf()} disabled={busy}>Экспорт PDF</button><button onClick={()=>chooseFile('dxf')}>Импорт DXF</button>
    <button onClick={()=>download(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}),'чертёж.json')}>JSON чертежа</button><button onClick={()=>chooseFile('json')}>Импорт чертежа JSON</button>
@@ -146,12 +168,17 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   <div className="drawing-sheet-tools"><label>Лист<select aria-label="Лист чертежа" value={doc.activeSheetId} onChange={e=>{commit({...doc,activeSheetId:e.target.value},'Выбран лист',[])}}>{doc.sheets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><button onClick={addSheet}>Добавить лист</button><label>Масштаб вида<input aria-label="Масштаб вида листа" type="number" min="0.01" step="0.1" value={sheet.scale} onChange={e=>{const n=Number(e.target.value);if(n>0&&Number.isFinite(n)){const next=cloneDrawing(doc);activeDrawingSheet(next).scale=n;commit(next,'Изменён масштаб вида')}}}/></label><label>Экран<select aria-label="Масштаб экрана" value={zoom} onChange={e=>setZoom(Number(e.target.value))}>{[.5,.8,1,1.5,2].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><span>мм · SVG-лист · {selection.length} выбрано</span></div>
   {error&&<div role="alert" className="drawing-error">{error}<button aria-label="Закрыть ошибку чертежа" onClick={()=>setError('')}>×</button></div>}
   {busy&&<div role="status">Обработка… {Math.round(progress*100)}% <button onClick={()=>controller.current?.abort()}>Отменить распознавание</button></div>}
-  <DrawingSheet document={doc} context={context} selection={selection} onSelect={onSelect} onChange={(next,label)=>{try{commit(next,label)}catch(e){fail(e)}}} onEdit={id=>{const entity=sheet.entities.find(e=>e.id===id);if(entity){if(entity.dimension||entity.annotation?.type==='dimension')openDimension(entity.id);else if(entity.kind==='geometry')setGeometryEdit(cloneDrawing(entity));else openEditor('TXT-003',entity)}}} zoom={zoom}/>
+  {activeBomPlacement&&<div role="status">Укажите точку выноски на листе <button type="button" onClick={()=>setBomBalloonPlacement(undefined)}>Отменить размещение</button></div>}
+  <DrawingSheet onPlace={activeBomPlacement?placeBomBalloon:undefined} document={doc} context={context} selection={selection} onSelect={onSelect} onChange={(next,label)=>{try{commit(next,label)}catch(e){fail(e)}}} onEdit={id=>{const entity=sheet.entities.find(e=>e.id===id);if(entity){if(entity.bomPosition){setStatus('Позиция связана со строкой спецификации');return;}if(entity.dimension||entity.annotation?.type==='dimension')openDimension(entity.id);else if(entity.kind==='geometry')setGeometryEdit(cloneDrawing(entity));else openEditor('TXT-003',entity)}}} zoom={zoom}/>
   <div role="status" className="drawing-status">{status} · Компоновка и метрики шрифтов приближённые; точное CAD-ядро не подключено.</div>
   <section role="region" aria-label="Проверка чертежа" className="drawing-reports"><button onClick={()=>setReport(diagnoseDrawing(doc,context))}>Проверить чертёж</button>{reportText&&<pre>{reportText}</pre>}{report.length>0?<ul>{report.map((item,i)=><li key={i} data-severity={item.severity}><button onClick={()=>{if(item.entityId)onSelect([item.entityId])}}>{item.message}</button></li>)}</ul>:<span>Замечаний в текущем отчёте нет</span>}</section>
   </section>
   <input ref={file} type="file" hidden aria-label="Файл инструментария чертежа" onChange={e=>void handleFile(e)}/>
   {geometryEdit&&<GeometryEditor entity={geometryEdit} onCancel={()=>setGeometryEdit(null)} onConfirm={entity=>{try{const next=cloneDrawing(doc);activeDrawingSheet(next).entities=sheet.entities.map(e=>e.id===entity.id?entity:e);commit(next,'Изменена геометрия опоры',[entity.id]);setGeometryEdit(null)}catch(e){fail(e);throw e}}}/>}
+  {bomBalloonDialog&&<AssemblyBomBalloonDialog tables={bomTables} selectedTableId={selected.find(entity=>entity.bom)?.id}
+    onCancel={()=>setBomBalloonDialog(false)} onChoose={reference=>{
+     setBomBalloonDialog(false);setBomBalloonPlacement({reference,sheetId:sheet.id});
+    }}/>}
   {edit&&<TextEditor entity={edit.entity} styles={doc.styles} onCancel={()=>setEdit(null)} onConfirm={entity=>{try{const result=executeDrawingCommand(doc,edit.selection,edit.command,{entity},context);commit(result.document,edit.command==='TXT-003'?'Изменён текст':'Добавлен текст',result.selection);setEdit(null)}catch(e){fail(e)}}}/>}
   {command&&<CommandDialog key={command.id} command={command} document={doc} selection={selection} context={context} onCancel={()=>setCommand(null)} onConfirm={input=>execute(command.id,input)}/>}
   {special&&<Dialog open title={special==='font'?'Шрифты чертежа':special==='spelling'?'Проверка орфографии':special==='native'?'Направление текста':special==='outlines'?(specialId==='TXT-089'?'Обмен DXF / DWG':'Текст в контуры'):'Распознавание и проверка текста'} onCancel={()=>{controller.current?.abort();epoch.current++;setBusy(false);setSpecial(null)}} onConfirm={confirmSpecial} confirmDisabled={busy||(special==='review'&&!recognized.trim())} confirmLabel={special==='ocr'?'Распознать':special==='review'?'Вставить проверенный текст':'ОК'}>
