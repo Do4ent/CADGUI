@@ -1,0 +1,45 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(
+ fs.readFileSync(file,'utf8'),
+ {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}},
+).outputText,file);
+
+const {createAssemblyBomTable}=require('./assemblyBomTable.ts');
+const {createAssemblyBomBalloon}=require('./assemblyBomBalloon.ts');
+const {createDrawingDocument,plainText,validateDrawingDocument}=require('./model.ts');
+const {diagnoseDrawing}=require('./diagnostics.ts');
+const {createDocument,validateDocument}=require('../documents/documentModel.ts');
+
+const drawing=createDrawingDocument();
+const snapshot=createAssemblyBomTable(drawing,[
+ {sourceBodyId:'a',name:'Вал',quantity:1,available:true,placements:[{path:[],quantity:1}]},
+ {sourceBodyId:'b',name:'Фланец',quantity:2,available:true,placements:[{path:[],quantity:2}]},
+]).entity;
+drawing.sheets[0].entities.push(snapshot);
+const reference={tableId:snapshot.id,sourceBodyId:'b'};
+const balloon=createAssemblyBomBalloon(drawing,reference,[297,210]);
+drawing.sheets[0].entities.push(balloon);
+assert.equal(plainText(balloon,drawing),'2');
+assert.ok(balloon.x>=0&&balloon.x+balloon.width<=297&&balloon.y>=0&&balloon.y+balloon.height<=210);
+assert.deepEqual(balloon.leaders[0].points[0],[297,210]);
+assert.throws(()=>createAssemblyBomBalloon(drawing,reference,[Infinity,0]),/точку/);
+assert.throws(()=>createAssemblyBomBalloon(drawing,{...reference,sourceBodyId:'lost'},[50,50]),/недоступна/);
+const native={...createDocument('bom','Assembly'),drawing};
+assert.equal(validateDocument(native).schemaVersion,23);
+assert.throws(()=>validateDocument({...native,schemaVersion:22}),/схему 23/);
+assert.equal(validateDocument({...native,drawing:createDrawingDocument(),schemaVersion:22}).schemaVersion,23);
+assert.deepEqual(validateDrawingDocument(JSON.parse(JSON.stringify(drawing))),drawing);
+
+const corrupt=structuredClone(drawing);
+corrupt.sheets[0].entities[0].rows[2][0][0].runs[0].text='88';
+assert.throws(()=>validateDrawingDocument(corrupt),/read-only/);
+const duplicate=structuredClone(drawing);
+duplicate.sheets[0].entities[0].bom.rows[1].sourceBodyId='a';
+assert.throws(()=>validateDrawingDocument(duplicate),/duplicate/i);
+
+const other=structuredClone(drawing);
+other.sheets.push({...other.sheets[0],id:'other',entities:[other.sheets[0].entities.shift()]});
+assert.equal(plainText(balloon,other),'?');
+assert.ok(diagnoseDrawing(other).some(item=>item.code==='broken-bom-position'));
+assert.equal(plainText(balloon,drawing),'2');
+console.log('PASS native BOM position validation, sheet scope, geometry and broken-link diagnostics');

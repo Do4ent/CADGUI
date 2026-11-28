@@ -24,17 +24,17 @@ const cellText = cell => cell.map(paragraph => paragraph.runs.map(run => run.tex
 assert.equal(snapshot.exceedsSheet,false);
 assert.deepEqual(document,original);
 assert.deepEqual(snapshot.entity.rows.map(row=>row.map(cellText)),[
-  ['Деталь','Количество','Размещение'],
-  ['Корпус','2','Корень сборки × 1\nКрышка / Узел × 1'],
-  ['Шток\nИсходное тело недоступно','1','Крышка × 1'],
+  ['Поз.','Деталь','Количество','Размещение'],
+  ['1','Корпус','2','Корень сборки × 1\nКрышка / Узел × 1'],
+  ['2','Шток\nИсходное тело недоступно','1','Крышка × 1'],
 ]);
 rows[0].quantity = 10;
-assert.equal(cellText(snapshot.entity.rows[1][1]),'2');
+assert.equal(cellText(snapshot.entity.rows[1][2]),'2');
 document.sheets[0].entities.push(snapshot.entity);
 assert.deepEqual(validateDrawingDocument(JSON.parse(JSON.stringify(document))),document);
 const distinguish = createAssemblyBomTable(document,[rows[0],{...rows[0],sourceBodyId:'same-name'}]);
-assert.equal(cellText(distinguish.entity.rows[1][0]),'Корпус\na');
-assert.equal(cellText(distinguish.entity.rows[2][0]),'Корпус\nsame-name');
+assert.equal(cellText(distinguish.entity.rows[1][1]),'Корпус\na');
+assert.equal(cellText(distinguish.entity.rows[2][1]),'Корпус\nsame-name');
 const manyRows = Array.from({length:100},()=>rows[0]);
 const tall = createAssemblyBomTable(document,manyRows);
 assert.ok(tall.exceedsSheet);

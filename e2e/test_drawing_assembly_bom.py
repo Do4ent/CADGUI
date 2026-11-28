@@ -66,10 +66,10 @@ def test_assembly_bom_inserts_snapshot_with_drawing_undo_and_reopen(page, tmp_pa
     (table,) = [entity for entity in active_sheet['entities'] if entity['name'] == 'Спецификация сборки']
     assert table['kind'] == 'table'
     header, row = bom_cells(table)
-    assert header == ['Деталь', 'Количество', 'Размещение']
-    assert row[:2] == ['Вал Ø10', '3']
-    assert 'Модуль / Привод × 2' in row[2]
-    assert 'Корень сборки × 1' in row[2]
+    assert header == ['Поз.', 'Деталь', 'Количество', 'Размещение']
+    assert row[:3] == ['1', 'Вал Ø10', '3']
+    assert 'Модуль / Привод × 2' in row[3]
+    assert 'Корень сборки × 1' in row[3]
     assert saved['assemblyInstances'] == model['assemblyInstances']
 
     page.evaluate('document.activeElement?.blur()')
@@ -104,6 +104,7 @@ def test_assembly_bom_inserts_snapshot_with_drawing_undo_and_reopen(page, tmp_pa
     row_picker.press('ArrowDown')
     expect(row_picker).to_have_value('1')
 
+    editor.get_by_label('Столбец таблицы', exact=True).press('ArrowDown')
     cell = editor.get_by_label('Текст ячейки', exact=True)
     expect(cell).to_have_value('Вал Ø10')
     cell.fill('Вал Ø12')
@@ -115,7 +116,7 @@ def test_assembly_bom_inserts_snapshot_with_drawing_undo_and_reopen(page, tmp_pa
         entity for current_sheet in edited['drawing']['sheets'] for entity in current_sheet['entities']
         if entity['id'] == table['id']
     ]
-    assert bom_cells(edited_table) == [header, ['Вал Ø12', *row[1:]]]
+    assert bom_cells(edited_table) == [header, ['1', 'Вал Ø12', *row[2:]]]
     assert edited['assemblyInstances'] == model['assemblyInstances']
 
     page.evaluate('document.activeElement?.blur()')
