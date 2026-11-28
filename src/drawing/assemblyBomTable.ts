@@ -66,7 +66,7 @@ function populateBomTable(
   let tooWide = cellWidth <= 0;
   for (const row of entity.rows) {
     for (const paragraphs of row) {
-      const layout = layoutText({...entity,paragraphs,width:Math.max(1,cellWidth),height:0},document);
+      const layout = layoutText({...entity,paragraphs,width:Math.max(1,cellWidth),height:0,columns:undefined},document);
       rowHeight = Math.max(rowHeight,Math.ceil(layout.height + 1));
       tooWide ||= layout.overflow;
     }
