@@ -94,6 +94,27 @@ def test_bom_balloon_placement_reopen_and_table_deletion_undo(page, tmp_path):
     expect(balloon).to_have_text('2')
     assert save_document(page, tmp_path, 'bom-balloon-reopened.json')['drawing'] == drawing
 
+    marker_bounds = balloon.bounding_box()
+    assert marker_bounds
+    start_x = marker_bounds['x'] + marker_bounds['width'] / 2
+    start_y = marker_bounds['y'] + marker_bounds['height'] / 2
+    page.mouse.move(start_x, start_y)
+    page.mouse.down()
+    page.mouse.move(start_x + 26, start_y + 18, steps=8)
+    page.mouse.up()
+    moved = save_document(page, tmp_path, 'bom-balloon-moved.json')
+    (moved_position,) = [
+        entity for current_sheet in moved['drawing']['sheets'] for entity in current_sheet['entities']
+        if entity['id'] == position['id']
+    ]
+    assert moved_position['x'] > position['x']
+    assert moved_position['y'] > position['y']
+    assert moved_position['bomPosition'] == position['bomPosition']
+    expect(balloon).to_have_text('2')
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    assert save_document(page, tmp_path, 'bom-balloon-move-undo.json')['drawing'] == drawing
+
     table.press('Space')
     page.get_by_role('button', name='Удалить текст', exact=True).click()
     expect(table).to_have_count(0)
