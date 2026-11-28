@@ -81,7 +81,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## Refreshing drawing BOM snapshots
 
-- [PR #71](https://github.com/Do4ent/CADGUI/pull/71), branch `feat/refresh-drawing-bom`, worktree `/tmp/wt-refresh-drawing-bom`, head `17774b0`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46176901017) was in progress.
+- [PR #71](https://github.com/Do4ent/CADGUI/pull/71), branch `feat/refresh-drawing-bom`, worktree `/tmp/wt-refresh-drawing-bom`, head `896000e`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46176995238) was in progress.
 - Explicit refresh preserves table identity, placement, format and the relative order of retained parts. It regenerates cells after confirmation and updates the positions resolved from surviving source IDs. Empty snapshots are valid and removed links show `?`. Refresh is one drawing history operation.
 - Core tests and the initial targeted Chromium suite passed. Exact-head build, local suite, and browser tests were underway. Product readiness remains approximately 40%.
 
