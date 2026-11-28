@@ -1,7 +1,8 @@
 import type {AssemblyBomRow} from '../documents/assemblyBom';
 import {layoutText} from './layout';
-import {activeDrawingSheet, createTextEntity, textParagraphs} from './model';
+import {activeDrawingSheet, cloneDrawing, createTextEntity, textParagraphs} from './model';
 import type {DrawingDocument, DrawingEntity} from './types';
+import {entityBounds} from './render/layout';
 
 export function createAssemblyBomTable(
   document: DrawingDocument, rows: readonly AssemblyBomRow[],
@@ -17,6 +18,31 @@ export function createAssemblyBomTable(
     width:Math.max(96,sheet.width-horizontalMargin*2),
     overrides:{height:3.5,scaleMode:'paper',anchor:'top-left',writingMode:'horizontal',visible:true,printable:true},
   });
+  return populateBomTable(document,entity,rows);
+}
+
+/** Refresh the selected native table in place, retaining its stable drawing ID. */
+export function refreshAssemblyBomTable(
+  document: DrawingDocument, tableId: string, rows: readonly AssemblyBomRow[],
+): {entity: DrawingEntity; exceedsSheet: boolean} {
+  const table = activeDrawingSheet(document).entities.find(entity => entity.id === tableId);
+  if (!table || table.kind !== 'table' || !table.bom || table.locked) {
+    throw Error('Выберите незаблокированную спецификацию на текущем листе.');
+  }
+  const current = new Map(rows.map(row => [row.sourceBodyId,row]));
+  const ordered: AssemblyBomRow[] = [];
+  for (const {sourceBodyId} of table.bom.rows) {
+    const row = current.get(sourceBodyId);
+    if (row) ordered.push(row);
+    current.delete(sourceBodyId);
+  }
+  ordered.push(...current.values());
+  return populateBomTable(document,cloneDrawing(table),ordered);
+}
+
+function populateBomTable(
+  document: DrawingDocument, entity: DrawingEntity, rows: readonly AssemblyBomRow[],
+): {entity: DrawingEntity; exceedsSheet: boolean} {
   const locations = (row: AssemblyBomRow) => row.placements.map(({path,quantity}) =>
     (path.length ? path.join(' / ') : 'Корень сборки') + ' × ' + quantity).join('\n');
   const nameCounts = new Map<string,number>();
@@ -46,5 +72,7 @@ export function createAssemblyBomTable(
     }
   }
   entity.height = rowHeight * entity.rows.length;
-  return {entity,exceedsSheet:tooWide || entity.x+entity.width>sheet.width || entity.y+entity.height>sheet.height};
+  const sheet = activeDrawingSheet(document);
+  const bounds = entityBounds(entity,document);
+  return {entity,exceedsSheet:tooWide || bounds.x<0 || bounds.y<0 || bounds.right>sheet.width || bounds.bottom>sheet.height};
 }
