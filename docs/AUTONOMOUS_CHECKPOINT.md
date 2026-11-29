@@ -93,12 +93,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## Removing hidden edges from assembly drawing views
 
-- [PR #73](https://github.com/Do4ent/CADGUI/pull/73), branch `feat/assembly-view-hidden-edges`, worktree `/tmp/wt-assembly-hidden`, head `8c77756`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46297736249) was in progress.
+- [PR #73](https://github.com/Do4ent/CADGUI/pull/73), branch `feat/assembly-view-hidden-edges`, worktree `/tmp/wt-assembly-hidden`, head `8c77756`. It passed [full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46297736249) and merged as `8a9d3d2`.
 - The optional mode removes the covered intervals of projected edges using tessellated triangle depth. It retains equal-depth edges, fails explicitly on complexity overflow, keeps the legacy all-edges default, and persists the selection in schema v25.
 - Pure and actual OCCT tests covered partial/complete overlap, foreground outlines and far-depth translation invariance. All 79 local suites, production build and four focused Chromium tests passed. Product readiness remains approximately 40%.
 
 ## Resume
 
-Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Inspect PR #73 on its current head. Merge only after same-head checks and review. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
+Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
 
 The worktrees for this stage use `/tmp` because the workspace overlay ran out of space. Fresh installs can use `npm ci --cache /tmp/cadgui-npm-cache`. Restore a missing worktree from the remote branch using Git. Preserve uncommitted changes and inspect actual agent status when resuming.
