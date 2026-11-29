@@ -14,7 +14,7 @@ from test_cuts import cut
 
 
 def model(document):
-    assert document['schemaVersion'] == 23
+    assert document['schemaVersion'] == 24
     return document['sketchModel']
 
 

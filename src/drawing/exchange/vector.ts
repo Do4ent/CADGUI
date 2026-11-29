@@ -36,6 +36,9 @@ export function exportDrawingDxf(doc:DrawingDocument,context:DrawingContext):Dxf
    try{const result=dimensionExportGeometry(entity,doc);for(const segment of result.segments)line(segment[0],segment[1]);const ds=entity.dimension.style,position=result.layout.text;text(result.layout.label,position.x,position.y,Math.max(1,result.layout.bounds.right-result.layout.bounds.x),position.rotation,{...style,height:ds.textHeight,fontFamily:ds.fontFamily,color:ds.color});if(result.approximated)warnings.add('Dimension arcs are tessellated to LINE segments with a 0.01mm target and a 2048-segment limit; filled arrowheads/masks become outlines.');}
    catch(error){text('⟦ошибка размера⟧',entity.x,entity.y,80,0,style);warnings.add('Dimension could not be evaluated: '+String(error));}
    warnings.add('Dimensions become static text and lines; DIMENSION semantics, associativity and exact text anchoring are not retained.');
+  }else if(entity.assemblyView){
+   for(const [a,b] of entity.assemblyView.paths)line(world(a),world(b));
+   warnings.add('Assembly drawing views become static projected lines.');
   }else if(entity.kind==='geometry'){
    if(entity.geometry?.type==='line'){const points=entity.geometry.points||[[0,0],[entity.width,entity.height]];for(let i=1;i<points.length;i++)line(world(points[i-1]),world(points[i]));}
    else if(entity.geometry?.type==='rect'){const points:Point2[]=[[0,0],[entity.width,0],[entity.width,entity.height],[0,entity.height],[0,0]];for(let i=1;i<points.length;i++)line(world(points[i-1]),world(points[i]));}
