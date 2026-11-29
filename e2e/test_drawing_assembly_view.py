@@ -87,7 +87,8 @@ def test_draw_exact_assembly_view_refresh_after_occurrence_motion(page, tmp_path
     expect(refresh).to_be_enabled()
     refresh.click()
     # The asynchronous rebuild preserves the selected entity and its anchor.
-    expect(refresh).to_be_enabled(timeout=120000)
+    expect(page.get_by_text('Обновлён вид сборки', exact=False)).to_be_visible(timeout=120000)
+    expect(refresh).to_be_enabled()
     refreshed = save_document(page, tmp_path, 'projection-refreshed.json')
     refreshed_view = saved_assembly_view(refreshed)
     assert refreshed_view['id'] == original_view['id']
