@@ -40,6 +40,11 @@ async function main() {
       assert.ok(hasSegment(hidden,0,y,1,y),'left portion remains visible');
       assert.ok(hasSegment(hidden,3,y,4,y),'right portion remains visible');
     }
+    const dashed=projectAssemblyDrawingEdges([rear,front],'front',1,'dashed');
+    assert.deepEqual(dashed.paths,hidden.paths);
+    for(const y of [1,3])assert.ok(hasSegment({paths:dashed.hiddenPaths},1,y,3,y),'hidden middle is preserved separately');
+    const equivalent=projectAssemblyDrawingEdges([rear,rear],'front',1,'dashed');
+    assert.deepEqual(equivalent.hiddenPaths,[]);
     assert.ok(hasSegment(hidden,1,0,3,0),'front silhouette remains visible');
     assert.ok(hasSegment(hidden,1,4,3,4),'opposite front silhouette remains visible');
     const screen = occurrence([6,4,1],[-1,-1,2]);
