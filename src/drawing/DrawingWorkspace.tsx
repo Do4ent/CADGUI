@@ -104,7 +104,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   }catch(error){fail(error);setBomBalloonPlacement(undefined);}
  };
  const busyTask=async(task:()=>Promise<void>)=>{const request=++epoch.current;setBusy(true);setError('');try{await task();}catch(e){if(alive.current&&epoch.current===request)fail(e);}finally{if(alive.current&&epoch.current===request)setBusy(false);}};
- const generateAssemblyView=(orientation:AssemblyViewOrientation,scale:number,existing?:DrawingEntity)=>{
+ const generateAssemblyView=(orientation:AssemblyViewOrientation,scale:number,existing?:DrawingEntity,hideOccluded=existing?.assemblyView?.hideOccluded??false)=>{
   if(!assemblyViewSource||generatingAssemblyView.current)return;
   const source=assemblyViewSource;
   setAssemblyViewDialog(false);
@@ -117,7 +117,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
      }
     };
     const {entity,skipped,exceedsSheet}=await buildAssemblyDrawingView(doc,source,orientation,scale,
-     brep=>{verifySource();return kernelClient.execute({op:'inspect',brep});},existing);
+     brep=>{verifySource();return kernelClient.execute({op:'inspect',brep});},existing,hideOccluded);
     verifySource();
     const next=cloneDrawing(doc),target=activeDrawingSheet(next);
     if(existing)target.entities=target.entities.map(item=>item.id===existing.id?entity:item);
@@ -240,7 +240,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   </section>
   <input ref={file} type="file" hidden aria-label="Файл инструментария чертежа" onChange={e=>void handleFile(e)}/>
   {geometryEdit&&<GeometryEditor entity={geometryEdit} onCancel={()=>setGeometryEdit(null)} onConfirm={entity=>{try{const next=cloneDrawing(doc);activeDrawingSheet(next).entities=sheet.entities.map(e=>e.id===entity.id?entity:e);commit(next,'Изменена геометрия опоры',[entity.id]);setGeometryEdit(null)}catch(e){fail(e);throw e}}}/>}
-  {assemblyViewDialog&&<AssemblyDrawingViewDialog onCancel={()=>setAssemblyViewDialog(false)} onConfirm={generateAssemblyView}/>}
+  {assemblyViewDialog&&<AssemblyDrawingViewDialog onCancel={()=>setAssemblyViewDialog(false)} onConfirm={(orientation,scale,hideOccluded)=>generateAssemblyView(orientation,scale,undefined,hideOccluded)}/>}
   {bomRefresh&&<Dialog open title="Обновить спецификацию" confirmLabel="Обновить" confirmDisabled={refreshStale||busy}
     onCancel={()=>setBomRefresh(undefined)} onConfirm={refreshBom}>
     <p>Данные текущей сборки заменят содержимое ячеек, включая ручные правки. Отмена сохранит текущую таблицу.</p>

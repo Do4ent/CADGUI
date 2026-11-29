@@ -178,10 +178,11 @@ function validateBomMetadata(entity:DrawingEntity,path:string):void {
 function validateAssemblyView(entity:DrawingEntity,path:string):void {
  if(entity.assemblyView===undefined)return;
  if(entity.kind!=='geometry'||entity.geometry||entity.annotation||entity.bom||entity.bomPosition)fail(path,'assembly view requires an independent geometry entity');
- const view=object(entity.assemblyView,path+'.assemblyView');keys(view,['orientation','scale','paths','sourceDocumentId'],path+'.assemblyView');
+ const view=object(entity.assemblyView,path+'.assemblyView');keys(view,['orientation','scale','paths','sourceDocumentId','hideOccluded'],path+'.assemblyView');
  one(view.orientation,['front','top','right'],path+'.assemblyView.orientation');
  number(view.scale,path+'.assemblyView.scale',.001,100);
  string(view.sourceDocumentId,path+'.assemblyView.sourceDocumentId',true);
+ if(view.hideOccluded!==undefined)bool(view.hideOccluded,path+'.assemblyView.hideOccluded');
  const paths=array(view.paths,path+'.assemblyView.paths',20000);
  if(!paths.length)fail(path,'assembly view requires projected paths');
  for(const raw of paths){
@@ -196,8 +197,8 @@ function validateAssemblyView(entity:DrawingEntity,path:string):void {
   if(ax===bx&&ay===by)fail(path,'assembly view path has no length');
  }
 }
-export function hasAssemblyDrawingView(document:DrawingDocument):boolean {
- const has=(entity:DrawingEntity)=>!!entity.assemblyView;
+export function hasAssemblyDrawingView(document:DrawingDocument,withOcclusionFlag=false):boolean {
+ const has=(entity:DrawingEntity)=>!!entity.assemblyView&&(!withOcclusionFlag||entity.assemblyView.hideOccluded!==undefined);
  const onSheets=(sheets:DrawingSheetModel[])=>sheets.some(sheet=>sheet.entities.some(has));
  return onSheets(document.sheets)||document.templates.some(template=>has(template.entity))||
   document.revisions.some(revision=>onSheets(revision.sheets));
