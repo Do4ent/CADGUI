@@ -25,6 +25,7 @@ export type DrawingEntity={
  leaders?:LeaderBranch[];rows?:TextParagraph[][][];
  bom?:{rows:{sourceBodyId:string;position:string}[]};
  bomPosition?:{tableId:string;sourceBodyId:string};
+ assemblyView?:{orientation:'front'|'top'|'right';scale:number;paths:Point2[][];sourceDocumentId:string};
  annotation?:{type:'balloon'|'flag'|'dimension'|'gdt'|'datum'|'weld'|'surface'|'hole'|'thread'|'bend';number?:string;prefix?:string;suffix?:string;fields:Record<string,string>;sourceId?:string};
  geometry?:{type:'line'|'rect'|'ellipse'|'arc';points?:Point2[];radius?:number;startAngle?:number;endAngle?:number;clockwise?:boolean};
  reference?:{kind:'model'|'note'|'sheet';targetId:string};
