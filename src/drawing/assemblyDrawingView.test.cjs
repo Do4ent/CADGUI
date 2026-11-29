@@ -33,9 +33,16 @@ async function main(){
  document.sheets[0].entities.push(entity);
  assert.deepEqual(validateDrawingDocument(document),document);
  const native={...createDocument('native-source','View'),drawing:document};
- assert.equal(validateDocument(native).schemaVersion,24);
+ assert.equal(validateDocument(native).schemaVersion,25);
+ assert.equal(validateDocument({...native,schemaVersion:24}).schemaVersion,25);
+ const filtered=structuredClone(native);
+ filtered.drawing.sheets[0].entities[0].assemblyView.hideOccluded=true;
+ assert.equal(validateDocument(filtered).drawing.sheets[0].entities[0].assemblyView.hideOccluded,true);
+ assert.throws(()=>validateDocument({...filtered,schemaVersion:24}),/схему 25/);
+ filtered.drawing.sheets[0].entities[0].assemblyView.hideOccluded='yes';
+ assert.throws(()=>validateDocument(filtered),/hideOccluded/);
  assert.throws(()=>validateDocument({...native,schemaVersion:23}),/схему 24/);
- assert.equal(validateDocument({...native,drawing:createDrawingDocument(),schemaVersion:23}).schemaVersion,24);
+ assert.equal(validateDocument({...native,drawing:createDrawingDocument(),schemaVersion:23}).schemaVersion,25);
  const malformed=structuredClone(document);
  malformed.sheets[0].entities[0].assemblyView.paths[0][0][0]=-1;
  assert.throws(()=>validateDrawingDocument(malformed),/local bounds/);

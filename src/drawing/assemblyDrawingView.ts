@@ -1,7 +1,8 @@
 import type {AssemblyInstance} from '../documents/assemblyInstances';
 import type {AssemblyWorldPose} from '../documents/assemblyMates';
-import type {ExactBody,KernelOutput} from '../kernel/types';
+import type {ExactBody,KernelMesh,KernelOutput} from '../kernel/types';
 import {MAX_PROJECTED_SEGMENTS,projectAssemblyDrawingEdges,type AssemblyViewOrientation} from './assemblyViewProjection';
+import {MAX_OCCLUSION_TRIANGLES} from './assemblyHiddenEdges';
 import {activeDrawingSheet,cloneDrawing,createTextEntity} from './model';
 import type {DrawingDocument,DrawingEntity} from './types';
 import {entityBounds} from './render/layout';
@@ -19,32 +20,42 @@ export const assemblyViewLabels:Record<AssemblyViewOrientation,string>={
 export async function buildAssemblyDrawingView(
   drawing:DrawingDocument, source:AssemblyDrawingSource, orientation:AssemblyViewOrientation, scale:number,
   inspect:(brep:string)=>Promise<KernelOutput>, existing?:DrawingEntity,
+  hideOccluded=existing?.assemblyView?.hideOccluded??false,
 ):Promise<{entity:DrawingEntity;skipped:number;exceedsSheet:boolean}> {
   const bodies=new Map(source.bodies.map(body=>[body.id,body]));
-  const edges=new Map<string,Float32Array>();
+  const geometry=new Map<string,{lines:Float32Array;mesh?:KernelMesh}>();
   const occurrences=[];
-  let skipped=0,segmentCount=0;
+  let skipped=0,segmentCount=0,triangleCount=0;
   for(const instance of source.instances){
     const body=bodies.get(instance.sourceBodyId);
     if(!body){skipped++;continue;}
     if(segmentCount>=MAX_PROJECTED_SEGMENTS)throw Error('Слишком много исходных рёбер для вида сборки');
     const pose=source.world.get(instance.id);
     if(!pose)throw Error('Не удалось вычислить положение вхождения сборки');
-    let lines=edges.get(body.brep);
-    if(!lines){
+    if(hideOccluded&&triangleCount>=MAX_OCCLUSION_TRIANGLES)throw Error('Слишком много поверхностей для скрытия рёбер');
+    let inspected=geometry.get(body.brep);
+    if(!inspected){
       const result=await inspect(body.brep);
       if(typeof result==='string'||!(result.lines instanceof Float32Array)||!result.lines.length){
         throw Error('Точное тело не вернуло рёбра для чертежа');
       }
-      lines=result.lines;
-      edges.set(body.brep,lines);
+      inspected={lines:result.lines,mesh:hideOccluded?result.mesh:undefined};
+      geometry.set(body.brep,inspected);
     }
-    segmentCount+=lines.length/6;
+    if(hideOccluded){
+      const mesh=inspected.mesh;
+      if(!mesh||!(mesh.positions instanceof Float32Array)||!(mesh.indices instanceof Uint32Array)||!mesh.indices.length){
+        throw Error('Нет корректных поверхностей для скрытия рёбер');
+      }
+      triangleCount+=mesh.indices.length/3;
+      if(triangleCount>MAX_OCCLUSION_TRIANGLES)throw Error('Слишком много поверхностей для скрытия рёбер');
+    }
+    segmentCount+=inspected.lines.length/6;
     if(segmentCount>MAX_PROJECTED_SEGMENTS)throw Error('Слишком много исходных рёбер для вида сборки');
-    occurrences.push({...pose,lines});
+    occurrences.push({...pose,...inspected});
   }
   if(!occurrences.length)throw Error('Нет доступных точных вхождений для вида сборки');
-  const projected=projectAssemblyDrawingEdges(occurrences,orientation,scale);
+  const projected=projectAssemblyDrawingEdges(occurrences,orientation,scale,hideOccluded);
   const sheet=activeDrawingSheet(drawing);
   const entity=existing?cloneDrawing(existing):createTextEntity('geometry','',drawing.styles[0].id);
   if(!existing){
@@ -55,7 +66,7 @@ export async function buildAssemblyDrawingView(
   }
   entity.width=projected.width;
   entity.height=projected.height;
-  entity.assemblyView={orientation,scale,paths:projected.paths,sourceDocumentId:source.documentId};
+  entity.assemblyView={orientation,scale,paths:projected.paths,sourceDocumentId:source.documentId,...(hideOccluded?{hideOccluded:true}:{})};
   const bounds=entityBounds(entity,drawing);
   return {entity,skipped,exceedsSheet:bounds.x<0||bounds.y<0||bounds.right>sheet.width||bounds.bottom>sheet.height};
 }
