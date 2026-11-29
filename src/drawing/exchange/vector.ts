@@ -28,9 +28,22 @@ export type DxfExport={text:string;warnings:string[]};
 export function exportDrawingDxf(doc:DrawingDocument,context:DrawingContext):DxfExport {
  validateDrawingDocument(doc);const sheet=doc.sheets.find(s=>s.id===doc.activeSheetId)!;const pairs:string[]=[];const warnings=new Set<string>();
  const put=(code:number,value:string|number)=>{if(typeof value==='number'&&!Number.isFinite(value))throw new Error('DXF coordinates must be finite');const v=String(value);if(/[\r\n]/.test(v))throw new Error('Invalid DXF group value');pairs.push(String(code),v);};
- const line=(a:Point2,b:Point2)=>{put(0,'LINE');put(100,'AcDbEntity');put(8,'0');put(100,'AcDbLine');put(10,a[0]);put(20,sheet.height-a[1]);put(30,0);put(11,b[0]);put(21,sheet.height-b[1]);put(31,0);};
+ const hiddenLineType='BENDCORE_HIDDEN';
+ const line=(a:Point2,b:Point2,lineType?:string)=>{put(0,'LINE');put(100,'AcDbEntity');put(8,'0');if(lineType)put(6,lineType);put(100,'AcDbLine');put(10,a[0]);put(20,sheet.height-a[1]);put(30,0);put(11,b[0]);put(21,sheet.height-b[1]);put(31,0);};
  const text=(value:string,x:number,y:number,width:number,rotation:number,style:TextStyle)=>{const multi=value.includes('\n');put(0,multi?'MTEXT':'TEXT');put(100,'AcDbEntity');put(8,'0');put(100,multi?'AcDbMText':'AcDbText');put(10,x);put(20,sheet.height-y);put(30,0);put(40,style.height);if(multi){put(41,Math.max(1,width));put(71,1);}else {put(41,style.widthFactor);put(51,-style.oblique);}put(50,multi?-rotation*Math.PI/180:-rotation);const encoded=encodeDxfText(value,multi);if(multi){for(let i=0;i<encoded.length-250;i+=250)put(3,encoded.slice(i,i+250));put(1,encoded.slice(Math.floor(Math.max(0,encoded.length-1)/250)*250));}else put(1,encoded);put(7,'STANDARD');};
- put(0,'SECTION');put(2,'HEADER');put(9,'$ACADVER');put(1,'AC1015');put(9,'$INSUNITS');put(70,4);put(9,'$MEASUREMENT');put(70,1);put(9,'$EXTMIN');put(10,0);put(20,0);put(9,'$EXTMAX');put(10,sheet.width);put(20,sheet.height);put(0,'ENDSEC');put(0,'SECTION');put(2,'ENTITIES');
+ put(0,'SECTION');put(2,'HEADER');put(9,'$ACADVER');put(1,'AC1015');put(9,'$INSUNITS');put(70,4);put(9,'$MEASUREMENT');put(70,1);put(9,'$EXTMIN');put(10,0);put(20,0);put(9,'$EXTMAX');put(10,sheet.width);put(20,sheet.height);put(0,'ENDSEC');
+ if(sheet.entities.some(entity=>{
+  const style=resolveStyle(doc,entity);
+  return style.visible&&style.printable&&!!entity.assemblyView?.hiddenPaths?.length;
+ })){
+  put(0,'SECTION');put(2,'TABLES');
+  put(0,'TABLE');put(2,'LTYPE');put(100,'AcDbSymbolTable');put(70,1);
+  put(0,'LTYPE');put(100,'AcDbSymbolTableRecord');put(100,'AcDbLinetypeTableRecord');
+  put(2,hiddenLineType);put(70,0);put(3,'Hidden assembly edge');put(72,65);put(73,2);put(40,3);
+  put(49,2);put(74,0);put(49,-1);put(74,0);
+  put(0,'ENDTAB');put(0,'ENDSEC');
+ }
+ put(0,'SECTION');put(2,'ENTITIES');
  for(const entity of sheet.entities){const style=resolveStyle(doc,entity);if(!style.visible||!style.printable)continue;const rad=entity.rotation*Math.PI/180;const world=(p:Point2):Point2=>[entity.x+p[0]*Math.cos(rad)-p[1]*Math.sin(rad),entity.y+p[0]*Math.sin(rad)+p[1]*Math.cos(rad)];
   if(entity.dimension){
    try{const result=dimensionExportGeometry(entity,doc);for(const segment of result.segments)line(segment[0],segment[1]);const ds=entity.dimension.style,position=result.layout.text;text(result.layout.label,position.x,position.y,Math.max(1,result.layout.bounds.right-result.layout.bounds.x),position.rotation,{...style,height:ds.textHeight,fontFamily:ds.fontFamily,color:ds.color});if(result.approximated)warnings.add('Dimension arcs are tessellated to LINE segments with a 0.01mm target and a 2048-segment limit; filled arrowheads/masks become outlines.');}
@@ -38,6 +51,7 @@ export function exportDrawingDxf(doc:DrawingDocument,context:DrawingContext):Dxf
    warnings.add('Dimensions become static text and lines; DIMENSION semantics, associativity and exact text anchoring are not retained.');
   }else if(entity.assemblyView){
    for(const [a,b] of entity.assemblyView.paths)line(world(a),world(b));
+   for(const [a,b] of entity.assemblyView.hiddenPaths??[])line(world(a),world(b),hiddenLineType);
    warnings.add('Assembly drawing views become static projected lines.');
   }else if(entity.kind==='geometry'){
    if(entity.geometry?.type==='line'){const points=entity.geometry.points||[[0,0],[entity.width,entity.height]];for(let i=1;i<points.length;i++)line(world(points[i-1]),world(points[i]));}
