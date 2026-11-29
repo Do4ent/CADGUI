@@ -64,10 +64,12 @@ function hiddenInterval(triangle:ProjectedTriangle,p:ProjectedVertex,q:Projected
     const x=vertex[0]-a[0],y=vertex[1]-a[1];
     const weightB=cross(x,y,vx,vy)/determinant;
     const weightC=cross(ux,uy,x,y)/determinant;
-    return a[2]+weightB*(b[2]-a[2])+weightC*(c[2]-a[2])-vertex[2];
+    return (a[2]-vertex[2])+weightB*(b[2]-a[2])+weightC*(c[2]-a[2]);
   };
   // Mesh and edge coordinates are Float32 source data. Equal-depth edges stay visible.
-  const epsilon=1e-7*Math.max(1,Math.abs(a[2]),Math.abs(b[2]),Math.abs(c[2]),Math.abs(p[2]),Math.abs(q[2]));
+  const localSpan=Math.max(1,Math.abs(b[2]-a[2]),Math.abs(c[2]-a[2]),Math.abs(p[2]-a[2]),Math.abs(q[2]-a[2]));
+  const worldDepth=Math.max(1,Math.abs(a[2]),Math.abs(b[2]),Math.abs(c[2]),Math.abs(p[2]),Math.abs(q[2]));
+  const epsilon=1e-7*localSpan+8*Number.EPSILON*worldDepth;
   if(clip(interval,depth(p)-epsilon,depth(q)-epsilon))return interval;
 }
 

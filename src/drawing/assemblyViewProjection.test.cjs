@@ -35,3 +35,13 @@ const tooMany = new Float32Array((MAX_ASSEMBLY_VIEW_PATHS+1)*6);
 for (let i=0;i<=MAX_ASSEMBLY_VIEW_PATHS;i++) tooMany.set([i,0,0,i,1,0],i*6);
 assert.throws(()=>projectAssemblyDrawingEdges([{...view,lines:tooMany}],'front',1),/Слишком много линий/);
 console.log('PASS orthographic paper axes, rotated occurrences, normalization, scale and range safeguards');
+
+const rear={position:[0,0,0],quaternion:[0,0,0,1],lines:new Float32Array([0,0,0,10,0,0]),
+ mesh:{positions:new Float32Array([0,0,0,10,0,0,0,10,0]),indices:new Uint32Array([0,1,2])}};
+const front={position:[0,0,.01],quaternion:[0,0,0,1],lines:new Float32Array([3,1,0,7,1,0]),
+ mesh:{positions:new Float32Array([3,-1,0,7,-1,0,5,1,0]),indices:new Uint32Array([0,1,2])}};
+const expected=projectAssemblyDrawingEdges([rear,front],'front',1,true);
+assert.equal(expected.paths.length,3);
+const translated=[rear,front].map(occurrence=>({...occurrence,position:[0,0,occurrence.position[2]+500000]}));
+assert.deepEqual(projectAssemblyDrawingEdges(translated,'front',1,true),expected);
+console.log('PASS hidden-edge depth tolerance is invariant under assembly translation');
