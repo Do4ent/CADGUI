@@ -85,8 +85,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Explicit refresh preserves table identity, placement, format and the relative order of retained parts. It regenerates cells after confirmation and updates the positions resolved from surviving source IDs. Empty snapshots are valid and removed links show `?`. Refresh is one drawing history operation.
 - Core tests and the initial targeted Chromium suite passed. The exact head passed the build, 76 local suites and four focused Chromium tests. Product readiness remains approximately 40%.
 
+## Orthographic assembly drawing views
+
+- [PR #72](https://github.com/Do4ent/CADGUI/pull/72), branch `feat/assembly-orthographic-view`, worktree `/tmp/wt-assembly-orthographic`, initial head `8db7cb0`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46260319552) was in progress.
+- Front, top and right projections use tessellated OCCT edges from actual occurrence geometry and solved world placements. Native schema v24 persists a view snapshot, orientation, scale, and source document identity. Explicit refresh updates the selected view from the active assembly and participates in drawing Undo.
+- Pure projection checks passed. Production Chromium and full PR CI were underway. Hidden-line removal and face fills are outside this first drawing view delivery. Overall product readiness remains approximately 40%.
+
 ## Resume
 
-Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
+Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Inspect PR #72 on its latest head and merge only after review and complete successful CI. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
 
 The worktrees for this stage use `/tmp` because the workspace overlay ran out of space. Fresh installs can use `npm ci --cache /tmp/cadgui-npm-cache`. Restore a missing worktree from the remote branch using Git. Preserve uncommitted changes and inspect actual agent status when resuming.
