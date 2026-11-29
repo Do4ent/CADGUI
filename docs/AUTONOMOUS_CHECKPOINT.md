@@ -87,7 +87,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## Orthographic assembly drawing views
 
-- [PR #72](https://github.com/Do4ent/CADGUI/pull/72), branch `feat/assembly-orthographic-view`, worktree `/tmp/wt-assembly-orthographic`, head `68bb55d`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46260459823) was in progress.
+- [PR #72](https://github.com/Do4ent/CADGUI/pull/72), branch `feat/assembly-orthographic-view`, worktree `/tmp/wt-assembly-orthographic`, head `bd69a98`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46260591767) was in progress.
 - Front, top and right projections use tessellated OCCT edges from actual occurrence geometry and solved world placements. Native schema v24 persists a view snapshot, orientation, scale, and source document identity. Explicit refresh updates the selected view from the active assembly and participates in drawing Undo.
 - Pure projection checks passed. Production Chromium and full PR CI were underway. Hidden-line removal and face fills are outside this first drawing view delivery. Overall product readiness remains approximately 40%.
 
