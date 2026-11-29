@@ -122,3 +122,17 @@ def test_assembly_view_hidden_edges_split_and_refresh(page, tmp_path):
     expect(rendered).to_have_count(1)
     drawing_after_reopen = save_document(page, tmp_path, 'occlusion-reopened.json')['drawing']
     assert drawing_after_reopen == changed['drawing']
+
+    legacy = json.loads(json.dumps(originals))
+    legacy['schemaVersion'] = 24
+    for current_sheet in legacy['drawing']['sheets']:
+        current_sheet['entities'] = [
+            entity for entity in current_sheet['entities'] if entity['id'] != filtered['id']
+        ]
+    legacy_file = tmp_path / 'occlusion-legacy-v24.json'
+    legacy_file.write_text(json.dumps(legacy, ensure_ascii=False), encoding='utf-8')
+    open_native(legacy_file)
+    workspace(page)
+    expect(sheet(page).locator('[data-assembly-view="front"]')).to_have_count(1)
+    reopened_legacy = save_document(page, tmp_path, 'occlusion-legacy-reopened.json')
+    assert reopened_legacy['drawing']['sheets'][0]['entities'] == [all_edges]
