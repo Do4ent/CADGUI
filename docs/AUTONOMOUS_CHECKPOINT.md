@@ -95,7 +95,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #73](https://github.com/Do4ent/CADGUI/pull/73), branch `feat/assembly-view-hidden-edges`, worktree `/tmp/wt-assembly-hidden`, head `8c77756`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46297736249) was in progress.
 - The optional mode removes the covered intervals of projected edges using tessellated triangle depth. It retains equal-depth edges, fails explicitly on complexity overflow, keeps the legacy all-edges default, and persists the selection in schema v25.
-- Pure and actual OCCT tests covered partial/complete overlap, foreground outlines and far-depth translation invariance. Full suite, production build and browser acceptance were in progress. Product readiness remains approximately 40%.
+- Pure and actual OCCT tests covered partial/complete overlap, foreground outlines and far-depth translation invariance. All 79 local suites, production build and four focused Chromium tests passed. Product readiness remains approximately 40%.
 
 ## Resume
 
