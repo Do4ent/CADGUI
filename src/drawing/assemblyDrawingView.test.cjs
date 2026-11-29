@@ -45,6 +45,17 @@ async function main(){
  for(const key of ['id','name','x','y','rotation','styleId'])assert.equal(refreshed.entity[key],entity[key]);
  assert.equal(refreshed.entity.assemblyView.sourceDocumentId,'other-tab');
  await assert.rejects(buildAssemblyDrawingView(document,source,'front',2,async()=> 'bad'),/рёбра/);
+ const huge=new Float32Array(3_000_000),queried=[];
+ const overBudget={
+  ...source,
+  instances:[...source.instances,{id:'right',sourceBodyId:'later'}],
+  bodies:[...source.bodies,{id:'later',brep:'later'}],
+ };
+ await assert.rejects(buildAssemblyDrawingView(document,overBudget,'front',2,async brep=>{
+  queried.push(brep);
+  return {lines:huge};
+ }),/Слишком много исходных/);
+ assert.deepEqual(queried,['same']);
  console.log('PASS assembly view source reuse, native schema, refresh identity and DXF geometry');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

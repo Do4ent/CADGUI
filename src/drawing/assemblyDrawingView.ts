@@ -1,7 +1,7 @@
 import type {AssemblyInstance} from '../documents/assemblyInstances';
 import type {AssemblyWorldPose} from '../documents/assemblyMates';
 import type {ExactBody,KernelOutput} from '../kernel/types';
-import {projectAssemblyDrawingEdges,type AssemblyViewOrientation} from './assemblyViewProjection';
+import {MAX_PROJECTED_SEGMENTS,projectAssemblyDrawingEdges,type AssemblyViewOrientation} from './assemblyViewProjection';
 import {activeDrawingSheet,cloneDrawing,createTextEntity} from './model';
 import type {DrawingDocument,DrawingEntity} from './types';
 import {entityBounds} from './render/layout';
@@ -23,10 +23,11 @@ export async function buildAssemblyDrawingView(
   const bodies=new Map(source.bodies.map(body=>[body.id,body]));
   const edges=new Map<string,Float32Array>();
   const occurrences=[];
-  let skipped=0;
+  let skipped=0,segmentCount=0;
   for(const instance of source.instances){
     const body=bodies.get(instance.sourceBodyId);
     if(!body){skipped++;continue;}
+    if(segmentCount>=MAX_PROJECTED_SEGMENTS)throw Error('Слишком много исходных рёбер для вида сборки');
     const pose=source.world.get(instance.id);
     if(!pose)throw Error('Не удалось вычислить положение вхождения сборки');
     let lines=edges.get(body.brep);
@@ -38,6 +39,8 @@ export async function buildAssemblyDrawingView(
       lines=result.lines;
       edges.set(body.brep,lines);
     }
+    segmentCount+=lines.length/6;
+    if(segmentCount>MAX_PROJECTED_SEGMENTS)throw Error('Слишком много исходных рёбер для вида сборки');
     occurrences.push({...pose,lines});
   }
   if(!occurrences.length)throw Error('Нет доступных точных вхождений для вида сборки');

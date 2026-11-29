@@ -3,7 +3,7 @@ import type {Point2} from './types';
 
 export type AssemblyViewOrientation = 'front' | 'top' | 'right';
 export const MAX_ASSEMBLY_VIEW_PATHS = 20_000;
-const MAX_PROJECTED_SEGMENTS = 1_000_000;
+export const MAX_PROJECTED_SEGMENTS = 1_000_000;
 const projectedPrecision = 1e7;
 
 type OccurrenceEdges = {
