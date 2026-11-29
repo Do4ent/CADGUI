@@ -2,6 +2,7 @@ import {Quaternion, Vector3} from 'three';
 import type {Point2} from './types';
 import {createAssemblyEdgeOccluder,MAX_OCCLUSION_TRIANGLES,type ProjectedVertex} from './assemblyHiddenEdges';
 
+export type AssemblyViewEdgeMode = 'all' | 'hide' | 'dashed';
 export type AssemblyViewOrientation = 'front' | 'top' | 'right';
 export const MAX_ASSEMBLY_VIEW_PATHS = 20_000;
 export const MAX_PROJECTED_SEGMENTS = 1_000_000;
@@ -43,8 +44,8 @@ const paperPoint=(a:ProjectedVertex,b:ProjectedVertex,t:number):Point2=>[
 
 /** Transform edge tessellation to paper axes; optionally clip against nearer mesh surfaces. */
 export function projectAssemblyDrawingEdges(
-  occurrences: readonly OccurrenceEdges[], orientation: AssemblyViewOrientation, scale: number, hideOccluded=false,
-): {paths: Point2[][]; width: number; height: number} {
+  occurrences: readonly OccurrenceEdges[], orientation: AssemblyViewOrientation, scale: number, hideOccluded:boolean|'dashed'=false,
+): {paths: Point2[][]; hiddenPaths?: Point2[][]; width: number; height: number} {
   if (!Number.isFinite(scale) || scale <= 0) throw Error('Масштаб вида должен быть положительным');
   const segmentCount = occurrences.reduce((total,occurrence)=>total+occurrence.lines.length/6,0);
   if (segmentCount>MAX_PROJECTED_SEGMENTS) throw Error('Слишком много рёбер для проекции сборки');
@@ -72,37 +73,55 @@ export function projectAssemblyDrawingEdges(
     visible=createAssemblyEdgeOccluder(triangles);
   }
   const paths: [Point2,Point2][] = [];
+  const hiddenPaths=new Map<string,[Point2,Point2]>();
   const seen = new Set<string>();
-  let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity;
+  const add=(start:Point2,end:Point2,hidden:boolean)=>{
+    const a=start.join(','),b=end.join(',');
+    if(a===b)return;
+    const key=a<b?a+';'+b:b+';'+a;
+    if(seen.has(key))return;
+    if(hidden){
+      if(hiddenPaths.has(key))return;
+      hiddenPaths.set(key,[start,end]);
+    }else{
+      hiddenPaths.delete(key);
+      seen.add(key);
+      paths.push([start,end]);
+    }
+    if(seen.size+hiddenPaths.size>MAX_ASSEMBLY_VIEW_PATHS)throw Error('Слишком много линий для вида сборки');
+  };
 
   for (const {occurrence:{lines},project} of sources) {
     for (let offset=0;offset<lines.length;offset+=6) {
       const first=project(lines,offset),second=project(lines,offset+3);
       if(hideOccluded&&first[0]===second[0]&&first[1]===second[1])continue;
-      for(const [low,high] of visible(first,second)){
-        const start=paperPoint(first,second,low),end=paperPoint(first,second,high);
-        const a=start.join(','),b=end.join(',');
-        if (a===b) continue;
-        const key=a<b?a+';'+b:b+';'+a;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        if (seen.size>MAX_ASSEMBLY_VIEW_PATHS) throw Error('Слишком много линий для вида сборки');
-        paths.push([start,end]);
-        left=Math.min(left,start[0],end[0]);
-        top=Math.min(top,start[1],end[1]);
-        right=Math.max(right,start[0],end[0]);
-        bottom=Math.max(bottom,start[1],end[1]);
+      const intervals=visible(first,second);
+      let t=0;
+      for(const [low,high] of intervals){
+        if(hideOccluded==='dashed'&&low>t)add(paperPoint(first,second,t),paperPoint(first,second,low),true);
+        add(paperPoint(first,second,low),paperPoint(first,second,high),false);
+        t=high;
       }
+      if(hideOccluded==='dashed'&&t<1)add(paperPoint(first,second,t),paperPoint(first,second,1),true);
     }
   }
-  if (!paths.length) throw Error('Нет рёбер для построения вида сборки');
+  if(!paths.length&&!hiddenPaths.size)throw Error('Нет рёбер для построения вида сборки');
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  for(const [start,end] of [...paths,...hiddenPaths.values()]){
+    left=Math.min(left,start[0],end[0]);
+    top=Math.min(top,start[1],end[1]);
+    right=Math.max(right,start[0],end[0]);
+    bottom=Math.max(bottom,start[1],end[1]);
+  }
   const width=(right-left)*scale;
   const height=(bottom-top)*scale;
   if (!Number.isFinite(width) || !Number.isFinite(height) || (width===0 && height===0)) {
     throw Error('Превышен диапазон размеров вида');
   }
+  const normalize=(path:Point2[]):Point2[]=>path.map(([x,y])=>[(x-left)*scale,(y-top)*scale]);
   return {
-    paths:paths.map(path=>path.map(([x,y])=>[(x-left)*scale,(y-top)*scale])),
+    paths:paths.map(normalize),
+    ...(hideOccluded==='dashed'?{hiddenPaths:Array.from(hiddenPaths.values(),normalize)}:{}),
     width,height,
   };
 }
