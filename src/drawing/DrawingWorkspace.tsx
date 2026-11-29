@@ -111,10 +111,14 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   generatingAssemblyView.current=true;
   void busyTask(async()=>{
    try{
+    const verifySource=()=>{
+     if(!alive.current||latest.current!==doc||latestAssemblyViewSource.current!==source){
+      throw Error('Сборка или лист изменились. Повторите построение вида.');
+     }
+    };
     const {entity,skipped,exceedsSheet}=await buildAssemblyDrawingView(doc,source,orientation,scale,
-     brep=>kernelClient.execute({op:'inspect',brep}),existing);
-    if(!alive.current)return;
-    if(latest.current!==doc||latestAssemblyViewSource.current!==source)throw Error('Сборка или лист изменились. Повторите построение вида.');
+     brep=>{verifySource();return kernelClient.execute({op:'inspect',brep});},existing);
+    verifySource();
     const next=cloneDrawing(doc),target=activeDrawingSheet(next);
     if(existing)target.entities=target.entities.map(item=>item.id===existing.id?entity:item);
     else target.entities.push(entity);
@@ -227,7 +231,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   </div>
   <div className="drawing-sheet-tools"><label>Лист<select aria-label="Лист чертежа" value={doc.activeSheetId} onChange={e=>{commit({...doc,activeSheetId:e.target.value},'Выбран лист',[])}}>{doc.sheets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><button onClick={addSheet}>Добавить лист</button><label>Масштаб вида<input aria-label="Масштаб вида листа" type="number" min="0.01" step="0.1" value={sheet.scale} onChange={e=>{const n=Number(e.target.value);if(n>0&&Number.isFinite(n)){const next=cloneDrawing(doc);activeDrawingSheet(next).scale=n;commit(next,'Изменён масштаб вида')}}}/></label><label>Экран<select aria-label="Масштаб экрана" value={zoom} onChange={e=>setZoom(Number(e.target.value))}>{[.5,.8,1,1.5,2].map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</select></label><span>мм · SVG-лист · {selection.length} выбрано</span></div>
   {error&&<div role="alert" className="drawing-error">{error}<button aria-label="Закрыть ошибку чертежа" onClick={()=>setError('')}>×</button></div>}
-  {busy&&<div role="status">Обработка… {Math.round(progress*100)}% <button onClick={()=>controller.current?.abort()}>Отменить распознавание</button></div>}
+  {busy&&<div role="status">{generatingAssemblyView.current?'Построение вида сборки…':
+   <>Обработка… {Math.round(progress*100)}% <button onClick={()=>controller.current?.abort()}>Отменить распознавание</button></>}</div>}
   {activeBomPlacement&&<div role="status">Укажите точку выноски на листе <button type="button" onClick={()=>setBomBalloonPlacement(undefined)}>Отменить размещение</button></div>}
   <DrawingSheet onPlace={activeBomPlacement?placeBomBalloon:undefined} document={doc} context={context} selection={selection} onSelect={onSelect} onChange={(next,label)=>{try{commit(next,label)}catch(e){fail(e)}}} onEdit={id=>{const entity=sheet.entities.find(e=>e.id===id);if(entity){if(entity.assemblyView){setStatus('Для пересчёта выберите «Обновить вид сборки»');return;}if(entity.bomPosition){setStatus('Позиция связана со строкой спецификации');return;}if(entity.dimension||entity.annotation?.type==='dimension')openDimension(entity.id);else if(entity.kind==='geometry')setGeometryEdit(cloneDrawing(entity));else openEditor('TXT-003',entity)}}} zoom={zoom}/>
   <div role="status" className="drawing-status">{status} · Компоновка и метрики шрифтов приближённые; точное CAD-ядро не подключено.</div>
