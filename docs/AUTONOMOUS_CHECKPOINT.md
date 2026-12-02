@@ -115,6 +115,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Relink an existing assembly edge dimension by choosing a new visible edge on its own sheet. The edit retains the dimension ID, formatting and signed offset; it updates the source and broken-label fallback position. Cancelling leaves the drawing unchanged. No native schema bump.
 - Focused native tests, all 82 local suites, production build and three Chromium tests passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46936602052) passed on the exact head and PR #76 merged as `110a8b5`. Overall product readiness remains approximately 40%.
 
+
+## Actionable drawing diagnostics for assembly edge dimensions
+
+- [PR #77](https://github.com/Do4ent/CADGUI/pull/77), branch `feat/actionable-assembly-edge-diagnostics`, worktree `/tmp/wt-assembly-edge-diagnostics`, head `61a6253`.
+- The drawing report identifies a broken edge dimension and its sheet. The operator can select the dimension or start relinking from the report, including on an inactive sheet. A successful relink clears the issue. The focused native test and cross-sheet Chromium scenario passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46948727664) is in progress.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
