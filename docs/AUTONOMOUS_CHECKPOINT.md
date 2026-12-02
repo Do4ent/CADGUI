@@ -113,10 +113,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #76](https://github.com/Do4ent/CADGUI/pull/76), branch `feat/relink-assembly-edge-dimension`, worktree `/tmp/wt-assembly-dim-relink`, head `61cc9b5`.
 - Relink an existing assembly edge dimension by choosing a new visible edge on its own sheet. The edit retains the dimension ID, formatting and signed offset; it updates the source and broken-label fallback position. Cancelling leaves the drawing unchanged. No native schema bump.
-- Focused native tests, all 82 local suites, production build and three Chromium tests passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46936602052) runs on the exact head. Overall product readiness remains approximately 40%.
+- Focused native tests, all 82 local suites, production build and three Chromium tests passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46936602052) passed on the exact head and PR #76 merged as `110a8b5`. Overall product readiness remains approximately 40%.
 
 ## Resume
 
-Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Check PR #76 at current head and require full successful CI before merge. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
+Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
 
 The worktrees for this stage use `/tmp` because the workspace overlay ran out of space. Fresh installs can use `npm ci --cache /tmp/cadgui-npm-cache`. Restore a missing worktree from the remote branch using Git. Preserve uncommitted changes and inspect actual agent status when resuming.
