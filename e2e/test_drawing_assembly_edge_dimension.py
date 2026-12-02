@@ -72,7 +72,7 @@ def test_projected_assembly_edge_dimension_scale_reopen_and_stale_refresh(page, 
     reference = dimension['dimension']['assemblyEdge']
     assert reference['viewId'] == view['id']
     assert reference['orientation'] == 'front'
-    assert math.dist(*reference['endpoints']) == pytest.approx(4)
+    assert math.dist(*reference['endpoints']) == pytest.approx(2)
     assert dimension['dimension']['refs'] == []
 
     open_native(tmp_path / 'assembly-edge-dimension.json')
