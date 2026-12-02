@@ -119,7 +119,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Actionable drawing diagnostics for assembly edge dimensions
 
 - [PR #77](https://github.com/Do4ent/CADGUI/pull/77), branch `feat/actionable-assembly-edge-diagnostics`, worktree `/tmp/wt-assembly-edge-diagnostics`, head `61a6253`.
-- The drawing report identifies a broken edge dimension and its sheet. The operator can select the dimension or start relinking from the report, including on an inactive sheet. A successful relink clears the issue. The focused native test and cross-sheet Chromium scenario passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46948727664) is in progress.
+- The drawing report identifies a broken edge dimension and its sheet. The operator can select the dimension or start relinking from the report, including on an inactive sheet. A successful relink clears the issue. All 83 local suites, the production build and all three targeted Chromium scenarios passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46948727664) is in progress.
 
 ## Resume
 
