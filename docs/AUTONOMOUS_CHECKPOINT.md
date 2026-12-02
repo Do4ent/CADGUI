@@ -113,7 +113,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #76](https://github.com/Do4ent/CADGUI/pull/76), branch `feat/relink-assembly-edge-dimension`, worktree `/tmp/wt-assembly-dim-relink`, head `61cc9b5`.
 - Relink an existing assembly edge dimension by choosing a new visible edge on its own sheet. The edit retains the dimension ID, formatting and signed offset; it updates the source and broken-label fallback position. Cancelling leaves the drawing unchanged. No native schema bump.
-- Focused native tests passed. Full local checks, production build and Chromium acceptance were underway. Overall product readiness remains approximately 40%.
+- Focused native tests, all 82 local suites, production build and three Chromium tests passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46936602052) runs on the exact head. Overall product readiness remains approximately 40%.
 
 ## Resume
 
