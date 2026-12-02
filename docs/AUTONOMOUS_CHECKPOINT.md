@@ -107,10 +107,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #75](https://github.com/Do4ent/CADGUI/pull/75), branch `feat/assembly-drawing-edge-dimension`, worktree `/tmp/wt-assembly-dimension`, head `7981846`.
 - A drawing dimension refers to the view, projection direction and a unique pair of unscaled projected endpoints. It resolves the segment after reopen or an unchanged refresh. Dragging, scale and rotation preserve the measurement. Removed or changed segments become visibly unresolved. The value is the projected model length, with drawing placement calculated in paper units.
-- Native schema v27, rotated and scaled geometry, and DXF tests passed in focused checks. Production build, 81 local suites and targeted Chromium passed. Full CI is [run 46934309745](https://github.com/Do4ent/CADGUI/actions/runs/46934309745). Overall product readiness remains approximately 40%.
+- Native schema v27, rotated and scaled geometry, and DXF tests passed in focused checks. Production build, 81 local suites and targeted Chromium passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46934309745) passed and PR #75 merged as `2bbe9f8`. Overall product readiness remains approximately 40%.
 
 ## Resume
 
-Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Check PR #75 on its current head and require full successful CI before merge. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
+Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
 
 The worktrees for this stage use `/tmp` because the workspace overlay ran out of space. Fresh installs can use `npm ci --cache /tmp/cadgui-npm-cache`. Restore a missing worktree from the remote branch using Git. Preserve uncommitted changes and inspect actual agent status when resuming.
