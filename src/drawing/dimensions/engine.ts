@@ -42,6 +42,11 @@ function modelEndpoints(path:Point2[],scale:number):EdgeEndpoints {
 function sameProjectedPoint(a:Point2,b:Point2):boolean {
  return a.every((value,i)=>Math.abs(value-b[i])<=1e-8+8*Number.EPSILON*Math.max(Math.abs(value),Math.abs(b[i])));
 }
+export function sameAssemblyEdgeReference(left:AssemblyEdgeReference,right:AssemblyEdgeReference):boolean {
+ const [a,b]=left.endpoints,[c,d]=right.endpoints;
+ return left.viewId===right.viewId&&left.orientation===right.orientation&&
+  (sameProjectedPoint(a,c)&&sameProjectedPoint(b,d)||sameProjectedPoint(a,d)&&sameProjectedPoint(b,c));
+}
 function resolveAssemblyEdge(reference:AssemblyEdgeReference,doc:DrawingDocument,sheetId:string):DimensionMeasurement {
  const view=doc.sheets.find(sheet=>sheet.id===sheetId)?.entities.find(entity=>entity.id===reference.viewId);
  if(!view?.assemblyView||view.assemblyView.orientation!==reference.orientation)throw Error('Источник размера отсутствует или ориентация вида изменена');
