@@ -99,9 +99,9 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## Dashed hidden edges in assembly views
 
-- [PR #74](https://github.com/Do4ent/CADGUI/pull/74), branch `feat/assembly-view-dashed-hidden-edges`, worktree `/tmp/wt-assembly-dashed`, head `c5a440d`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46301903211) was in progress.
-- The drawing command keeps visible and occluded fragments separately. Native schema v26 stores the hidden line paths, with legacy all-and-hidden-removal modes preserved. SVG uses dashed strokes and DXF registers the matching 2 mm dash and 1 mm gap line type.
-- Actual OCCT, native schema and DXF tests passed. Independent ezdxf parsed the line type and entity assignments. Full suite, production build and browser acceptance were in progress. Product readiness remains approximately 40%.
+- [PR #74](https://github.com/Do4ent/CADGUI/pull/74), branch `feat/assembly-view-dashed-hidden-edges`, updated head `59ac3b3`, worktree `/tmp/wt-pr74-read`. The original [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46301903211) failed in browser acceptance on `c5a440d`.
+- Reproduced the browser failure on the original production build. Dashed output included a whole rear segment underneath partially visible collinear solid coverage. The updated head subtracts visible coverage from hidden intervals. The original browser assertion is unchanged.
+- Production build, all 80 local check suites, three targeted Chromium tests, and exact OCCT and DXF checks passed on the updated head. Full CI is required before merge. Overall product readiness remains approximately 40%.
 
 ## Resume
 
