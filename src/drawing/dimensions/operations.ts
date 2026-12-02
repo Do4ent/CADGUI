@@ -13,7 +13,7 @@ export function createDimensionEntity(document:DrawingDocument,definition:Dimens
  else if(!existing.dimension)Object.assign(entity,{x:0,y:0,width:0,height:0});
  entity.kind='symbol';entity.dimension=def;
  entity.annotation={type:'dimension',fields:{mode:'driven-2d'},prefix:def.format.prefix,suffix:def.format.suffix};
- const source=def.refs.find(ref=>ref.entityId)?.entityId;if(source)entity.annotation.sourceId=source;
+ const source=def.assemblyEdge?.viewId??def.refs.find(ref=>ref.entityId)?.entityId;if(source)entity.annotation.sourceId=source;
  return entity;
 }
 export function saveDimension(document:DrawingDocument,definition:DimensionDefinition,editId?:string):{document:DrawingDocument;ids:string[]}{
@@ -30,7 +30,7 @@ export function updateDimensions(document:DrawingDocument,ids:string[],update:(d
 }
 export function freezeDimensions(document:DrawingDocument,ids:string[],detach=false):DrawingDocument{
  const restore=!detach&&dimensions(document,ids).every(e=>e.dimension!.frozen);
- return updateDimensions(document,ids,(def,entity)=>{if(restore){delete def.frozen;}else {def.frozen=cloneDrawing(evaluateDimension(def,document));if(detach){def.refs=[];if(entity.annotation)delete entity.annotation.sourceId;}}});
+ return updateDimensions(document,ids,(def,entity)=>{if(restore){delete def.frozen;}else {def.frozen=cloneDrawing(evaluateDimension(def,document));if(detach){def.refs=[];delete def.assemblyEdge;if(entity.annotation)delete entity.annotation.sourceId;}}});
 }
 export function copyDimensionStyle(document:DrawingDocument,ids:string[]):DrawingDocument{
  const selected=dimensions(document,ids);if(selected.length<2)throw new Error('Выберите источник оформления первым, затем другие размеры');

@@ -36,7 +36,7 @@ export function DimensionTools(p:Props){
   if(action==='create-context'){const kind:DimensionKind=selected[0]?.geometry?.type==='arc'?'arc-length':selected[0]?.geometry?.type==='ellipse'?'radius':selected.filter(e=>e.geometry?.type==='line').length>=2?'angle':'aligned';openEditor(undefined,kind);return}
   if(action.startsWith('edit')||['inspect-value'].includes(action)){edit();return}
   if(action.startsWith('group-')){setModal(action);return}
-  if(['inspect-source','source'].includes(action)){const ids=[...new Set(dims.flatMap(e=>e.dimension!.refs.flatMap(r=>r.entityId?[r.entityId]:[])))];p.onSelect(ids);setReport(ids.length?'Выбраны опоры размеров':'У выбранных размеров нет связанных опор');return}
+  if(['inspect-source','source'].includes(action)){const ids=[...new Set(dims.flatMap(e=>e.dimension!.assemblyEdge?[e.dimension!.assemblyEdge.viewId]:e.dimension!.refs.flatMap(r=>r.entityId?[r.entityId]:[])))];p.onSelect(ids);setReport(ids.length?'Выбраны опоры размеров':'У выбранных размеров нет связанных опор');return}
   if(action==='fonts'){setReport('Проверка шрифтов…');void import('../browserServices').then(async services=>{const report=await services.diagnoseFonts(doc);if(alive.current&&latest.current===doc)setReport(report.map(item=>item.message).join('\n'))}).catch(e=>{if(alive.current&&latest.current===doc)setError(e instanceof Error?e.message:String(e))});return}
   if(action==='diagnose'){setReport(dimensionReport(doc).join('\n'));return}
   if(action==='freeze'||action==='detach'){commit(freezeDimensions(doc,selection,action==='detach'),action==='freeze'?'Изменён режим снимка размеров':'Разорваны связи размеров');return}

@@ -35,7 +35,7 @@ export function moveEntities(document:DrawingDocument,ids:string[],delta:Point2)
   if(!moving.has(e.id))return e;
   // A rigidly moved reference set already translates its associated layout.
   // Frozen/explicit-point dimensions still need their own placement translation.
-  if(e.dimension&&!e.dimension.frozen&&e.dimension.refs.length&&e.dimension.refs.every(ref=>ref.entityId&&moving.has(ref.entityId)))return e;
+  if(e.dimension&&!e.dimension.frozen&&(e.dimension.assemblyEdge?moving.has(e.dimension.assemblyEdge.viewId):e.dimension.refs.length&&e.dimension.refs.every(ref=>ref.entityId&&moving.has(ref.entityId))))return e;
   return {...e,x:e.x+delta[0],y:e.y+delta[1],leaders:e.leaders?.map(branch=>({...branch,points:branch.points.map(point=>[point[0]+delta[0],point[1]+delta[1]] as Point2)}))};
  })})};
 }

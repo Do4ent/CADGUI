@@ -23,15 +23,26 @@ export function validateDimensionStyle(value:unknown):DimensionStyle {
  return JSON.parse(JSON.stringify(s)) as DimensionStyle;
 }
 export function validateDimensionDefinition(value:unknown):DimensionDefinition {
- const d=object(value,['version','mode','kind','refs','offset','axisAngle','origin','style','format','tolerance','textPosition','manualText','frozen','groupId','groupType','inspection'],'dimension');
+ const d=object(value,['version','mode','kind','refs','assemblyEdge','offset','axisAngle','origin','style','format','tolerance','textPosition','manualText','frozen','groupId','groupType','inspection'],'dimension');
  if(d.version!==1)fail('dimension.version','неподдерживаемая версия');one(d.mode,['driven'],'dimension.mode');
  one(d.kind,['horizontal','vertical','aligned','rotated','point-line','parallel','radius','diameter','angle','angle3','arc-length','ordinate-x','ordinate-y','chamfer'],'dimension.kind');
- if(!Array.isArray(d.refs)||(d.refs.length===0&&d.frozen===undefined)||d.refs.length>4)fail('dimension.refs','ожидаются 1–4 опоры');
+ if(!Array.isArray(d.refs)||(d.refs.length===0&&d.frozen===undefined&&d.assemblyEdge===undefined)||d.refs.length>4)fail('dimension.refs','ожидаются 1–4 опоры');
  (d.refs as unknown[]).forEach((value,index)=>{const path='dimension.refs.'+index,r=object(value,['entityId','anchor','point'],path);
   if((r.entityId!==undefined)===(r.point!==undefined))fail(path,'укажите только entityId или point');
   if(r.entityId!==undefined){text(r.entityId,path+'.entityId',true);if(r.anchor!==undefined)one(r.anchor,['start','end','mid','center'],path+'.anchor');}
   else {point(r.point,path+'.point');if(r.anchor!==undefined)fail(path,'ручная точка не имеет anchor');}
  });
+ if(d.assemblyEdge!==undefined){
+  const path='dimension.assemblyEdge',edge=object(d.assemblyEdge,['viewId','orientation','endpoints'],path);
+  if(d.kind!=='aligned'||(d.refs as unknown[]).length||d.groupId!==undefined)fail(path,'нужен отдельный параллельный размер без других опор');
+  text(edge.viewId,path+'.viewId',true);
+  one(edge.orientation,['front','top','right'],path+'.orientation');
+  if(!Array.isArray(edge.endpoints)||edge.endpoints.length!==2)fail(path,'нужны два конца ребра');
+  const [a,b]=edge.endpoints as [unknown,unknown];
+  point(a,path+'.endpoints.0');point(b,path+'.endpoints.1');
+  const [ax,ay]=a as number[],[bx,by]=b as number[];
+  if(Math.min(ax,ay,bx,by)<0||ax===bx&&ay===by)fail(path,'некорректные концы ребра');
+ }
  number(d.offset,'dimension.offset');number(d.axisAngle,'dimension.axisAngle',-360000,360000);point(d.origin,'dimension.origin');validateDimensionStyle(d.style);
  const f=object(d.format,['unit','precision','trailingZeros','decimalSeparator','roundingIncrement','factor','alternateUnit','alternatePrecision','prefix','suffix'],'dimension.format');
  one(f.unit,['mm','cm','m','in','deg','rad'],'format.unit');
