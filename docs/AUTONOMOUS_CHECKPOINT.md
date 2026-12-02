@@ -107,7 +107,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #75](https://github.com/Do4ent/CADGUI/pull/75), branch `feat/assembly-drawing-edge-dimension`, worktree `/tmp/wt-assembly-dimension`, head `7981846`.
 - A drawing dimension refers to the view, projection direction and a unique pair of unscaled projected endpoints. It resolves the segment after reopen or an unchanged refresh. Dragging, scale and rotation preserve the measurement. Removed or changed segments become visibly unresolved. The value is the projected model length, with drawing placement calculated in paper units.
-- Native schema v27, rotated and scaled geometry, and DXF tests passed in focused checks. Production build passed; full local and Chromium acceptance were running. Overall product readiness remains approximately 40%.
+- Native schema v27, rotated and scaled geometry, and DXF tests passed in focused checks. Production build, 81 local suites and targeted Chromium passed. Full CI is [run 46934309745](https://github.com/Do4ent/CADGUI/actions/runs/46934309745). Overall product readiness remains approximately 40%.
 
 ## Resume
 
