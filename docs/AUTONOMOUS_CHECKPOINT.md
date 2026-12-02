@@ -101,7 +101,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #74](https://github.com/Do4ent/CADGUI/pull/74), branch `feat/assembly-view-dashed-hidden-edges`, updated head `59ac3b3`, worktree `/tmp/wt-pr74-read`. The original [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46301903211) failed in browser acceptance on `c5a440d`.
 - Reproduced the browser failure on the original production build. Dashed output included a whole rear segment underneath partially visible collinear solid coverage. The updated head subtracts visible coverage from hidden intervals. The original browser assertion is unchanged.
-- Production build, all 80 local check suites, three targeted Chromium tests, and exact OCCT and DXF checks passed on the updated head. Full CI is required before merge. Overall product readiness remains approximately 40%.
+- Production build, all 80 local check suites, three targeted Chromium tests, and exact OCCT and DXF checks passed on the updated head. The complete workflow was dispatched for the fixed head in [CI run 46931160032](https://github.com/Do4ent/CADGUI/actions/runs/46931160032). It must pass before merge. Overall product readiness remains approximately 40%.
 
 ## Resume
 
