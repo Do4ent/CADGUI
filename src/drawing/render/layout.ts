@@ -1,7 +1,7 @@
 import type {DrawingDocument,DrawingEntity,DrawingContext,TextStyle,TextRun,Point2} from '../types';
 export const PAPER_PX_PER_MM=96/25.4;
 import {resolveStyle,runText as resolveRunText} from '../model';
-import {layoutDimension} from '../dimensions/layout';
+import {dimensionErrorAnchor,layoutDimension} from '../dimensions/layout';
 export function entityStyle(entity:DrawingEntity,document:DrawingDocument):TextStyle{return resolveStyle(document,entity);}
 export function runText(run:TextRun,document:DrawingDocument,context:DrawingContext):string{return resolveRunText(run,document,context);}
 export function anchorOffset(entity:DrawingEntity,style:TextStyle):Point2{const [vertical,horizontal]=style.anchor.split('-');return [horizontal==='center'?-entity.width/2:horizontal==='right'?-entity.width:0,vertical==='middle'?-entity.height/2:vertical==='bottom'?-entity.height:vertical==='baseline'?-style.height:0];}
@@ -18,7 +18,7 @@ export function geometryArcData(entity:DrawingEntity){
  return {d,points};
 }
 export function entityBounds(entity:DrawingEntity,document:DrawingDocument){
- if(entity.dimension){try{return layoutDimension(entity,document).bounds;}catch{const x=Number.isFinite(entity.x)?entity.x:0,y=Number.isFinite(entity.y)?entity.y:0;return {x:x-1,y:y-1,right:x+62,bottom:y+7};}}
+ if(entity.dimension){try{return layoutDimension(entity,document).bounds;}catch{const [x,y]=dimensionErrorAnchor(entity);return {x:x-1,y:y-1,right:x+62,bottom:y+7};}}
  const style=entityStyle(entity,document),[ox,oy]=anchorOffset(entity,style),r=entity.rotation*Math.PI/180;
  // Lines may run left/up from their insertion point (including imported DXF).
  const local=entity.kind==='geometry'&&entity.geometry?.type==='arc'?geometryArcData(entity).points:entity.kind==='geometry'&&entity.geometry?.type==='line'

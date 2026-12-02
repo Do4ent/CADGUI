@@ -1,7 +1,7 @@
 import React from 'react';
 import type {DrawingDocument,DrawingEntity} from '../types';
 import {resolveFontFamily} from '../fontPolicy';
-import {dimensionLabelLines,layoutDimension} from './layout';
+import {dimensionErrorAnchor,dimensionLabelLines,layoutDimension} from './layout';
 export function DimensionGraphic({entity,document}:{entity:DrawingEntity;document:DrawingDocument}){
  try{
   const layout=layoutDimension(entity,document),def=entity.dimension!,style=def.style,lines=dimensionLabelLines(def,layout.label),width=Math.max(1,...lines.map(line=>Array.from(line).length))*.6*style.textHeight,height=lines.length*style.textHeight*1.2,pad=style.textGap;
@@ -14,5 +14,5 @@ export function DimensionGraphic({entity,document}:{entity:DrawingEntity;documen
     <text data-dimension-text="true" textAnchor={layout.text.anchor} dominantBaseline="central" fontFamily={resolveFontFamily(document,style.fontFamily)} fontSize={layout.text.height} fill={style.color} stroke="none">{lines.map((line,i)=><tspan key={i} x={0} y={(i-(lines.length-1)/2)*layout.text.height*1.2}>{line}</tspan>)}</text>
    </g>
   </g>;
- }catch(error){const x=Number.isFinite(entity.x)?entity.x:0,y=Number.isFinite(entity.y)?entity.y:0;return <g data-dimension-error="true" stroke="#bc2525" fill="#bc2525"><title>{error instanceof Error?error.message:String(error)}</title><path d={`M ${x} ${y} l 3 3 m -3 0 l 3 -3`} strokeWidth={.5}/><text x={x+4} y={y+3} fontSize={3} stroke="none">Размер: ошибка источника</text></g>;}
+ }catch(error){const [x,y]=dimensionErrorAnchor(entity);return <g data-dimension-error="true" stroke="#bc2525" fill="#bc2525"><title>{error instanceof Error?error.message:String(error)}</title><path d={`M ${x} ${y} l 3 3 m -3 0 l 3 -3`} strokeWidth={.5}/><text x={x+4} y={y+3} fontSize={3} stroke="none">Размер: ошибка источника</text></g>;}
 }
