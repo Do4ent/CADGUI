@@ -101,10 +101,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #74](https://github.com/Do4ent/CADGUI/pull/74), branch `feat/assembly-view-dashed-hidden-edges`, updated head `59ac3b3`, worktree `/tmp/wt-pr74-read`. The original [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/46301903211) failed in browser acceptance on `c5a440d`.
 - Reproduced the browser failure on the original production build. Dashed output included a whole rear segment underneath partially visible collinear solid coverage. The updated head subtracts visible coverage from hidden intervals. The original browser assertion is unchanged.
-- Production build, all 80 local check suites, three targeted Chromium tests, and exact OCCT and DXF checks passed on the updated head. The complete workflow was dispatched for the fixed head in [CI run 46931160032](https://github.com/Do4ent/CADGUI/actions/runs/46931160032). It must pass before merge. Overall product readiness remains approximately 40%.
+- Production build, all 80 local check suites, three targeted Chromium tests, and exact OCCT and DXF checks passed on the updated head. The complete workflow was dispatched for the fixed head in [CI run 46931160032](https://github.com/Do4ent/CADGUI/actions/runs/46931160032). It passed and PR #74 merged as `9aa8da8`. Overall product readiness remains approximately 40%.
 
 ## Resume
 
-Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Check PR #74 at its current head. Merge only after full same-head CI and review. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
+Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
 
 The worktrees for this stage use `/tmp` because the workspace overlay ran out of space. Fresh installs can use `npm ci --cache /tmp/cadgui-npm-cache`. Restore a missing worktree from the remote branch using Git. Preserve uncommitted changes and inspect actual agent status when resuming.
