@@ -1,7 +1,7 @@
 import type {DrawingDocument,DrawingEntity,Point2} from '../types';
 import type {AssemblyEdgeReference,DimensionDefinition,DimensionStyle,DimensionKind} from './types';
-import {activeDrawingSheet,cloneDrawing,createTextEntity,drawingId,validateDrawingDocument} from '../model';
-import {evaluateDimension,formatDimension} from './engine';
+import {activeDrawingSheet,cloneDrawing,createTextEntity,drawingId,resolveStyle,validateDrawingDocument} from '../model';
+import {evaluateDimension,formatDimension,sameAssemblyEdgeReference} from './engine';
 import {defaultDimensionDefinition,defaultDimensionStyle} from './defaults';
 import {validateDimensionDefinition} from './validation';
 import {dimensionLabelLines,layoutDimension} from './layout';
@@ -23,22 +23,21 @@ export function saveDimension(document:DrawingDocument,definition:DimensionDefin
  if(old)sheet.entities=sheet.entities.map(e=>e.id===old.id?entity:e);else sheet.entities.push(entity);
  return {document:validateDrawingDocument(next),ids:[entity.id]};
 }
-export function relinkAssemblyEdgeDimension(document:DrawingDocument,dimensionId:string,reference:AssemblyEdgeReference,fallbackAnchor?:Point2):{document:DrawingDocument;ids:string[]}{
- const selected=activeDrawingSheet(document).entities.find(entity=>entity.id===dimensionId);
+export function relinkAssemblyEdgeDimension(document:DrawingDocument,dimensionId:string,reference:AssemblyEdgeReference):{document:DrawingDocument;ids:string[]}{
+ const sheet=activeDrawingSheet(document);
+ const selected=sheet.entities.find(entity=>entity.id===dimensionId);
  const previous=selected?.dimension;
  if(!selected||!previous?.assemblyEdge)throw Error('Выберите размер ребра сборки на текущем листе');
  if(selected.locked)throw Error('Разблокируйте размер перед перепривязкой');
  if(previous.frozen)throw Error('Снимите фиксацию размера перед перепривязкой');
  const candidate=validateDimensionDefinition({...previous,assemblyEdge:reference});
+ const view=sheet.entities.find(entity=>entity.id===reference.viewId);
+ if(!view?.assemblyView||!resolveStyle(document,view).visible)throw Error('Выберите видимое ребро сборки на текущем листе');
  const {points:[a,b]}=evaluateDimension(candidate,document);
- const original=previous.assemblyEdge;
- const equal=(p:Point2,q:Point2)=>p[0]===q[0]&&p[1]===q[1];
- const [p,q]=original.endpoints,[r,s]=reference.endpoints;
  const ids=[dimensionId];
- if(original.viewId===reference.viewId&&original.orientation===reference.orientation&&
-  (equal(p,r)&&equal(q,s)||equal(p,s)&&equal(q,r)))return {document,ids};
+ if(sameAssemblyEdgeReference(previous.assemblyEdge,reference))return {document,ids};
  const dx=b[0]-a[0],dy=b[1]-a[1],distance=Math.hypot(dx,dy);
- candidate.origin=fallbackAnchor??[(a[0]+b[0])/2-dy/distance*candidate.offset,(a[1]+b[1])/2+dx/distance*candidate.offset];
+ candidate.origin=[(a[0]+b[0])/2-dy/distance*candidate.offset,(a[1]+b[1])/2+dx/distance*candidate.offset];
  const next=cloneDrawing(document);
  const entity=activeDrawingSheet(next).entities.find(item=>item.id===dimensionId)!;
  entity.dimension=candidate;
