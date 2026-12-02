@@ -13,7 +13,7 @@ from test_curves import open_curve
 
 
 def model(document):
-    assert document['schemaVersion'] == 26
+    assert document['schemaVersion'] == 27
     return document['sketchModel']
 
 

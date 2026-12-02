@@ -71,7 +71,7 @@ def test_bom_balloon_placement_reopen_and_table_deletion_undo(page, tmp_path):
     expect(balloon).to_have_text('2')
 
     saved = save_document(page, tmp_path, 'bom-balloon-saved.json')
-    assert saved['schemaVersion'] == 26
+    assert saved['schemaVersion'] == 27
     drawing = saved['drawing']
     active_sheet = next(item for item in drawing['sheets'] if item['id'] == drawing['activeSheetId'])
     (snapshot,) = [entity for entity in active_sheet['entities'] if entity['kind'] == 'table']
