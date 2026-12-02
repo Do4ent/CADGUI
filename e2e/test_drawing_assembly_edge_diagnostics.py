@@ -101,7 +101,7 @@ def test_drawing_report_navigates_to_lost_edge_dimension_and_relinks(page, tmp_p
     report = page.get_by_role('region', name='Проверка чертежа', exact=True)
     check = report.get_by_role('button', name='Проверить чертёж', exact=True)
     check.click()
-    issue = report.locator('li[data-severity="error"]').filter(has_text='Ребро')
+    issue = report.locator('li[data-diagnostic-code="broken-assembly-edge-dimension"]')
     goto = issue.get_by_role('button', name=re.compile(r'^Размер ребра сборки:'))
     fix = issue.get_by_role('button', name='Перепривязать размер ребра', exact=True)
     expect(issue).to_have_count(1)
