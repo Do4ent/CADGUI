@@ -2,10 +2,10 @@ import React,{useRef,useState} from 'react';
 import type {DrawingDocument,DrawingContext,Point2} from './types';
 import {EntityGraphic} from './render/EntityGraphic';
 import {entityBounds,entityStyle,intersectingIds,moveEntities,PAPER_PX_PER_MM} from './render/layout';
-export type DrawingSheetProps={document:DrawingDocument;context:DrawingContext;selection:string[];onSelect:(ids:string[])=>void;onChange:(next:DrawingDocument,label:string)=>void;onEdit:(id:string)=>void;onPlace?:(point:Point2)=>void;zoom?:number};
+export type DrawingSheetProps={document:DrawingDocument;context:DrawingContext;selection:string[];onSelect:(ids:string[])=>void;onChange:(next:DrawingDocument,label:string)=>void;onEdit:(id:string)=>void;onPlace?:(point:Point2)=>void;placementEdge?:[Point2,Point2];zoom?:number};
 type Gesture={kind:'move'|'box';start:Point2;current:Point2;ids:string[];additive:boolean};
 /** Native SVG paper surface. Geometry stays in millimetres at every UI zoom. */
-export function DrawingSheet({document,context,selection,onSelect,onChange,onEdit,onPlace,zoom=1}:DrawingSheetProps){
+export function DrawingSheet({document,context,selection,onSelect,onChange,onEdit,onPlace,placementEdge,zoom=1}:DrawingSheetProps){
  const svg=useRef<SVGSVGElement>(null),gestureRef=useRef<Gesture|null>(null),[gesture,setGesture]=useState<Gesture|null>(null),anchor=useRef<string|null>(null);
  const sheet=document.sheets.find(s=>s.id===document.activeSheetId)||document.sheets[0];if(!sheet)return <div role="status">Нет листа</div>;
  const point=(e:{clientX:number;clientY:number}):Point2=>{const matrix=svg.current?.getScreenCTM();if(matrix){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());return [p.x,p.y];}const rect=svg.current!.getBoundingClientRect();return [(e.clientX-rect.left)*sheet.width/rect.width,(e.clientY-rect.top)*sheet.height/rect.height];};
@@ -21,6 +21,7 @@ export function DrawingSheet({document,context,selection,onSelect,onChange,onEdi
  <EntityGraphic entity={entity} document={document} context={{...context,sheetId:sheet.id}}/>
  <rect data-drawing-ui="true" pointerEvents={entity.dimension?'none':undefined} x={bounds.x-.7} y={bounds.y-.7} width={Math.max(1,bounds.right-bounds.x)+1.4} height={Math.max(1,bounds.bottom-bounds.y)+1.4} fill="transparent" stroke={selected?'#087dd0':'none'} strokeWidth={.35} strokeDasharray={entity.locked?'1 1':undefined}/>
  </g>;})}
+ {placementEdge&&<line data-drawing-ui="true" x1={placementEdge[0][0]} y1={placementEdge[0][1]} x2={placementEdge[1][0]} y2={placementEdge[1][1]} stroke="#087dd0" strokeWidth={.7} pointerEvents="none"/>}
  {gesture?.kind==='box'&&<rect data-drawing-ui="true" x={Math.min(gesture.start[0],gesture.current[0])} y={Math.min(gesture.start[1],gesture.current[1])} width={Math.abs(gesture.current[0]-gesture.start[0])} height={Math.abs(gesture.current[1]-gesture.start[1])} fill="#168bdd22" stroke="#087dd0" strokeWidth={.3} pointerEvents="none"/>}
  </svg></div>;
 }

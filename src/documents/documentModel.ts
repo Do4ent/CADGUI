@@ -9,7 +9,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 26;
+export const DOCUMENT_SCHEMA_VERSION = 27;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -87,6 +87,14 @@ export function validateDocument(value: unknown): CadDocument {
   }
   resolveAssemblyHierarchy(assemblyInstances??[],assemblyGroups??[],assemblyFixedMates??[]);
   const drawing = value.schemaVersion === 1 ? createDrawingDocument() : validateDrawingDocument(value.drawing);
+  if(value.schemaVersion<27){
+    const sheetsHaveEdgeDimensions=(sheets:DrawingDocument['sheets'])=>
+      sheets.some(sheet=>sheet.entities.some(entity=>entity.dimension?.assemblyEdge));
+    if(sheetsHaveEdgeDimensions(drawing.sheets)||drawing.revisions.some(revision=>sheetsHaveEdgeDimensions(revision.sheets))||
+       drawing.templates.some(template=>template.entity.dimension?.assemblyEdge)){
+      throw Error('Размеры рёбер вида сборки требуют схему 27');
+    }
+  }
   if(value.schemaVersion<26 && hasAssemblyDrawingView(drawing,'hiddenPaths'))throw Error('Штриховые рёбра вида требуют схему 26');
   if(value.schemaVersion<25 && hasAssemblyDrawingView(drawing,'hideOccluded'))throw Error('Скрытие рёбер вида требует схему 25');
   if(value.schemaVersion<24 && hasAssemblyDrawingView(drawing))throw Error('Виды сборки требуют схему 24');

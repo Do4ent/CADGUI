@@ -18,6 +18,9 @@ export function dimensionLabelLines(def:NonNullable<DrawingEntity['dimension']>,
  }
  return label.split('\n');
 }
+export function dimensionErrorAnchor(entity:DrawingEntity):Point2 {
+ return entity.dimension?.assemblyEdge?add(entity.dimension.origin,[entity.x,entity.y]):[entity.x,entity.y];
+}
 /** World-paper layout; entity x/y is a placement delta, never a source transform. */
 export function layoutDimension(entity:DrawingEntity,document:DrawingDocument):DimensionLayout{
  const def=entity.dimension;if(!def)throw new Error('Отсутствует определение размера');

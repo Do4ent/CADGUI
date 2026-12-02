@@ -70,6 +70,7 @@ export function DimensionEditor({document,selection,entity,initialKind='aligned'
   return true;
  });
  const sourceSection=<fieldset><legend>Геометрия и источники</legend>
+  {draft.assemblyEdge?<p>Видимое ребро сборочного вида</p>:<>
   {select('Тип размера',draft.kind,dimensionKindOptions,kind=>{
    const selectedIds=[...new Set([...draft.refs.flatMap(ref=>ref.entityId?[ref.entityId]:[]),...selection])];
    const next=createDimensionEditorDraft(document,selectedIds,undefined,kind);
@@ -95,7 +96,8 @@ export function DimensionEditor({document,selection,entity,initialKind='aligned'
     </>}
    </fieldset>;
   })}</div>
-  {draft.frozen&&<div className="dimension-notice"><strong>Измерение зафиксировано: {draft.frozen.value} {draft.frozen.unit}</strong><p>Опоры сохранены; пересчёт начнётся после снятия фиксации.</p><button type="button" onClick={()=>setDraft(previous=>{const next={...previous};delete next.frozen;if(!next.refs.length)next.refs=Array.from({length:referenceCount(next.kind)},()=>({}));return next;})}>Снять фиксацию</button></div>}
+  </>}
+  {draft.frozen&&<div className="dimension-notice"><strong>Измерение зафиксировано: {draft.frozen.value} {draft.frozen.unit}</strong><p>Опоры сохранены; пересчёт начнётся после снятия фиксации.</p><button type="button" onClick={()=>setDraft(previous=>{const next={...previous};delete next.frozen;if(!next.refs.length&&!next.assemblyEdge)next.refs=Array.from({length:referenceCount(next.kind)},()=>({}));return next;})}>Снять фиксацию</button></div>}
   {draft.groupId&&<p>Группа: {draft.groupId} · {draft.groupType}</p>}
  </fieldset>;
 

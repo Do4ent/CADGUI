@@ -1,5 +1,5 @@
 import type {DrawingDocument,DrawingEntity,Point2} from '../types';
-import type {DimensionDefinition,DimensionMeasurement,DimensionReference,DimensionFormat,DimensionTolerance,DimensionKind} from './types';
+import type {AssemblyEdgeReference,DimensionDefinition,DimensionMeasurement,DimensionReference,DimensionFormat,DimensionTolerance,DimensionKind} from './types';
 
 const kinds:DimensionKind[]=['horizontal','vertical','aligned','rotated','point-line','parallel','radius','diameter','angle','angle3','arc-length','ordinate-x','ordinate-y','chamfer'];
 const EPS=Number.EPSILON*16;
@@ -33,6 +33,57 @@ function transform(entity:DrawingEntity,local:Point2,doc:DrawingDocument):Point2
  const offset:Point2=[horizontal==='center'?-width/2:horizontal==='right'?-width:0,vertical==='middle'?-boxHeight/2:vertical==='bottom'?-boxHeight:vertical==='baseline'?-finite(height,'Высота шрифта'):0];
  const translated=add(point(local,'Локальная точка'),offset),a=radians(finite(entity.rotation,'Поворот опоры')%360),c=Math.cos(a),s=Math.sin(a);
  return add(point([entity.x,entity.y],'Точка опоры'),point([translated[0]*c-translated[1]*s,translated[0]*s+translated[1]*c],'Поворот точки'));
+}
+type EdgeEndpoints=[Point2,Point2];
+
+function modelEndpoints(path:Point2[],scale:number):EdgeEndpoints {
+ return [[path[0][0]/scale,path[0][1]/scale],[path[1][0]/scale,path[1][1]/scale]];
+}
+function sameProjectedPoint(a:Point2,b:Point2):boolean {
+ return a.every((value,i)=>Math.abs(value-b[i])<=1e-8+8*Number.EPSILON*Math.max(Math.abs(value),Math.abs(b[i])));
+}
+function resolveAssemblyEdge(reference:AssemblyEdgeReference,doc:DrawingDocument,sheetId:string):DimensionMeasurement {
+ const view=doc.sheets.find(sheet=>sheet.id===sheetId)?.entities.find(entity=>entity.id===reference.viewId);
+ if(!view?.assemblyView||view.assemblyView.orientation!==reference.orientation)throw Error('Источник размера отсутствует или ориентация вида изменена');
+ const {scale,paths}=view.assemblyView;
+ const [start,end]=reference.endpoints;
+ let match:EdgeEndpoints|undefined;
+ for(const path of paths){
+  const [a,b]=modelEndpoints(path,scale);
+  const forward=sameProjectedPoint(a,start)&&sameProjectedPoint(b,end);
+  if(!forward&&!(sameProjectedPoint(b,start)&&sameProjectedPoint(a,end)))continue;
+  if(match)throw Error('Ребро вида неоднозначно');
+  match=forward?[path[0],path[1]]:[path[1],path[0]];
+ }
+ if(!match)throw Error('Видимое ребро отсутствует или изменилось');
+ return {value:positive(distance(start,end),'Длина проекции ребра'),unit:'mm',points:match.map(p=>transform(view,p,doc))};
+}
+
+/** Pick a unique visible segment near the pointer, using sheet coordinates. */
+export function pickAssemblyEdge(doc:DrawingDocument,at:Point2,tolerance:number):AssemblyEdgeReference {
+ const sheet=doc.sheets.find(item=>item.id===doc.activeSheetId);
+ let nearest=tolerance,match:AssemblyEdgeReference|undefined,ambiguous=false;
+ const styles=new Map(doc.styles.map(style=>[style.id,style]));
+ for(const entity of sheet?.entities??[]){
+  const view=entity.assemblyView,style=styles.get(entity.styleId);
+  if(!view||(entity.overrides.visible??style?.visible)===false)continue;
+  for(const path of view.paths){
+   const a=transform(entity,path[0],doc),b=transform(entity,path[1],doc),v=subtract(b,a),fromStart=subtract(at,a);
+   const lengthSquared=dot(v,v);
+   if(!lengthSquared)continue;
+   const t=Math.max(0,Math.min(1,dot(fromStart,v)/lengthSquared));
+   const proximity=distance(at,add(a,multiply(v,t)));
+   if(proximity>tolerance)continue;
+   if(match&&Math.abs(proximity-nearest)<1e-8){ambiguous=true;continue;}
+   if(proximity>=nearest&&match)continue;
+   nearest=proximity;ambiguous=false;
+   match={viewId:entity.id,orientation:view.orientation,endpoints:modelEndpoints(path,view.scale)};
+  }
+ }
+ if(ambiguous)throw Error('Несколько рёбер рядом. Укажите точку ближе к середине нужного ребра.');
+ if(!match)throw Error('Укажите видимое ребро вида сборки.');
+ resolveAssemblyEdge(match,doc,doc.activeSheetId);
+ return match;
 }
 function line(ref:DimensionReference,doc:DrawingDocument):[Point2,Point2] {
  const e=entityFor(ref,doc);if(e.kind!=='geometry'||e.geometry?.type!=='line'||e.geometry.points?.length!==2)throw new Error('Для этого размера нужна настоящая линия с двумя точками');
@@ -76,11 +127,18 @@ function angular(a:Point2,vertex:Point2,b:Point2):DimensionMeasurement {
  if(Math.abs(signed)<EPS)throw new Error('Совпадающие лучи не задают ненулевой угол');
  return {value:Math.abs(signed),unit:'deg',points:[a,vertex,b],center:vertex,startAngle:start,endAngle:start+signed};
 }
-export function evaluateDimension(def:DimensionDefinition,doc:DrawingDocument):DimensionMeasurement {
+export function evaluateDimension(def:DimensionDefinition,doc:DrawingDocument,sheetId?:string):DimensionMeasurement {
  if(!def||def.version!==1||def.mode!=='driven'||!kinds.includes(def.kind))throw new Error('Поддерживаются только вычисляемые 2D-размеры версии 1');
  finite(def.offset,'Отступ размера');finite(def.axisAngle,'Угол оси');point(def.origin,'Начало координат');if(!Array.isArray(def.refs))throw new Error('Список опор отсутствует');
  const axisAngle=radians(def.axisAngle%360),axis:Point2=[Math.cos(axisAngle),Math.sin(axisAngle)];
  if(def.frozen){const snapshot=def.frozen;const value=finite(snapshot.value,'Значение снимка');if(!['mm','deg'].includes(snapshot.unit))throw new Error('Неизвестная единица снимка');if(value<0&&!['ordinate-x','ordinate-y'].includes(def.kind))throw new Error('Значение снимка не может быть отрицательным');if(!Array.isArray(snapshot.points)||snapshot.points.length<2)throw new Error('Снимок должен содержать точки размера');const result:DimensionMeasurement={value,unit:snapshot.unit,points:snapshot.points.map(p=>point(p,'Точка снимка'))};if(snapshot.center!==undefined)result.center=point(snapshot.center,'Центр снимка');if(snapshot.axis!==undefined){result.axis=point(snapshot.axis,'Ось снимка');unit(result.axis);}if(snapshot.radius!==undefined)result.radius=positive(finite(snapshot.radius,'Радиус снимка'),'Радиус снимка');if(snapshot.startAngle!==undefined)result.startAngle=finite(snapshot.startAngle,'Начальный угол снимка');if(snapshot.endAngle!==undefined)result.endAngle=finite(snapshot.endAngle,'Конечный угол снимка');formatDimension(result,def);return result;}
+ if(def.assemblyEdge){
+  if(def.kind!=='aligned'||def.refs.length)throw Error('Ребро сборки требует отдельного параллельного размера');
+  const owner=sheetId??doc.sheets.find(sheet=>sheet.entities.some(entity=>entity.dimension===def))?.id??doc.activeSheetId;
+  const result=resolveAssemblyEdge(def.assemblyEdge,doc,owner);
+  formatDimension(result,def);
+  return result;
+ }
  let result:DimensionMeasurement;
  switch(def.kind){
   case 'horizontal':case 'vertical':case 'aligned':case 'rotated':case 'chamfer':{
