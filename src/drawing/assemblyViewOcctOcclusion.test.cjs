@@ -42,7 +42,11 @@ async function main() {
     }
     const dashed=projectAssemblyDrawingEdges([rear,front],'front',1,'dashed');
     assert.deepEqual(dashed.paths,hidden.paths);
-    for(const y of [1,3])assert.ok(hasSegment({paths:dashed.hiddenPaths},1,y,3,y),'hidden middle is preserved separately');
+    for(const y of [1,3]){
+      const horizontalHidden=dashed.hiddenPaths.filter(([a,b])=>near(a[1],y)&&near(b[1],y));
+      assert.equal(horizontalHidden.length,1,'no dashed overlap with either visible rear fragment');
+      assert.ok(hasSegment({paths:horizontalHidden},1,y,3,y),'only the hidden middle is dashed');
+    }
     const equivalent=projectAssemblyDrawingEdges([rear,rear],'front',1,'dashed');
     assert.deepEqual(equivalent.hiddenPaths,[]);
     assert.ok(hasSegment(hidden,1,0,3,0),'front silhouette remains visible');
