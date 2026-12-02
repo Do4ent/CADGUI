@@ -2,6 +2,7 @@ import {Quaternion, Vector3} from 'three';
 import type {Point2} from './types';
 import {createAssemblyEdgeOccluder,MAX_OCCLUSION_TRIANGLES,type ProjectedVertex} from './assemblyHiddenEdges';
 
+export type AssemblyViewEdgeMode = 'all' | 'hide' | 'dashed';
 export type AssemblyViewOrientation = 'front' | 'top' | 'right';
 export const MAX_ASSEMBLY_VIEW_PATHS = 20_000;
 export const MAX_PROJECTED_SEGMENTS = 1_000_000;
@@ -41,10 +42,67 @@ const paperPoint=(a:ProjectedVertex,b:ProjectedVertex,t:number):Point2=>[
   Math.round((a[1]+(b[1]-a[1])*t)*projectedPrecision)/projectedPrecision,
 ];
 
+type Segment = [Point2,Point2];
+type Interval = [number,number];
+
+function mergeIntervals(intervals:Interval[]):Interval[] {
+  const merged:Interval[]=[];
+  for(const [low,high] of intervals.sort((a,b)=>a[0]-b[0])){
+    const last=merged.at(-1);
+    if(last&&low<=last[1])last[1]=Math.max(last[1],high);
+    else merged.push([low,high]);
+  }
+  return merged;
+}
+
+// Use the original projected support, since clipping and rounding can change a fragment's slope.
+function projectedSupport(first:ProjectedVertex,second:ProjectedVertex) {
+  const dx=second[0]-first[0],dy=second[1]-first[1];
+  const axis=Math.abs(dx)>=Math.abs(dy)?0:1;
+  const slope=axis===0?dy/dx:dx/dy;
+  const intercept=first[1-axis]-slope*first[axis];
+  return {axis,slope,origin:first,key:`${axis}:${Math.round(slope*1e12)}:${Math.round(intercept*projectedPrecision)}`};
+}
+
+type ProjectedSupport = ReturnType<typeof projectedSupport>;
+
+function removeVisibleOverlap(
+  visible:Map<string,Interval[]>,hidden:Iterable<{segment:Segment;support:ProjectedSupport}>,
+):Segment[]{
+  const groups=new Map<string,{support:ProjectedSupport;intervals:Interval[]}>();
+  for(const {segment:[a,b],support} of hidden){
+    const group=groups.get(support.key)??{support,intervals:[]};
+    group.intervals.push([Math.min(a[support.axis],b[support.axis]),Math.max(a[support.axis],b[support.axis])]);
+    groups.set(support.key,group);
+  }
+  const result:Segment[]=[];
+  for(const [key,{support:{axis,slope,origin},intervals}] of groups){
+    const solid=mergeIntervals(visible.get(key)??[]);
+    const point=(along:number):Point2=>{
+      const across=Math.round((origin[1-axis]+slope*(along-origin[axis]))*projectedPrecision)/projectedPrecision;
+      return axis===0?[along,across]:[across,along];
+    };
+    let index=0;
+    for(const [low,high] of mergeIntervals(intervals)){
+      let start=low;
+      while(index<solid.length&&solid[index][1]<=start)index++;
+      while(index<solid.length&&solid[index][0]<high){
+        const [solidStart,solidEnd]=solid[index];
+        if(solidStart>start)result.push([point(start),point(solidStart)]);
+        start=Math.max(start,solidEnd);
+        if(start>=high)break;
+        index++;
+      }
+      if(start<high)result.push([point(start),point(high)]);
+    }
+  }
+  return result;
+}
+
 /** Transform edge tessellation to paper axes; optionally clip against nearer mesh surfaces. */
 export function projectAssemblyDrawingEdges(
-  occurrences: readonly OccurrenceEdges[], orientation: AssemblyViewOrientation, scale: number, hideOccluded=false,
-): {paths: Point2[][]; width: number; height: number} {
+  occurrences: readonly OccurrenceEdges[], orientation: AssemblyViewOrientation, scale: number, hideOccluded:boolean|'dashed'=false,
+): {paths: Point2[][]; hiddenPaths?: Point2[][]; width: number; height: number} {
   if (!Number.isFinite(scale) || scale <= 0) throw Error('Масштаб вида должен быть положительным');
   const segmentCount = occurrences.reduce((total,occurrence)=>total+occurrence.lines.length/6,0);
   if (segmentCount>MAX_PROJECTED_SEGMENTS) throw Error('Слишком много рёбер для проекции сборки');
@@ -72,37 +130,64 @@ export function projectAssemblyDrawingEdges(
     visible=createAssemblyEdgeOccluder(triangles);
   }
   const paths: [Point2,Point2][] = [];
+  const pendingHidden=new Map<string,{segment:Segment;support:ProjectedSupport}>();
+  const visibleIntervals=new Map<string,Interval[]>();
   const seen = new Set<string>();
-  let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity;
+  const add=(start:Point2,end:Point2,support?:ProjectedSupport,hidden=false)=>{
+    const a=start.join(','),b=end.join(',');
+    if(a===b)return;
+    const key=a<b?a+';'+b:b+';'+a;
+    if(seen.has(key))return;
+    if(hidden&&support){
+      if(pendingHidden.has(key))return;
+      pendingHidden.set(key,{segment:[start,end],support});
+    }else{
+      pendingHidden.delete(key);
+      seen.add(key);
+      paths.push([start,end]);
+      if(support){
+        const intervals=visibleIntervals.get(support.key)??[];
+        intervals.push([Math.min(start[support.axis],end[support.axis]),Math.max(start[support.axis],end[support.axis])]);
+        visibleIntervals.set(support.key,intervals);
+      }
+    }
+    if(seen.size+pendingHidden.size>MAX_ASSEMBLY_VIEW_PATHS)throw Error('Слишком много линий для вида сборки');
+  };
 
   for (const {occurrence:{lines},project} of sources) {
     for (let offset=0;offset<lines.length;offset+=6) {
       const first=project(lines,offset),second=project(lines,offset+3);
       if(hideOccluded&&first[0]===second[0]&&first[1]===second[1])continue;
-      for(const [low,high] of visible(first,second)){
-        const start=paperPoint(first,second,low),end=paperPoint(first,second,high);
-        const a=start.join(','),b=end.join(',');
-        if (a===b) continue;
-        const key=a<b?a+';'+b:b+';'+a;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        if (seen.size>MAX_ASSEMBLY_VIEW_PATHS) throw Error('Слишком много линий для вида сборки');
-        paths.push([start,end]);
-        left=Math.min(left,start[0],end[0]);
-        top=Math.min(top,start[1],end[1]);
-        right=Math.max(right,start[0],end[0]);
-        bottom=Math.max(bottom,start[1],end[1]);
+      const support=hideOccluded==='dashed'?projectedSupport(first,second):undefined;
+      const intervals=visible(first,second);
+      let t=0;
+      for(const [low,high] of intervals){
+        if(hideOccluded==='dashed'&&low>t)add(paperPoint(first,second,t),paperPoint(first,second,low),support,true);
+        add(paperPoint(first,second,low),paperPoint(first,second,high),support);
+        t=high;
       }
+      if(hideOccluded==='dashed'&&t<1)add(paperPoint(first,second,t),paperPoint(first,second,1),support,true);
     }
   }
-  if (!paths.length) throw Error('Нет рёбер для построения вида сборки');
+  const hiddenPaths=removeVisibleOverlap(visibleIntervals,pendingHidden.values());
+  if(paths.length+hiddenPaths.length>MAX_ASSEMBLY_VIEW_PATHS)throw Error('Слишком много линий для вида сборки');
+  if(!paths.length&&!hiddenPaths.length)throw Error('Нет рёбер для построения вида сборки');
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  for(const [start,end] of [...paths,...hiddenPaths]){
+    left=Math.min(left,start[0],end[0]);
+    top=Math.min(top,start[1],end[1]);
+    right=Math.max(right,start[0],end[0]);
+    bottom=Math.max(bottom,start[1],end[1]);
+  }
   const width=(right-left)*scale;
   const height=(bottom-top)*scale;
   if (!Number.isFinite(width) || !Number.isFinite(height) || (width===0 && height===0)) {
     throw Error('Превышен диапазон размеров вида');
   }
+  const normalize=(path:Point2[]):Point2[]=>path.map(([x,y])=>[(x-left)*scale,(y-top)*scale]);
   return {
-    paths:paths.map(path=>path.map(([x,y])=>[(x-left)*scale,(y-top)*scale])),
+    paths:paths.map(normalize),
+    ...(hideOccluded==='dashed'?{hiddenPaths:hiddenPaths.map(normalize)}:{}),
     width,height,
   };
 }

@@ -1,7 +1,7 @@
 import type {AssemblyInstance} from '../documents/assemblyInstances';
 import type {AssemblyWorldPose} from '../documents/assemblyMates';
 import type {ExactBody,KernelMesh,KernelOutput} from '../kernel/types';
-import {MAX_PROJECTED_SEGMENTS,projectAssemblyDrawingEdges,type AssemblyViewOrientation} from './assemblyViewProjection';
+import {MAX_PROJECTED_SEGMENTS,projectAssemblyDrawingEdges,type AssemblyViewEdgeMode,type AssemblyViewOrientation} from './assemblyViewProjection';
 import {MAX_OCCLUSION_TRIANGLES} from './assemblyHiddenEdges';
 import {activeDrawingSheet,cloneDrawing,createTextEntity} from './model';
 import type {DrawingDocument,DrawingEntity} from './types';
@@ -17,11 +17,16 @@ export const assemblyViewLabels:Record<AssemblyViewOrientation,string>={
   front:'Спереди',top:'Сверху',right:'Справа',
 };
 
+export function assemblyViewEdgeMode(view?:DrawingEntity['assemblyView']):AssemblyViewEdgeMode {
+  return view?.hiddenPaths!==undefined?'dashed':view?.hideOccluded?'hide':'all';
+}
+
 export async function buildAssemblyDrawingView(
   drawing:DrawingDocument, source:AssemblyDrawingSource, orientation:AssemblyViewOrientation, scale:number,
   inspect:(brep:string)=>Promise<KernelOutput>, existing?:DrawingEntity,
-  hideOccluded=existing?.assemblyView?.hideOccluded??false,
+  edgeMode=assemblyViewEdgeMode(existing?.assemblyView),
 ):Promise<{entity:DrawingEntity;skipped:number;exceedsSheet:boolean}> {
+  const hideOccluded=edgeMode!=='all';
   const bodies=new Map(source.bodies.map(body=>[body.id,body]));
   const geometry=new Map<string,{lines:Float32Array;mesh?:KernelMesh}>();
   const occurrences=[];
@@ -55,7 +60,7 @@ export async function buildAssemblyDrawingView(
     occurrences.push({...pose,...inspected});
   }
   if(!occurrences.length)throw Error('Нет доступных точных вхождений для вида сборки');
-  const projected=projectAssemblyDrawingEdges(occurrences,orientation,scale,hideOccluded);
+  const projected=projectAssemblyDrawingEdges(occurrences,orientation,scale,edgeMode==='dashed'?'dashed':hideOccluded);
   const sheet=activeDrawingSheet(drawing);
   const entity=existing?cloneDrawing(existing):createTextEntity('geometry','',drawing.styles[0].id);
   if(!existing){
@@ -64,9 +69,13 @@ export async function buildAssemblyDrawingView(
     entity.name='Вид сборки · '+assemblyViewLabels[orientation];
     entity.overrides={anchor:'top-left',visible:true,printable:true};
   }
+  if(existing?.assemblyView&&entity.name==='Вид сборки · '+assemblyViewLabels[existing.assemblyView.orientation]){
+    entity.name='Вид сборки · '+assemblyViewLabels[orientation];
+  }
   entity.width=projected.width;
   entity.height=projected.height;
-  entity.assemblyView={orientation,scale,paths:projected.paths,sourceDocumentId:source.documentId,...(hideOccluded?{hideOccluded:true}:{})};
+  entity.assemblyView={orientation,scale,paths:projected.paths,sourceDocumentId:source.documentId,
+    ...(edgeMode==='hide'?{hideOccluded:true}:edgeMode==='dashed'?{hiddenPaths:projected.hiddenPaths??[]}:{})};
   const bounds=entityBounds(entity,drawing);
   return {entity,skipped,exceedsSheet:bounds.x<0||bounds.y<0||bounds.right>sheet.width||bounds.bottom>sheet.height};
 }

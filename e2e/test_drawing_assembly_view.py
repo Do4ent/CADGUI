@@ -65,7 +65,7 @@ def test_draw_exact_assembly_view_refresh_after_occurrence_motion(page, tmp_path
 
     original = save_document(page, tmp_path, 'projection-original.json')
     original_view = saved_assembly_view(original)
-    assert original['schemaVersion'] == 25
+    assert original['schemaVersion'] == 26
     assert original_view['assemblyView']['orientation'] == 'front'
     assert original_view['assemblyView']['scale'] == 2
     # Front view (XY) of stationary width 2 and rotated box [17,20] spans [0,20].
