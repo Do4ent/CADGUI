@@ -161,7 +161,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Finding a source BOM row from its drawing balloon
 
 - Started from `a410ae2` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47104481896).
-- [PR #83](https://github.com/Do4ent/CADGUI/pull/83), head `10eedee`, branch `feat/go-to-bom-position-source` in `/tmp/wt-go-to-bom-position-source`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47123046325) started. Production build, 83 local suites and three targeted Chromium scenarios passed.
+- [PR #83](https://github.com/Do4ent/CADGUI/pull/83), head `10eedee`, branch `feat/go-to-bom-position-source` in `/tmp/wt-go-to-bom-position-source`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47123046325) passed on the exact head. PR #83 merged as `35c4e81`. Production build, 83 local suites and three targeted Chromium scenarios passed.
 - For a selected balloon, locate its exact source table and part row by saved IDs. Verify distinct tables, unavailable links, and selection-only navigation in browser acceptance.
 
 ## Resume
