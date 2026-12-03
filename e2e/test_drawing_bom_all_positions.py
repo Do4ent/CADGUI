@@ -20,12 +20,12 @@ def test_select_all_positions_for_one_bom_skips_hidden_broken_and_other_tables(p
     source = document['exactModel']['bodies'][0]
     document['exactModel']['bodies'] = [
         {**source, 'id': 'balloon-shaft', 'name': 'Вал', 'visible': False},
-        {**source, 'id': 'balloon-flange', 'name': 'Фланец', 'visible': False},
+        {**source, 'id': 'all', 'name': 'Фланец', 'visible': False},
     ]
     document['assemblyInstances'] = [
         {'id': 'shaft-1', 'sourceBodyId': 'balloon-shaft', 'name': 'Вал',
          'position': [0, 0, 0], 'rotation': [0, 0, 0]},
-        {'id': 'flange-1', 'sourceBodyId': 'balloon-flange', 'name': 'Фланец',
+        {'id': 'flange-1', 'sourceBodyId': 'all', 'name': 'Фланец',
          'position': [10, 0, 0], 'rotation': [0, 0, 0]},
     ]
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
@@ -80,7 +80,7 @@ def test_select_all_positions_for_one_bom_skips_hidden_broken_and_other_tables(p
     assert template['bomPosition'] == {'tableId': first_id, 'sourceBodyId': 'balloon-shaft'}
     markers = [
         ('chosen-shaft', first_id, 'balloon-shaft', True, False),
-        ('chosen-flange', first_id, 'balloon-flange', True, True),
+        ('chosen-flange', first_id, 'all', True, True),
         ('hidden-shaft', first_id, 'balloon-shaft', False, False),
         ('broken-same-table', first_id, 'missing-body-row', True, False),
         ('other-table-shaft', second_id, 'balloon-shaft', True, False),
