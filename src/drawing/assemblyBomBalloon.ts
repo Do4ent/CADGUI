@@ -3,6 +3,7 @@ import type {DrawingDocument, DrawingEntity, Point2} from './types';
 
 export const BOM_BALLOON_TITLE = 'Позиция спецификации';
 export const BOM_BALLOON_RELINK_TITLE = 'Перепривязать позицию спецификации';
+export const BOM_BALLOON_SELECT_TITLE = 'Выбрать позиции строки спецификации';
 
 export function createAssemblyBomBalloon(
   document: DrawingDocument, reference: NonNullable<DrawingEntity['bomPosition']>, tip: Point2,
