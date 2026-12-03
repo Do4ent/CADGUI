@@ -111,10 +111,13 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     expect(dialog).to_be_visible()
     coverage_table = dialog.get_by_role('table')
     expect(coverage_table.get_by_role('columnheader', name='Видимые позиции', exact=True)).to_be_visible()
+    assert coverage_table.get_by_role('columnheader').all_text_contents() == [
+        'Поз.', 'Деталь', 'Количество', 'Размещение', 'Видимые позиции',
+    ]
     shaft = coverage_table.get_by_role('row').filter(has_text='Вал')
     flange = coverage_table.get_by_role('row').filter(has_text='Фланец')
-    assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', '2']
-    assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', '0']
+    assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', 'Корень сборки × 1', '2']
+    assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', 'Корень сборки × 1', '0']
     dialog.get_by_role('button', name='Закрыть', exact=True).click()
     expect(dialog).not_to_be_visible()
     expect(first_table).to_have_attribute('aria-pressed', 'true')
@@ -123,8 +126,8 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
 
     second_table.press('Space')
     coverage.click()
-    assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', '0']
-    assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', '1']
+    assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', 'Корень сборки × 1', '0']
+    assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', 'Корень сборки × 1', '1']
     page.keyboard.press('Escape')
     expect(dialog).not_to_be_visible()
     expect(second_table).to_have_attribute('aria-pressed', 'true')
