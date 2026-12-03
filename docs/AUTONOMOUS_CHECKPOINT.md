@@ -147,6 +147,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - Started from `12c97a5`, verified by [main CI](https://github.com/Do4ent/CADGUI/actions/runs/47040030235).
 - [PR #81](https://github.com/Do4ent/CADGUI/pull/81), head `6b9624a`, branch `feat/direct-bom-position-relink` in `/tmp/wt-direct-bom-position-relink`; QA in `/tmp/wt-direct-bom-relink-qa`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47070141042) started. [Initial CI](https://github.com/Do4ent/CADGUI/actions/runs/47069782818) failed on the old head. The initial browser test showed a toolbar wrap clipping the placement point; the compact icon control retains the accessible command name. All 83 local suites, the production build and five targeted Chromium scenarios passed on this head.
+- [CI on the compact-toolbar fix](https://github.com/Do4ent/CADGUI/actions/runs/47070141042) stopped at the 25-minute job limit, during browser tests at 96% completion. Workflow-only head `1ee7556` raises the limit to 35 minutes with the same test suite. [Final full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47074374167) started.
 - Offer the existing BOM row picker for a single selected unlocked balloon, including a resolved balloon. Verify scoped row selection, cancel, same-row no-op, saved references and Undo/Redo in independent browser acceptance.
 
 ## Resume
