@@ -72,7 +72,7 @@ def test_select_bom_row_positions_is_scoped_and_non_mutating(page, tmp_path):
     place(first_table, 'Вал', [65, 68])
     place(first_table, 'Вал', [115, 68])
     place(first_table, 'Фланец', [165, 68])
-    place(second_table, 'Вал', [210, 68])
+    place(second_table, 'Вал', [65, 95])
     saved = save_document(page, tmp_path, 'bom-row-selection-before.json')
     drawing = saved['drawing']
     (active,) = [item for item in drawing['sheets'] if item['id'] == drawing['activeSheetId']]
