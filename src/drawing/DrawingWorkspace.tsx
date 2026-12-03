@@ -86,9 +86,11 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const relinkDisabledReason=getRelinkBlockReason(doc,sheet,selectedEdgeDimension);
  const activeBomPlacement=bomBalloonPlacement?.sheetId===sheet.id?bomBalloonPlacement:undefined;
  const liveAssemblyEdgeDiagnostics=useMemo(()=>watchAssemblyEdgeDiagnostics?diagnoseAssemblyEdgeDimensions(doc):[],[doc,watchAssemblyEdgeDiagnostics]);
- const reportItems=watchAssemblyEdgeDiagnostics
-  ?[...liveAssemblyEdgeDiagnostics,...report.filter(item=>item.code!==BROKEN_ASSEMBLY_EDGE_DIMENSION)]
-  :report;
+ const reportItems=[
+  ...liveAssemblyEdgeDiagnostics.map(item=>({item,key:`assembly-edge:${JSON.stringify([item.sheetId,item.entityId])}`})),
+  ...report.flatMap((item,index)=>watchAssemblyEdgeDiagnostics&&item.code===BROKEN_ASSEMBLY_EDGE_DIMENSION
+   ?[]:[{item,key:`report:${index}`}]),
+ ];
  const checkDrawing=()=>{
   setReport(diagnoseDrawing(doc,context));
   setWatchAssemblyEdgeDiagnostics(true);
@@ -338,11 +340,11 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   <section role="region" aria-label="Проверка чертежа" className="drawing-reports">
    <button onClick={checkDrawing}>Проверить чертёж</button>
    {reportText&&<pre>{reportText}</pre>}
-   {reportItems.length?<ul>{reportItems.map((item,i)=>{
+   {reportItems.length?<ul>{reportItems.map(({item,key})=>{
     const targetSheet=item.code===BROKEN_ASSEMBLY_EDGE_DIMENSION?doc.sheets.find(candidate=>candidate.id===item.sheetId):undefined;
     const target=targetSheet?.entities.find(entity=>entity.id===item.entityId);
     const reason=targetSheet&&getRelinkBlockReason(doc,targetSheet,target);
-    return <li key={i} data-severity={item.severity} data-diagnostic-code={item.code}>
+    return <li key={key} data-severity={item.severity} data-diagnostic-code={item.code}>
      <button type="button" onClick={()=>showDrawingDiagnostic(item)}>{item.message}{targetSheet&&` · ${targetSheet.name}`}</button>
      {targetSheet&&<button type="button" disabled={busy||!!reason||!!activeEdgePlacement||!!activeBomPlacement} title={reason}
       onClick={()=>showDrawingDiagnostic(item,true)}>Перепривязать размер ребра</button>}
