@@ -193,6 +193,13 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   onSelect([selectedBomSource.table.id]);setError('');
   setBomSource({sheetId:sheet.id,reference});
  };
+ const closeBomSource=()=>{
+  const tableId=bomSourceRow?.table.id;
+  setBomSource(undefined);
+  if(tableId)requestAnimationFrame(()=>root.current?.querySelector<SVGElement>(
+   `svg[data-drawing-sheet] [data-drawing-id="${CSS.escape(tableId)}"]`,
+  )?.focus());
+ };
  const bomCellText=(cell:TextParagraph[])=>cell.map(paragraph=>paragraph.runs
   .map(run=>runText(run,doc,{...context,sheetId:sheet.id})).join('')).join('\n');
  const selectBomRowPositions=(reference:NonNullable<DrawingEntity['bomPosition']>)=>{
@@ -436,7 +443,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <p>Позиции пересчитываются. Выноска удалённой строки отобразит «?».</p>
     {refreshStale&&<p role="alert">Сборка или чертёж изменились. Закройте диалог и повторите обновление.</p>}
   </Dialog>}
-  {bomSourceRow&&<Dialog open title="Строка спецификации" cancelLabel="Закрыть" onCancel={()=>setBomSource(undefined)}>
+  {bomSourceRow&&<Dialog open title="Строка спецификации" cancelLabel="Закрыть" onCancel={closeBomSource}>
    <dl>
     <div><dt>Лист</dt><dd>{sheet.name}</dd></div>
     <div><dt>Таблица</dt><dd>{bomSourceRow.table.name}</dd></div>
