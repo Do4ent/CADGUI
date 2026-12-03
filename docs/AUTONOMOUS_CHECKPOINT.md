@@ -146,7 +146,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Relinking selected BOM positions from the drawing sheet
 
 - Started from `12c97a5`, verified by [main CI](https://github.com/Do4ent/CADGUI/actions/runs/47040030235).
-- [PR #81](https://github.com/Do4ent/CADGUI/pull/81), head `6b9624a`, branch `feat/direct-bom-position-relink` in `/tmp/wt-direct-bom-position-relink`; QA in `/tmp/wt-direct-bom-relink-qa`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47070141042) started. The initial browser test showed a toolbar wrap clipping the placement point; the compact icon control retains the accessible command name.
+- [PR #81](https://github.com/Do4ent/CADGUI/pull/81), head `6b9624a`, branch `feat/direct-bom-position-relink` in `/tmp/wt-direct-bom-position-relink`; QA in `/tmp/wt-direct-bom-relink-qa`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47070141042) started. The initial browser test showed a toolbar wrap clipping the placement point; the compact icon control retains the accessible command name. All 83 local suites, the production build and four targeted Chromium scenarios passed on this head.
 - Offer the existing BOM row picker for a single selected unlocked balloon, including a resolved balloon. Verify scoped row selection, cancel, same-row no-op, saved references and Undo/Redo in independent browser acceptance.
 
 ## Resume
