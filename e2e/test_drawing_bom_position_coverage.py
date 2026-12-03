@@ -45,7 +45,9 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     toolbar = page.locator('.drawing-toolbar')
     insert_bom = toolbar.get_by_role('button', name='Спецификация сборки', exact=True)
     place_position = toolbar.get_by_role('button', name='Позиция спецификации', exact=True)
-    coverage = toolbar.get_by_role('button', name='Позиции по строкам спецификации', exact=True)
+    coverage = page.locator('.drawing-toolbox').get_by_role(
+        'button', name='Позиции по строкам спецификации', exact=True,
+    )
     expect(coverage).to_be_disabled()
     insert_bom.click()
     insert_bom.click()
