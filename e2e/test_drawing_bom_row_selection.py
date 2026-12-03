@@ -100,6 +100,7 @@ def test_select_bom_row_positions_is_scoped_and_non_mutating(page, tmp_path):
     assert len(matching) == 2
     selected = sheet(page).locator('[data-drawing-id][aria-pressed="true"]')
     expect(selected).to_have_count(2)
+    expect(page.get_by_text('Выбрано позиций спецификации: 2', exact=False)).to_be_visible()
     assert set(selected.evaluate_all("nodes => nodes.map(node => node.dataset.drawingId)")) == matching
     assert not matching.intersection(
         entity['id'] for entity in linked if entity['bomPosition']['tableId'] == second_table_id
@@ -107,6 +108,7 @@ def test_select_bom_row_positions_is_scoped_and_non_mutating(page, tmp_path):
 
     choose_positions(second_table, 'Фланец')
     expect(selected).to_have_count(0)
+    expect(page.get_by_text('На листе нет видимых позиций выбранной строки', exact=False)).to_be_visible()
     assert save_document(page, tmp_path, 'bom-row-selection-after.json')['drawing'] == drawing
 
     page.evaluate('document.activeElement?.blur()')
