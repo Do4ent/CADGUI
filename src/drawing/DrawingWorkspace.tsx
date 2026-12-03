@@ -1,3 +1,4 @@
+import {Link2} from 'lucide-react';
 import {AssemblyDrawingViewDialog} from './AssemblyDrawingViewDialog';
 import {assemblyViewEdgeMode,buildAssemblyDrawingView,type AssemblyDrawingSource} from './assemblyDrawingView';
 import type {AssemblyViewEdgeMode,AssemblyViewOrientation} from './assemblyViewProjection';
@@ -346,8 +347,9 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     title={bomTables.length?'Связать позицию со строкой на листе':'Вставьте спецификацию сборки на этот лист'}
     onClick={()=>setBomBalloonDialog(true)}>{BOM_BALLOON_TITLE}</button>
    <button type="button" disabled={busy||!!bomRelinkDisabledReason||!!activeBomPlacement||!!activeEdgePlacement}
-    title={bomRelinkDisabledReason} onClick={()=>{if(selectedBomBalloon)beginBomRelink(selectedBomBalloon,sheet);}}
-    >{BOM_BALLOON_RELINK_TITLE}</button><button type="button" onClick={()=>setAssemblyViewDialog({})} disabled={busy||!canProject||!!activeBomPlacement||!!activeEdgePlacement}>Вид сборки</button>
+    aria-label={BOM_BALLOON_RELINK_TITLE} title={bomRelinkDisabledReason??BOM_BALLOON_RELINK_TITLE}
+    onClick={()=>{if(selectedBomBalloon)beginBomRelink(selectedBomBalloon,sheet);}}
+    ><Link2 size={16} aria-hidden="true" style={{display:'block'}}/></button><button type="button" onClick={()=>setAssemblyViewDialog({})} disabled={busy||!canProject||!!activeBomPlacement||!!activeEdgePlacement}>Вид сборки</button>
    <button type="button" disabled={busy||!canProject||!selectedAssemblyView||selectedAssemblyView.locked||!!activeBomPlacement||!!activeEdgePlacement}
     onClick={()=>{const view=selectedAssemblyView?.assemblyView;if(view)generateAssemblyView(view.orientation,view.scale,selectedAssemblyView);}}>Обновить вид сборки</button><button type="button" disabled={busy||!canProject||!selectedAssemblyView||selectedAssemblyView.locked||!!activeBomPlacement||!!activeEdgePlacement}
     onClick={()=>{if(selectedAssemblyView&&!selectedAssemblyView.locked)setAssemblyViewDialog({existing:selectedAssemblyView});}}>Настроить вид сборки</button><button type="button" disabled={busy||!canDimensionEdge||!!activeBomPlacement||!!activeEdgePlacement}
