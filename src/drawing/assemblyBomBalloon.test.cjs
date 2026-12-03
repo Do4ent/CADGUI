@@ -5,7 +5,7 @@ require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(
 ).outputText,file);
 
 const {createAssemblyBomTable}=require('./assemblyBomTable.ts');
-const {createAssemblyBomBalloon}=require('./assemblyBomBalloon.ts');
+const {createAssemblyBomBalloon,relinkAssemblyBomBalloon}=require('./assemblyBomBalloon.ts');
 const {createDrawingDocument,plainText,validateDrawingDocument}=require('./model.ts');
 const {diagnoseDrawing}=require('./diagnostics.ts');
 const {createDocument,validateDocument}=require('../documents/documentModel.ts');
@@ -42,4 +42,25 @@ other.sheets.push({...other.sheets[0],id:'other',entities:[other.sheets[0].entit
 assert.equal(plainText(balloon,other),'?');
 assert.ok(diagnoseDrawing(other).some(item=>item.code==='broken-bom-position'));
 assert.equal(plainText(balloon,drawing),'2');
+const newReference={tableId:snapshot.id,sourceBodyId:'a'};
+assert.equal(relinkAssemblyBomBalloon(drawing,balloon.id,reference),drawing);
+assert.throws(()=>relinkAssemblyBomBalloon(drawing,balloon.id,{...reference,sourceBodyId:'lost'}));
+assert.throws(()=>relinkAssemblyBomBalloon(other,balloon.id,reference));
+assert.throws(()=>relinkAssemblyBomBalloon(other,balloon.id,reference,'other'));
+const locked=structuredClone(drawing);
+locked.sheets[0].entities[1].locked=true;
+assert.throws(()=>relinkAssemblyBomBalloon(locked,balloon.id,newReference));
+
+const twoSheets={...drawing,activeSheetId:'other',sheets:[
+ drawing.sheets[0],{...drawing.sheets[0],id:'other',entities:[]},
+]};
+assert.throws(()=>relinkAssemblyBomBalloon(twoSheets,balloon.id,newReference));
+const result=relinkAssemblyBomBalloon(twoSheets,balloon.id,newReference,drawing.activeSheetId);
+const repaired=result.sheets[0].entities.find(entity=>entity.id===balloon.id);
+assert.deepEqual(repaired,{...balloon,bomPosition:newReference});
+assert.equal(plainText(repaired,result),'1');
+assert.equal(result.activeSheetId,drawing.activeSheetId);
+assert.equal(twoSheets.activeSheetId,'other');
+assert.equal(plainText(balloon,twoSheets),'2');
+assert.deepEqual(validateDrawingDocument(JSON.parse(JSON.stringify(result))),result);
 console.log('PASS native BOM position validation, sheet scope, geometry and broken-link diagnostics');
