@@ -95,7 +95,7 @@ def test_drawing_report_tracks_removed_bom_row_and_navigates_to_position(page, t
     issue.get_by_role('button', name=re.compile(r'^Позиция спецификации:')).click()
     expect(sheet(page)).to_have_attribute('data-sheet-id', source_sheet)
     expect(balloon).to_have_text('?')
-    expect(sheet(page).locator('[data-drawing-id]').filter(has=balloon)).to_have_attribute(
+    expect(sheet(page).locator('[data-drawing-id]').filter(has=page.locator('[data-annotation-type="balloon"]'))).to_have_attribute(
         'aria-pressed', 'true',
     )
     expect(issue).to_have_count(1)
