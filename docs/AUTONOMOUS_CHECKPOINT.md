@@ -154,7 +154,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Selecting BOM balloons by table row
 
 - Started from `4551fef` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47078149478).
-- [PR #82](https://github.com/Do4ent/CADGUI/pull/82), head `32ac81b`, branch `feat/select-bom-row-balloons` in `/tmp/wt-select-bom-row-balloons`; QA in `/tmp/wt-select-bom-row-balloons-qa`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47100316500) started. Production build passed.
+- [PR #82](https://github.com/Do4ent/CADGUI/pull/82), head `d42a669`, branch `feat/select-bom-row-balloons` in `/tmp/wt-select-bom-row-balloons`; QA in `/tmp/wt-select-bom-row-balloons-qa`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47100562567) started. Production build, 83 local suites, and three targeted Chromium scenarios passed. The first two CI runs were superseded by test-only fixture fixes.
 - With one BOM table selected, open the row picker and select visible balloons linked to that table and source row on the current sheet. Verify distinct tables, empty matches and drawing history in browser acceptance.
 
 ## Resume
