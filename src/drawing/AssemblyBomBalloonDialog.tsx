@@ -6,14 +6,21 @@ import type {DrawingEntity} from './types';
 type Props={
   tables: readonly DrawingEntity[];
   selectedTableId?: string;
-  relink?:{sheetName:string;stale:boolean};
+  relink?:{sheetName:string;stale:boolean;reference:NonNullable<DrawingEntity['bomPosition']>};
   onCancel: ()=>void;
   onChoose: (reference: NonNullable<DrawingEntity['bomPosition']>)=>void;
 };
 
 export function AssemblyBomBalloonDialog({tables,selectedTableId,relink,onCancel,onChoose}:Props) {
-  const [tableId,setTableId]=useState(selectedTableId??tables[0]?.id??'');
-  const [sourceBodyId,setSourceBodyId]=useState('');
+  const [tableId,setTableId]=useState(()=>{
+    const previousTable=tables.find(table=>table.id===relink?.reference.tableId);
+    return previousTable?.id??selectedTableId??tables[0]?.id??'';
+  });
+  const [sourceBodyId,setSourceBodyId]=useState(()=>{
+    const reference=relink?.reference;
+    const currentTable=tables.find(table=>table.id===reference?.tableId);
+    return reference&&currentTable?.bom?.rows.some(row=>row.sourceBodyId===reference.sourceBodyId)?reference.sourceBodyId:'';
+  });
   const table=tables.find(candidate=>candidate.id===tableId);
   const supported=table?.bom?.rows.some(row=>row.sourceBodyId===sourceBodyId);
   return <Dialog open title={relink?BOM_BALLOON_RELINK_TITLE:BOM_BALLOON_TITLE} onCancel={onCancel}
