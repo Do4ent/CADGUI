@@ -5,6 +5,10 @@ export const BOM_BALLOON_TITLE = 'Позиция спецификации';
 export const BOM_BALLOON_RELINK_TITLE = 'Перепривязать позицию спецификации';
 export const BOM_BALLOON_SELECT_TITLE = 'Выбрать позиции строки спецификации';
 
+export type BomPositionSelectionScope=
+  | {kind:'row';tableId:string;sourceBodyId:string}
+  | {kind:'all';tableId:string};
+
 export function createAssemblyBomBalloon(
   document: DrawingDocument, reference: NonNullable<DrawingEntity['bomPosition']>, tip: Point2,
 ): DrawingEntity {
