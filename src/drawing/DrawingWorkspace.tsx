@@ -376,7 +376,14 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const filtered=(definition:DrawingCommand)=>!query||`${definition.id} ${definition.label} ${definition.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase());
  const blockReason=(definition:DrawingCommand)=>unavailable[definition.id]??((definition.requiresSelection||['TXT-009','TXT-084','TXT-097','TXT-102'].includes(definition.id))&&!selection.length&&!['TXT-063','TXT-070','TXT-071'].includes(definition.id)?'Выберите объект на листе':undefined);
  return <div className="drawing-workspace" ref={root} role="region" aria-label="Инструменты текста чертежа">
-  <aside className="drawing-toolbox"><nav aria-label="Категория аннотаций"><button onClick={()=>setToolMode('text')} aria-pressed={toolMode==='text'}>Текст</button><button onClick={()=>setToolMode('dimensions')} aria-pressed={toolMode==='dimensions'}>Размеры</button></nav><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
+  <aside className="drawing-toolbox"><nav aria-label="Категория аннотаций"><button onClick={()=>setToolMode('text')} aria-pressed={toolMode==='text'}>Текст</button><button onClick={()=>setToolMode('dimensions')} aria-pressed={toolMode==='dimensions'}>Размеры</button></nav>
+   <section aria-label="Спецификация">
+    <button type="button" disabled={busy||!selectedBom||!!activeBomPlacement||!!activeEdgePlacement}
+     title={selectedBom?BOM_COVERAGE_TITLE:'Выберите одну таблицу спецификации'}
+     onClick={()=>{if(selectedBom)setBomCoverageTableId(selectedBom.id);}}>
+     <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
+    </button>
+   </section><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
    {drawingCommandGroups.map(group=><section key={group.id} data-drawing-group={group.id}><h3>{group.label}</h3>{group.commands.filter(filtered).map(definition=>{const reason=blockReason(definition);return <button key={definition.id} type="button" data-drawing-command={definition.id} aria-label={`${definition.id} ${definition.label}`} disabled={busy||Boolean(reason)} title={reason??definition.description} onClick={()=>open(definition.id)}><TechnicalIcon kind={definition.icon} size={18}/><span>{definition.label}<small>{definition.id}</small></span>{unavailable[definition.id]&&<span aria-label="Недоступно">⊘</span>}</button>})}</section>)}
   </div><div hidden={toolMode!=='dimensions'}><DimensionTools document={doc} selection={selection} onSelect={onSelect} onChange={(next,label,ids)=>commit(next,label,ids)} onError={fail} onExport={type=>{if(type==='svg')exportSvg();else if(type==='dxf')exportDxf();else void exportPdf()}} onImport={()=>chooseFile('json')} onUndo={onUndo} onRedo={onRedo} openRequest={dimensionRequest} editEntityId={dimensionEdit} onEditorClose={()=>setDimensionEdit(undefined)}/></div></aside>
   <section className="drawing-studio"><div className="drawing-toolbar" aria-label="Команды листа">
@@ -391,10 +398,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     aria-label={BOM_BALLOON_SELECT_TITLE} title={bomRowSelectionReason??BOM_BALLOON_SELECT_TITLE}
     style={{padding:'5px 3px'}} onClick={()=>{if(selectedBom){setError('');setBomRowSelection({table:selectedBom,document:doc});}}}
     ><ListChecks size={16} aria-hidden="true" style={{display:'block'}}/></button>
-   <button type="button" disabled={busy||!selectedBom||!!activeBomPlacement||!!activeEdgePlacement}
-    aria-label={BOM_COVERAGE_TITLE} title={selectedBom?BOM_COVERAGE_TITLE:'Выберите одну таблицу спецификации'}
-    style={{padding:'5px 3px'}} onClick={()=>{if(selectedBom)setBomCoverageTableId(selectedBom.id);}}
-    ><ChartNoAxesColumn size={16} aria-hidden="true" style={{display:'block'}}/></button>
+
    <button type="button" disabled={busy||!!bomRelinkDisabledReason||!!activeBomPlacement||!!activeEdgePlacement}
     aria-label={BOM_BALLOON_RELINK_TITLE} title={bomRelinkDisabledReason??BOM_BALLOON_RELINK_TITLE}
     onClick={()=>{if(selectedBomBalloon)beginBomRelink(selectedBomBalloon,sheet);}}

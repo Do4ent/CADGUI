@@ -52,7 +52,7 @@ Select one linked balloon and choose **Перейти к строке специ
 
 To find where a row is used, select one BOM table and choose **Выбрать позиции строки спецификации**. Pick a row to select its visible balloons on the active sheet. Choose **Все строки** to select visible balloons linked to any existing row in that table. The command matches the specific table and row, and leaves the drawing history unchanged.
 
-Select a BOM table and choose **Позиции по строкам спецификации** to review its saved rows and the number of visible balloons linked to each row on the current sheet. Rows with no visible balloons show zero. The report is read-only.
+Select a BOM table and choose **Позиции по строкам спецификации** in the drawing toolbox to review its saved rows and the number of visible balloons linked to each row on the current sheet. Rows with no visible balloons show zero. The report is read-only.
 
 Select one unlocked assembly BOM on the active drawing sheet and choose **Обновить спецификацию** to replace its contents from the current assembly. Confirm before replacing manually edited cell text. The table keeps its identity, placement, width and style. Retained parts keep their relative order and new parts follow them. Positions are renumbered and existing balloons still reference the same source row. A balloon whose row was deleted displays **?**. Refreshing from an empty assembly leaves the table header. Drawing Undo restores the previous cells, positions and links in one step.
 
