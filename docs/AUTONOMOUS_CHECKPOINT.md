@@ -128,6 +128,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #78](https://github.com/Do4ent/CADGUI/pull/78), head `12ecbd9`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47028084980) passed on the exact head. PR #78 merged as `ebffd07`. All 83 local suites, the production build and three targeted Chromium scenarios passed on this head.
 - After running the drawing check once, discover lost edge references on future edits, update the existing report as links resolve, and verify Undo and Redo with an initially clean report. Integrate both worktrees, run build and acceptance, then require full PR CI.
 
+
+## Live diagnostics for broken BOM positions
+
+- Started from `ebffd07`, with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47030316084). Implementation branch `feat/live-bom-position-diagnostics` in `/tmp/wt-live-bom-position-diagnostics`. Independent browser acceptance in `/tmp/wt-live-bom-position-qa`.
+- After checking the drawing, identify missing BOM position sources and open the affected balloon on its owning sheet. Verify discovery, restoration via Undo and navigation from another sheet. Integrate and require full PR CI before merging.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
