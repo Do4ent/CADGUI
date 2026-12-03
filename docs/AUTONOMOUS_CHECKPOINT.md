@@ -132,7 +132,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Live diagnostics for broken BOM positions
 
 - Started from `ebffd07`, with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47030316084). Implementation branch `feat/live-bom-position-diagnostics` in `/tmp/wt-live-bom-position-diagnostics`. Independent browser acceptance in `/tmp/wt-live-bom-position-qa`.
-- [PR #79](https://github.com/Do4ent/CADGUI/pull/79), head `7ae2b8e`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47034224158) started. All 83 local suites, the production build and four targeted Chromium scenarios passed on this head.
+- [PR #79](https://github.com/Do4ent/CADGUI/pull/79), head `7ae2b8e`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47034224158) passed on the exact head. PR #79 merged as `816aec5`. All 83 local suites, the production build and four targeted Chromium scenarios passed on this head.
 - After checking the drawing, identify missing BOM position sources and open the affected balloon on its owning sheet. Verify discovery, restoration via Undo and navigation from another sheet. Integrate and require full PR CI before merging.
 
 ## Resume
