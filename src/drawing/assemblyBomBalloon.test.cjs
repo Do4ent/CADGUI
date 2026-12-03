@@ -6,7 +6,7 @@ require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(
 
 const {createAssemblyBomTable}=require('./assemblyBomTable.ts');
 const {createAssemblyBomBalloon,relinkAssemblyBomBalloon}=require('./assemblyBomBalloon.ts');
-const {createDrawingDocument,plainText,validateDrawingDocument}=require('./model.ts');
+const {createDrawingDocument,plainText,resolveDrawingBomRow,validateDrawingDocument}=require('./model.ts');
 const {diagnoseDrawing}=require('./diagnostics.ts');
 const {createDocument,validateDocument}=require('../documents/documentModel.ts');
 
@@ -64,4 +64,11 @@ assert.equal(result.activeSheetId,drawing.activeSheetId);
 assert.equal(twoSheets.activeSheetId,'other');
 assert.equal(plainText(balloon,twoSheets),'2');
 assert.deepEqual(validateDrawingDocument(JSON.parse(JSON.stringify(result))),result);
+const secondTable={...structuredClone(snapshot),id:'other-table',locked:true};
+const sourceSheet={...drawing.sheets[0],entities:[secondTable,snapshot,balloon]};
+assert.deepEqual(resolveDrawingBomRow(sourceSheet,reference),{table:snapshot,rowIndex:2,position:'2'});
+assert.deepEqual(resolveDrawingBomRow(sourceSheet,{...reference,tableId:secondTable.id}),
+ {table:secondTable,rowIndex:2,position:'2'});
+assert.equal(resolveDrawingBomRow(sourceSheet,{...reference,sourceBodyId:'unknown'}),undefined);
+assert.equal(resolveDrawingBomRow(other.sheets[0],reference),undefined);
 console.log('PASS native BOM position validation, sheet scope, geometry and broken-link diagnostics');
