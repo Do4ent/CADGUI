@@ -76,10 +76,10 @@ export function geometryLineEndpoints(entity:DrawingEntity):[Point2,Point2]|null
  return points.every(point=>point.every(Number.isFinite))?points as [Point2,Point2]:null;
 }
 /** Resolve inside the balloon's owning sheet. Missing sources remain repairable by Undo. */
-export function resolveDrawingBomPosition(entity: DrawingEntity, document?: DrawingDocument): string | undefined {
+export function resolveDrawingBomPosition(entity: DrawingEntity, document?: DrawingDocument, owningSheet?: DrawingSheetModel): string | undefined {
  const reference=entity.bomPosition;
- if(!reference||!document)return;
- const sheet=document.sheets.find(candidate=>candidate.entities.some(item=>item.id===entity.id));
+ if(!reference)return;
+ const sheet=owningSheet??document?.sheets.find(candidate=>candidate.entities.some(item=>item.id===entity.id));
  const table=sheet?.entities.find(item=>item.id===reference.tableId);
  return table?.bom?.rows.find(row=>row.sourceBodyId===reference.sourceBodyId)?.position;
 }
