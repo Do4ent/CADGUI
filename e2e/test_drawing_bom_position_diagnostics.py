@@ -80,6 +80,7 @@ def test_drawing_report_tracks_removed_bom_row_and_navigates_to_position(page, t
     expect(balloon).to_have_text('?')
     expect(issue).to_have_count(1)
     expect(issue).to_have_attribute('data-severity', 'error')
+    expect(issue.get_by_role('button', name='Перепривязать размер ребра', exact=True)).to_have_count(0)
 
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+z')
