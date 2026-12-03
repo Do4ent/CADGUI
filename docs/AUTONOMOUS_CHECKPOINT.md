@@ -125,6 +125,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Live assembly edge dimension diagnostics
 
 - Started from `6a1b9e3`. Implementation branch `feat/live-assembly-edge-diagnostics` in `/tmp/wt-live-assembly-edge-diagnostics`. Browser tests branch `qa/live-assembly-edge-diagnostics` in `/tmp/wt-live-edge-diagnostics-qa`.
+- [PR #78](https://github.com/Do4ent/CADGUI/pull/78), head `12ecbd9`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47028084980) started.
 - After running the drawing check once, discover lost edge references on future edits, update the existing report as links resolve, and verify Undo and Redo with an initially clean report. Integrate both worktrees, run build and acceptance, then require full PR CI.
 
 ## Resume
