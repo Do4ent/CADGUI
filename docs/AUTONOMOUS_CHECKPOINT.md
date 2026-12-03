@@ -121,6 +121,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #77](https://github.com/Do4ent/CADGUI/pull/77), branch `feat/actionable-assembly-edge-diagnostics`, worktree `/tmp/wt-assembly-edge-diagnostics`, head `61a6253`.
 - The drawing report identifies a broken edge dimension and its sheet. The operator can select the dimension or start relinking from the report, including on an inactive sheet. A successful relink clears the issue. All 83 local suites, the production build and all three targeted Chromium scenarios passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/46948727664) passed on the exact head. PR #77 merged as `6a1b9e3`. Overall product readiness remains approximately 40%.
 
+
+## Live assembly edge dimension diagnostics
+
+- Started from `6a1b9e3`. Implementation branch `feat/live-assembly-edge-diagnostics` in `/tmp/wt-live-assembly-edge-diagnostics`. Browser tests branch `qa/live-assembly-edge-diagnostics` in `/tmp/wt-live-edge-diagnostics-qa`.
+- After running the drawing check once, discover lost edge references on future edits, update the existing report as links resolve, and verify Undo and Redo with an initially clean report. Integrate both worktrees, run build and acceptance, then require full PR CI.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
