@@ -168,6 +168,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Selecting all resolved positions of a drawing BOM table
 
 - Started from `35c4e81` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47126377406).
+- [PR #84](https://github.com/Do4ent/CADGUI/pull/84), head `fa6b56c`, branch `feat/select-all-bom-table-positions` in `/tmp/wt-select-all-bom-table-positions`, QA in `/tmp/wt-select-all-bom-balloons-qa`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47154723329) started.
 - Extend the existing selection picker to all rows of the selected table. Verify visible resolved links, exclusion of other tables and broken or hidden positions, and no Undo transaction.
 
 ## Resume
