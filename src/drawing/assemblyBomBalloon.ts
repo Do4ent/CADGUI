@@ -1,5 +1,5 @@
-import {activeDrawingSheet, createTextEntity, drawingId} from './model';
-import type {DrawingDocument, DrawingEntity, Point2} from './types';
+import {activeDrawingSheet, createTextEntity, drawingId, resolveStyle} from './model';
+import type {DrawingDocument, DrawingEntity, DrawingSheetModel, Point2} from './types';
 
 export const BOM_BALLOON_TITLE = 'Позиция спецификации';
 export const BOM_BALLOON_RELINK_TITLE = 'Перепривязать позицию спецификации';
@@ -54,6 +54,18 @@ export function relinkAssemblyBomBalloon(
   return {...document,activeSheetId:sheetId,sheets:document.sheets.map(candidate=>candidate===sheet
     ?{...sheet,entities:sheet.entities.map(entity=>entity===balloon?{...balloon,bomPosition:{...reference}}:entity)}
     :candidate)};
+}
+
+export function countVisibleBomPositions(document:DrawingDocument,sheet:DrawingSheetModel,tableId:string):Map<string,number> {
+  const table=sheet.entities.find(entity=>entity.id===tableId);
+  const counts=new Map<string,number>(table?.bom?.rows.map(row=>[row.sourceBodyId,0]));
+  for(const entity of sheet.entities){
+    const reference=entity.bomPosition;
+    if(reference?.tableId!==tableId)continue;
+    const count=counts.get(reference.sourceBodyId);
+    if(count!==undefined&&resolveStyle(document,entity).visible)counts.set(reference.sourceBodyId,count+1);
+  }
+  return counts;
 }
 
 export function assemblyBomRowName(table:DrawingEntity,index:number):string {
