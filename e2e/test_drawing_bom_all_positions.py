@@ -116,5 +116,12 @@ def test_select_all_positions_for_one_bom_skips_hidden_broken_and_other_tables(p
     assert set(selected.evaluate_all('nodes => nodes.map(node => node.dataset.drawingId)')) == {
         'chosen-shaft', 'chosen-flange',
     }
+    first_table.press('Space')
+    select_positions.click()
+    flange_option = row.locator('option').filter(has_text='Фланец')
+    row.select_option(value=flange_option.get_attribute('value'))
+    dialog.get_by_role('button', name='Выбрать', exact=True).click()
+    expect(selected).to_have_count(1)
+    expect(selected).to_have_attribute('data-drawing-id', 'chosen-flange')
     expect(undo).to_be_disabled()
     assert save_document(page, tmp_path, 'all-row-selection-after.json')['drawing'] == drawing
