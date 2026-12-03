@@ -55,6 +55,7 @@ const twoSheets={...drawing,activeSheetId:'other',sheets:[
  drawing.sheets[0],{...drawing.sheets[0],id:'other',entities:[]},
 ]};
 assert.throws(()=>relinkAssemblyBomBalloon(twoSheets,balloon.id,newReference));
+assert.equal(relinkAssemblyBomBalloon(twoSheets,balloon.id,reference,drawing.activeSheetId),twoSheets);
 const result=relinkAssemblyBomBalloon(twoSheets,balloon.id,newReference,drawing.activeSheetId);
 const repaired=result.sheets[0].entities.find(entity=>entity.id===balloon.id);
 assert.deepEqual(repaired,{...balloon,bomPosition:newReference});

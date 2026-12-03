@@ -45,8 +45,7 @@ export function relinkAssemblyBomBalloon(
   if(!table?.bom?.rows.some(row=>row.sourceBodyId===reference.sourceBodyId)){
     throw Error('Строка спецификации недоступна на листе позиции');
   }
-  if(balloon.bomPosition.tableId===reference.tableId&&balloon.bomPosition.sourceBodyId===reference.sourceBodyId&&
-     document.activeSheetId===sheetId)return document;
+  if(balloon.bomPosition.tableId===reference.tableId&&balloon.bomPosition.sourceBodyId===reference.sourceBodyId)return document;
   return {...document,activeSheetId:sheetId,sheets:document.sheets.map(candidate=>candidate===sheet
     ?{...sheet,entities:sheet.entities.map(entity=>entity===balloon?{...balloon,bomPosition:{...reference}}:entity)}
     :candidate)};
