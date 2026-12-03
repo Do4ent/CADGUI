@@ -5,7 +5,7 @@ require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(
 ).outputText,file);
 
 const {createAssemblyBomTable}=require('./assemblyBomTable.ts');
-const {createAssemblyBomBalloon,relinkAssemblyBomBalloon}=require('./assemblyBomBalloon.ts');
+const {countVisibleBomPositions,createAssemblyBomBalloon,relinkAssemblyBomBalloon}=require('./assemblyBomBalloon.ts');
 const {createDrawingDocument,plainText,resolveDrawingBomRow,validateDrawingDocument}=require('./model.ts');
 const {diagnoseDrawing}=require('./diagnostics.ts');
 const {createDocument,validateDocument}=require('../documents/documentModel.ts');
@@ -71,4 +71,18 @@ assert.deepEqual(resolveDrawingBomRow(sourceSheet,{...reference,tableId:secondTa
  {table:secondTable,rowIndex:2,position:'2'});
 assert.equal(resolveDrawingBomRow(sourceSheet,{...reference,sourceBodyId:'unknown'}),undefined);
 assert.equal(resolveDrawingBomRow(other.sheets[0],reference),undefined);
+const coverage=structuredClone(drawing);
+const coverageSheet=coverage.sheets[0];
+const coverageMarker=(id,options={})=>({...structuredClone(balloon),id,...options});
+const otherTable={...structuredClone(snapshot),id:'other-table'};
+coverageSheet.entities.push(otherTable,
+ coverageMarker('locked-visible',{locked:true}),
+ coverageMarker('hidden',{overrides:{...balloon.overrides,visible:false}}),
+ coverageMarker('orphan',{bomPosition:{...reference,sourceBodyId:'missing'}}),
+ coverageMarker('other-marker',{bomPosition:{...reference,tableId:otherTable.id}}),
+);
+coverage.sheets.push({...coverageSheet,id:'second-sheet',entities:[coverageMarker('off-sheet')]});
+assert.deepEqual([...countVisibleBomPositions(coverage,coverageSheet,snapshot.id)],[['a',0],['b',2]]);
+assert.deepEqual([...countVisibleBomPositions(coverage,coverageSheet,otherTable.id)],[['a',0],['b',1]]);
+assert.deepEqual([...countVisibleBomPositions(coverage,coverage.sheets[1],snapshot.id)],[]);
 console.log('PASS native BOM position validation, sheet scope, geometry and broken-link diagnostics');

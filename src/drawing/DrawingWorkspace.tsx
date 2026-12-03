@@ -1,10 +1,10 @@
-import {Link2,ListChecks,TableProperties} from 'lucide-react';
+import {ChartNoAxesColumn,Link2,ListChecks,TableProperties} from 'lucide-react';
 import {AssemblyDrawingViewDialog} from './AssemblyDrawingViewDialog';
 import {assemblyViewEdgeMode,buildAssemblyDrawingView,type AssemblyDrawingSource} from './assemblyDrawingView';
 import type {AssemblyViewEdgeMode,AssemblyViewOrientation} from './assemblyViewProjection';
 import {kernelClient} from '../kernel/client';
 import {AssemblyBomBalloonDialog} from './AssemblyBomBalloonDialog';
-import {BOM_BALLOON_RELINK_TITLE,BOM_BALLOON_SELECT_TITLE,BOM_BALLOON_TITLE,createAssemblyBomBalloon,relinkAssemblyBomBalloon,type BomPositionSelectionScope} from './assemblyBomBalloon';
+import {BOM_BALLOON_RELINK_TITLE,BOM_BALLOON_SELECT_TITLE,BOM_BALLOON_TITLE,countVisibleBomPositions,createAssemblyBomBalloon,relinkAssemblyBomBalloon,type BomPositionSelectionScope} from './assemblyBomBalloon';
 import type {AssemblyBomRow} from '../documents/assemblyBom';
 import {createAssemblyBomTable,refreshAssemblyBomTable} from './assemblyBomTable';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -34,6 +34,7 @@ type BomRelink={sheet:DrawingSheetModel;balloonId:string;document:DrawingDocumen
 type BomRowSelection={table:DrawingEntity;document:DrawingDocument};
 type BomSource={sheetId:string;reference:NonNullable<DrawingEntity['bomPosition']>};
 type BomRefresh={tableId:string;document:DrawingDocument;rows:readonly AssemblyBomRow[]};
+const BOM_COVERAGE_TITLE='Позиции по строкам спецификации';
 const EMPTY_BOM:readonly AssemblyBomRow[]=[];
 type EdgePlacement=
  | {mode:'create';sheetId:string;reference?:AssemblyEdgeReference;points?:[Point2,Point2]}
@@ -68,6 +69,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const [assemblyViewDialog,setAssemblyViewDialog]=useState<{existing?:DrawingEntity}|null>(null);
  const latestAssemblyViewSource=useRef(assemblyViewSource);latestAssemblyViewSource.current=assemblyViewSource;
  const generatingAssemblyView=useRef(false);
+ const [bomCoverageTableId,setBomCoverageTableId]=useState<string>();
  const [bomSource,setBomSource]=useState<BomSource>();
  const [bomRowSelection,setBomRowSelection]=useState<BomRowSelection>();
  const [bomRelink,setBomRelink]=useState<BomRelink>();
@@ -94,6 +96,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const bomSourceReason=!selectedBomBalloon?'Выберите одну позицию спецификации':!selectedBomSource?'Строка спецификации недоступна':undefined;
  const bomSourceRow=bomSource?.sheetId===sheet.id?resolveDrawingBomRow(sheet,bomSource.reference):undefined;
  const selectedBom=selected.length===1&&selected[0].bom?selected[0]:undefined;
+ const bomCoverageTable=bomCoverageTableId?sheet.entities.find(entity=>entity.id===bomCoverageTableId&&entity.bom):undefined;
+ const bomVisiblePositions=bomCoverageTable?countVisibleBomPositions(doc,sheet,bomCoverageTable.id):undefined;
  const bomRowSelectionReason=!selectedBom?'Выберите одну таблицу спецификации':!selectedBom.bom?.rows.length?'В спецификации нет строк':undefined;
  const selectedAssemblyView=selected.length===1&&selected[0].assemblyView?selected[0]:undefined;
  const canProject=assemblyViewSource?.instances.some(instance=>assemblyViewSource.bodies.some(body=>body.id===instance.sourceBodyId));
@@ -115,7 +119,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  };
  useEffect(()=>{
   setEdgePlacement(previous=>previous?.mode==='relink'&&!previous.document&&previous.sheetId===sheet.id?{...previous,document:doc}:undefined);
-  setBomSource(undefined);setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);
+  setBomCoverageTableId(undefined);setBomSource(undefined);setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);
  },[sheet.id]);
  const svg=()=>{const element=root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]');if(!element)throw new Error('Лист ещё не отрисован');return element;};
  const commit=(next:DrawingDocument,label:string,ids=selection)=>{if(!alive.current||latest.current!==doc)return;const validated=validateDrawingDocument(next);onChange(validated,label);onSelect(ids);setStatus(label);setError('');};
@@ -372,7 +376,14 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const filtered=(definition:DrawingCommand)=>!query||`${definition.id} ${definition.label} ${definition.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase());
  const blockReason=(definition:DrawingCommand)=>unavailable[definition.id]??((definition.requiresSelection||['TXT-009','TXT-084','TXT-097','TXT-102'].includes(definition.id))&&!selection.length&&!['TXT-063','TXT-070','TXT-071'].includes(definition.id)?'Выберите объект на листе':undefined);
  return <div className="drawing-workspace" ref={root} role="region" aria-label="Инструменты текста чертежа">
-  <aside className="drawing-toolbox"><nav aria-label="Категория аннотаций"><button onClick={()=>setToolMode('text')} aria-pressed={toolMode==='text'}>Текст</button><button onClick={()=>setToolMode('dimensions')} aria-pressed={toolMode==='dimensions'}>Размеры</button></nav><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
+  <aside className="drawing-toolbox"><nav aria-label="Категория аннотаций"><button onClick={()=>setToolMode('text')} aria-pressed={toolMode==='text'}>Текст</button><button onClick={()=>setToolMode('dimensions')} aria-pressed={toolMode==='dimensions'}>Размеры</button></nav>
+   <section aria-label="Спецификация">
+    <button type="button" disabled={busy||!selectedBom||!!activeBomPlacement||!!activeEdgePlacement}
+     title={selectedBom?BOM_COVERAGE_TITLE:'Выберите одну таблицу спецификации'}
+     onClick={()=>{if(selectedBom)setBomCoverageTableId(selectedBom.id);}}>
+     <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
+    </button>
+   </section><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
    {drawingCommandGroups.map(group=><section key={group.id} data-drawing-group={group.id}><h3>{group.label}</h3>{group.commands.filter(filtered).map(definition=>{const reason=blockReason(definition);return <button key={definition.id} type="button" data-drawing-command={definition.id} aria-label={`${definition.id} ${definition.label}`} disabled={busy||Boolean(reason)} title={reason??definition.description} onClick={()=>open(definition.id)}><TechnicalIcon kind={definition.icon} size={18}/><span>{definition.label}<small>{definition.id}</small></span>{unavailable[definition.id]&&<span aria-label="Недоступно">⊘</span>}</button>})}</section>)}
   </div><div hidden={toolMode!=='dimensions'}><DimensionTools document={doc} selection={selection} onSelect={onSelect} onChange={(next,label,ids)=>commit(next,label,ids)} onError={fail} onExport={type=>{if(type==='svg')exportSvg();else if(type==='dxf')exportDxf();else void exportPdf()}} onImport={()=>chooseFile('json')} onUndo={onUndo} onRedo={onRedo} openRequest={dimensionRequest} editEntityId={dimensionEdit} onEditorClose={()=>setDimensionEdit(undefined)}/></div></aside>
   <section className="drawing-studio"><div className="drawing-toolbar" aria-label="Команды листа">
@@ -387,6 +398,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     aria-label={BOM_BALLOON_SELECT_TITLE} title={bomRowSelectionReason??BOM_BALLOON_SELECT_TITLE}
     style={{padding:'5px 3px'}} onClick={()=>{if(selectedBom){setError('');setBomRowSelection({table:selectedBom,document:doc});}}}
     ><ListChecks size={16} aria-hidden="true" style={{display:'block'}}/></button>
+
    <button type="button" disabled={busy||!!bomRelinkDisabledReason||!!activeBomPlacement||!!activeEdgePlacement}
     aria-label={BOM_BALLOON_RELINK_TITLE} title={bomRelinkDisabledReason??BOM_BALLOON_RELINK_TITLE}
     onClick={()=>{if(selectedBomBalloon)beginBomRelink(selectedBomBalloon,sheet);}}
@@ -446,6 +458,19 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <p>{bomRefresh.rows.length?'Существующие детали сохранят порядок, а новые добавятся в конец.':'Сборка пуста. После обновления в таблице останется заголовок.'}</p>
     <p>Позиции пересчитываются. Выноска удалённой строки отобразит «?».</p>
     {refreshStale&&<p role="alert">Сборка или чертёж изменились. Закройте диалог и повторите обновление.</p>}
+  </Dialog>}
+  {bomCoverageTable?.bom&&<Dialog open title={BOM_COVERAGE_TITLE} cancelLabel="Закрыть" onCancel={()=>setBomCoverageTableId(undefined)}>
+   <p>{bomCoverageTable.name} · {sheet.name}</p>
+   {bomCoverageTable.bom.rows.length?<div className="drawing-bom-coverage-scroll" role="region" aria-label="Строки и видимые позиции" tabIndex={0}>
+    <table className="drawing-bom-coverage">
+    <thead><tr>{bomCoverageTable.rows?.[0]?.map((cell,index)=><th scope="col" key={index}>{bomCellText(cell)}</th>)}
+     <th scope="col">Видимые позиции</th></tr></thead>
+    <tbody>{bomCoverageTable.bom.rows.map((row,index)=><tr key={row.sourceBodyId}>
+     {bomCoverageTable.rows?.[index+1]?.map((cell,column)=><td key={column}>{bomCellText(cell)}</td>)}
+     <td>{bomVisiblePositions?.get(row.sourceBodyId)??0}</td>
+    </tr>)}</tbody>
+    </table>
+   </div>:<p>В спецификации нет строк</p>}
   </Dialog>}
   {bomSourceRow&&<Dialog open title="Строка спецификации" cancelLabel="Закрыть" onCancel={closeBomSource}>
    <dl>
