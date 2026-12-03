@@ -157,6 +157,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #82](https://github.com/Do4ent/CADGUI/pull/82), head `d42a669`, branch `feat/select-bom-row-balloons` in `/tmp/wt-select-bom-row-balloons`; QA in `/tmp/wt-select-bom-row-balloons-qa`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47100562567) passed on the exact head. PR #82 merged as `a410ae2`. Production build, 83 local suites, and three targeted Chromium scenarios passed. The first two CI runs were superseded by test-only fixture fixes.
 - With one BOM table selected, open the row picker and select visible balloons linked to that table and source row on the current sheet. Verify distinct tables, empty matches and drawing history in browser acceptance.
 
+
+## Finding a source BOM row from its drawing balloon
+
+- Started from `a410ae2` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47104481896).
+- For a selected balloon, locate its exact source table and part row by saved IDs. Verify distinct tables, unavailable links, and selection-only navigation in browser acceptance.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
