@@ -175,6 +175,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Checking drawing BOM marker coverage
 
 - Started from `121d430` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47159141470).
+- [PR #85](https://github.com/Do4ent/CADGUI/pull/85), head `92ae925`, implementation in `/tmp/wt-bom-position-coverage`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47192636371) started. Production build and keyboard scrolling with 60 rows passed.
 - For a selected BOM table, list each saved row and count its visible linked positions. Verify zero counts, hidden and broken positions, distinct tables, and no drawing history change.
 
 ## Resume
