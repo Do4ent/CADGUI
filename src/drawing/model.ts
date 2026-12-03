@@ -75,13 +75,20 @@ export function geometryLineEndpoints(entity:DrawingEntity):[Point2,Point2]|null
  const points=entity.geometry.points.map(([x,y])=>[entity.x+x*c-y*s,entity.y+x*s+y*c] as Point2);
  return points.every(point=>point.every(Number.isFinite))?points as [Point2,Point2]:null;
 }
+export function resolveDrawingBomRow(sheet:DrawingSheetModel,reference:NonNullable<DrawingEntity['bomPosition']>) {
+ const table=sheet.entities.find(item=>item.id===reference.tableId);
+ if(!table?.bom)return;
+ const index=table.bom.rows.findIndex(row=>row.sourceBodyId===reference.sourceBodyId);
+ if(index<0)return;
+ return {table,rowIndex:index+1,position:table.bom.rows[index].position};
+}
+
 /** Resolve inside the balloon's owning sheet. Missing sources remain repairable by Undo. */
 export function resolveDrawingBomPosition(entity: DrawingEntity, document?: DrawingDocument, owningSheet?: DrawingSheetModel): string | undefined {
  const reference=entity.bomPosition;
  if(!reference)return;
  const sheet=owningSheet??document?.sheets.find(candidate=>candidate.entities.some(item=>item.id===entity.id));
- const table=sheet?.entities.find(item=>item.id===reference.tableId);
- return table?.bom?.rows.find(row=>row.sourceBodyId===reference.sourceBodyId)?.position;
+ return sheet?resolveDrawingBomRow(sheet,reference)?.position:undefined;
 }
 
 export function hasDrawingBomMetadata(document: DrawingDocument): boolean {

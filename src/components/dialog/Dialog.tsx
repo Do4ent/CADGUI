@@ -6,7 +6,7 @@ export interface DialogProps {
   title: string;
   children: ReactNode;
   onCancel: () => void;
-  onConfirm: () => void;
+  onConfirm?: () => void;
   confirmDisabled?: boolean;
   confirmLabel?: string;
   cancelLabel?: string;
@@ -53,11 +53,11 @@ export function Dialog({ open, title, children, onCancel, onConfirm, confirmDisa
         (event.shiftKey ? last : first).focus();
       }
     }}>
-    <form onSubmit={event => { event.preventDefault(); if (!confirmDisabled) onConfirm(); }}>
+    <form onSubmit={event => { event.preventDefault(); if (!confirmDisabled) onConfirm?.(); }}>
       <header className="bc-dialog-title" id={titleId}>{title}</header>
       <div className="bc-dialog-content">{children}</div>
       <footer className="bc-dialog-actions">
-        <button type="submit" disabled={confirmDisabled}>{confirmLabel}</button>
+        {onConfirm&&<button type="submit" disabled={confirmDisabled}>{confirmLabel}</button>}
         <button type="button" onClick={onCancel}>{cancelLabel}</button>
         {onApply && <button type="button" disabled={confirmDisabled} onClick={onApply}>Применить</button>}
       </footer>
