@@ -142,6 +142,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #80](https://github.com/Do4ent/CADGUI/pull/80), head `a810520`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47037814757) passed on the exact head. PR #80 merged as `12c97a5`. All 83 local suites, the production build and four targeted Chromium scenarios passed on this head.
 - Choose another row from an eligible BOM table on the affected balloon's own sheet. Preserve the annotation identity, style, and leader. Verify failure guards, cancel and Undo before merge.
 
+
+## Relinking selected BOM positions from the drawing sheet
+
+- Started from `12c97a5`, verified by [main CI](https://github.com/Do4ent/CADGUI/actions/runs/47040030235).
+- Offer the existing BOM row picker for a single selected unlocked balloon, including a resolved balloon. Verify scoped row selection, cancel, same-row no-op, saved references and Undo/Redo in independent browser acceptance.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
