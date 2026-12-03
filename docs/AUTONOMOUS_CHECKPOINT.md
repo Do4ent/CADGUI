@@ -176,7 +176,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - Started from `121d430` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47159141470).
 - [PR #85](https://github.com/Do4ent/CADGUI/pull/85), head `92ae925`, implementation in `/tmp/wt-bom-position-coverage`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47192636371) failed on five existing BOM placement scenarios. Move the coverage command away from the toolbar and rerun all five before merge. Production build, 83 local suites, three targeted Chromium scenarios and keyboard scrolling with 60 rows passed.
-- Final head `564044b` moves the command to the left toolbox, preserving toolbar height. [Full PR CI retry](https://github.com/Do4ent/CADGUI/actions/runs/47196297447) started.
+- Final head `564044b` moves the command to the left toolbox, preserving toolbar height. [Full PR CI retry](https://github.com/Do4ent/CADGUI/actions/runs/47196297447) started. Exact production build, 83 suites and all six targeted Playwright Chromium tests passed (including the five regressions).
 - For a selected BOM table, list each saved row and count its visible linked positions. Verify zero counts, hidden and broken positions, distinct tables, and no drawing history change.
 
 ## Resume
