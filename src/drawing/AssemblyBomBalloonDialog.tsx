@@ -1,17 +1,23 @@
 import {useState} from 'react';
 import {Dialog} from '../components/dialog';
-import {assemblyBomRowName,BOM_BALLOON_RELINK_TITLE,BOM_BALLOON_TITLE} from './assemblyBomBalloon';
+import {assemblyBomRowName,BOM_BALLOON_RELINK_TITLE,BOM_BALLOON_SELECT_TITLE,BOM_BALLOON_TITLE} from './assemblyBomBalloon';
 import type {DrawingEntity} from './types';
+
+type PickerMode=
+  | {kind:'relink';sheetName:string;stale:boolean;reference:NonNullable<DrawingEntity['bomPosition']>}
+  | {kind:'select';stale:boolean};
 
 type Props={
   tables: readonly DrawingEntity[];
   selectedTableId?: string;
-  relink?:{sheetName:string;stale:boolean;reference:NonNullable<DrawingEntity['bomPosition']>};
+  mode?:PickerMode;
   onCancel: ()=>void;
   onChoose: (reference: NonNullable<DrawingEntity['bomPosition']>)=>void;
 };
 
-export function AssemblyBomBalloonDialog({tables,selectedTableId,relink,onCancel,onChoose}:Props) {
+export function AssemblyBomBalloonDialog({tables,selectedTableId,mode,onCancel,onChoose}:Props) {
+  const relink=mode?.kind==='relink'?mode:undefined;
+  const selecting=mode?.kind==='select';
   const [tableId,setTableId]=useState(()=>{
     const previousTable=tables.find(table=>table.id===relink?.reference.tableId);
     return previousTable?.id??selectedTableId??tables[0]?.id??'';
@@ -23,11 +29,11 @@ export function AssemblyBomBalloonDialog({tables,selectedTableId,relink,onCancel
   });
   const table=tables.find(candidate=>candidate.id===tableId);
   const supported=table?.bom?.rows.some(row=>row.sourceBodyId===sourceBodyId);
-  return <Dialog open title={relink?BOM_BALLOON_RELINK_TITLE:BOM_BALLOON_TITLE} onCancel={onCancel}
-    confirmLabel={relink?'Применить':'Выбрать на листе'} confirmDisabled={!supported||!!relink?.stale}
-    onConfirm={()=>{if(supported)onChoose({tableId,sourceBodyId});}}>
+  return <Dialog open title={relink?BOM_BALLOON_RELINK_TITLE:selecting?BOM_BALLOON_SELECT_TITLE:BOM_BALLOON_TITLE} onCancel={onCancel}
+    confirmLabel={relink?'Применить':selecting?'Выбрать':'Выбрать на листе'} confirmDisabled={!supported||!!mode?.stale}
+    onConfirm={()=>{if(supported&&!mode?.stale)onChoose({tableId,sourceBodyId});}}>
     {relink&&<p>Лист позиции: {relink.sheetName}</p>}
-    {relink?.stale&&<p role="alert">Чертёж изменился. Откройте перепривязку заново.</p>}
+    {mode?.stale&&<p role="alert">Чертёж изменился. Откройте выбор строки заново.</p>}
     {tables.length>1&&<label>Таблица спецификации <select aria-label="Таблица спецификации"
       value={tableId} onChange={event=>{setTableId(event.target.value);setSourceBodyId('');}}>
       {tables.map((item,index)=><option key={item.id} value={item.id}>{item.name} · {index+1}</option>)}

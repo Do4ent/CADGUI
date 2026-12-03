@@ -1,10 +1,10 @@
-import {Link2} from 'lucide-react';
+import {Link2,ListChecks} from 'lucide-react';
 import {AssemblyDrawingViewDialog} from './AssemblyDrawingViewDialog';
 import {assemblyViewEdgeMode,buildAssemblyDrawingView,type AssemblyDrawingSource} from './assemblyDrawingView';
 import type {AssemblyViewEdgeMode,AssemblyViewOrientation} from './assemblyViewProjection';
 import {kernelClient} from '../kernel/client';
 import {AssemblyBomBalloonDialog} from './AssemblyBomBalloonDialog';
-import {BOM_BALLOON_RELINK_TITLE,BOM_BALLOON_TITLE,createAssemblyBomBalloon,relinkAssemblyBomBalloon} from './assemblyBomBalloon';
+import {BOM_BALLOON_RELINK_TITLE,BOM_BALLOON_SELECT_TITLE,BOM_BALLOON_TITLE,createAssemblyBomBalloon,relinkAssemblyBomBalloon} from './assemblyBomBalloon';
 import type {AssemblyBomRow} from '../documents/assemblyBom';
 import {createAssemblyBomTable,refreshAssemblyBomTable} from './assemblyBomTable';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -31,6 +31,7 @@ import {entityStyle,PAPER_PX_PER_MM} from './render/layout';
 export type DrawingWorkspaceProps={assemblyBom?:readonly AssemblyBomRow[];assemblyViewSource?:AssemblyDrawingSource;document:DrawingDocument;context:DrawingContext;selection:string[];onSelect:(ids:string[])=>void;onChange:(doc:DrawingDocument,label:string)=>void;onUndo:()=>void;onRedo:()=>void;historyCount:number;futureCount:number};
 type Edit={command:string;entity:DrawingEntity;selection:string[]};
 type BomRelink={sheet:DrawingSheetModel;balloonId:string;document:DrawingDocument;reference:NonNullable<DrawingEntity['bomPosition']>};
+type BomRowSelection={table:DrawingEntity;document:DrawingDocument};
 type BomRefresh={tableId:string;document:DrawingDocument;rows:readonly AssemblyBomRow[]};
 const EMPTY_BOM:readonly AssemblyBomRow[]=[];
 type EdgePlacement=
@@ -66,6 +67,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const [assemblyViewDialog,setAssemblyViewDialog]=useState<{existing?:DrawingEntity}|null>(null);
  const latestAssemblyViewSource=useRef(assemblyViewSource);latestAssemblyViewSource.current=assemblyViewSource;
  const generatingAssemblyView=useRef(false);
+ const [bomRowSelection,setBomRowSelection]=useState<BomRowSelection>();
  const [bomRelink,setBomRelink]=useState<BomRelink>();
  const [bomRefresh,setBomRefresh]=useState<BomRefresh>();
  const [bomBalloonDialog,setBomBalloonDialog]=useState(false);
@@ -87,6 +89,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const selectedBomBalloon=selected.length===1&&selected[0].bomPosition?selected[0]:undefined;
  const bomRelinkDisabledReason=getBomRelinkBlockReason(sheet,selectedBomBalloon);
  const selectedBom=selected.length===1&&selected[0].bom?selected[0]:undefined;
+ const bomRowSelectionReason=!selectedBom?'Выберите одну таблицу спецификации':!selectedBom.bom?.rows.length?'В спецификации нет строк':undefined;
  const selectedAssemblyView=selected.length===1&&selected[0].assemblyView?selected[0]:undefined;
  const canProject=assemblyViewSource?.instances.some(instance=>assemblyViewSource.bodies.some(body=>body.id===instance.sourceBodyId));
  const refreshStale=!!bomRefresh&&(bomRefresh.document!==doc||bomRefresh.rows!==assemblyBom);
@@ -178,6 +181,16 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    beginEdgeRelink(target.id,targetSheet);
   }else if(targetSheet.id===sheet.id)onSelect([target.id]);
   else commit({...doc,activeSheetId:targetSheet.id},'Выбран лист',[target.id]);
+ };
+ const selectBomRowPositions=(reference:NonNullable<DrawingEntity['bomPosition']>)=>{
+  if(!bomRowSelection||bomRowSelection.document!==doc||activeBomPlacement||activeEdgePlacement)return;
+  if(reference.tableId!==bomRowSelection.table.id||
+     !bomRowSelection.table.bom?.rows.some(row=>row.sourceBodyId===reference.sourceBodyId))return;
+  const ids=sheet.entities.filter(entity=>entity.bomPosition?.tableId===reference.tableId&&
+   entity.bomPosition.sourceBodyId===reference.sourceBodyId&&entityStyle(entity,doc).visible).map(entity=>entity.id);
+  onSelect(ids);
+  setStatus(ids.length?`Выбрано позиций спецификации: ${ids.length}`:'На листе нет видимых позиций выбранной строки');
+  setBomRowSelection(undefined);
  };
  const applyBomRelink=(reference:NonNullable<DrawingEntity['bomPosition']>)=>{
   if(!bomRelink||bomRelink.document!==doc)return;
@@ -346,6 +359,10 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    >Обновить спецификацию</button><button disabled={busy||!bomTables.length||!!activeBomPlacement||!!activeEdgePlacement}
     title={bomTables.length?'Связать позицию со строкой на листе':'Вставьте спецификацию сборки на этот лист'}
     onClick={()=>setBomBalloonDialog(true)}>{BOM_BALLOON_TITLE}</button>
+   <button type="button" disabled={busy||!!bomRowSelectionReason||!!activeBomPlacement||!!activeEdgePlacement}
+    aria-label={BOM_BALLOON_SELECT_TITLE} title={bomRowSelectionReason??BOM_BALLOON_SELECT_TITLE}
+    style={{padding:'5px 3px'}} onClick={()=>{if(selectedBom){setError('');setBomRowSelection({table:selectedBom,document:doc});}}}
+    ><ListChecks size={16} aria-hidden="true" style={{display:'block'}}/></button>
    <button type="button" disabled={busy||!!bomRelinkDisabledReason||!!activeBomPlacement||!!activeEdgePlacement}
     aria-label={BOM_BALLOON_RELINK_TITLE} title={bomRelinkDisabledReason??BOM_BALLOON_RELINK_TITLE}
     onClick={()=>{if(selectedBomBalloon)beginBomRelink(selectedBomBalloon,sheet);}}
@@ -403,8 +420,11 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <p>Позиции пересчитываются. Выноска удалённой строки отобразит «?».</p>
     {refreshStale&&<p role="alert">Сборка или чертёж изменились. Закройте диалог и повторите обновление.</p>}
   </Dialog>}
+  {bomRowSelection&&<AssemblyBomBalloonDialog tables={[bomRowSelection.table]}
+   mode={{kind:'select',stale:bomRowSelection.document!==doc||!!activeBomPlacement||!!activeEdgePlacement}}
+   onCancel={()=>setBomRowSelection(undefined)} onChoose={selectBomRowPositions}/>}
   {bomRelink&&<AssemblyBomBalloonDialog tables={bomRelink.sheet.entities.filter(entity=>entity.bom?.rows.length)}
-   relink={{sheetName:bomRelink.sheet.name,stale:bomRelink.document!==doc,reference:bomRelink.reference}} onCancel={()=>setBomRelink(undefined)} onChoose={applyBomRelink}/>}
+   mode={{kind:'relink',sheetName:bomRelink.sheet.name,stale:bomRelink.document!==doc,reference:bomRelink.reference}} onCancel={()=>setBomRelink(undefined)} onChoose={applyBomRelink}/>}
   {bomBalloonDialog&&<AssemblyBomBalloonDialog tables={bomTables} selectedTableId={selected.find(entity=>entity.bom?.rows.length)?.id}
     onCancel={()=>setBomBalloonDialog(false)} onChoose={reference=>{
      setBomBalloonDialog(false);setBomBalloonPlacement({reference,sheetId:sheet.id});
