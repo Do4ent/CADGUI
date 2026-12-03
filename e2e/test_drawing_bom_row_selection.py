@@ -115,3 +115,18 @@ def test_select_bom_row_positions_is_scoped_and_non_mutating(page, tmp_path):
     page.keyboard.press('Control+z')
     # Selection-only commands allocate no history entry: Undo removes final placement.
     expect(sheet(page).locator('[data-annotation-type="balloon"]')).to_have_count(3)
+
+    hidden_id, locked_id = sorted(matching)
+    for entity in linked:
+        if entity['id'] == hidden_id:
+            entity['overrides']['visible'] = False
+        elif entity['id'] == locked_id:
+            entity['locked'] = True
+    filtered_fixture = tmp_path / 'bom-row-selection-visibility.json'
+    filtered_fixture.write_text(json.dumps(saved, ensure_ascii=False), encoding='utf-8')
+    open_native(filtered_fixture)
+    workspace(page)
+    choose_positions(first_table, 'Вал')
+    expect(selected).to_have_count(1)
+    expect(selected).to_have_attribute('data-drawing-id', locked_id)
+    expect(page.get_by_text('Выбрано позиций спецификации: 1', exact=False)).to_be_visible()
