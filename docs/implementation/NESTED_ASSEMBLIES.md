@@ -50,7 +50,7 @@ New drawing snapshots include an automatic **Поз.** column. Choose **Пози
 
 Select one linked balloon and choose **Перейти к строке спецификации** to select the source table and read its saved row values. The row view works with locked tables and does not modify the drawing. A broken link cannot be opened until it is repaired.
 
-To find where a row is used, select one BOM table and choose **Выбрать позиции строки спецификации**. Pick a row to select its visible balloons on the active sheet. The command matches the specific table and row, and leaves the drawing history unchanged.
+To find where a row is used, select one BOM table and choose **Выбрать позиции строки спецификации**. Pick a row to select its visible balloons on the active sheet. Choose **Все строки** to select visible balloons linked to any existing row in that table. The command matches the specific table and row, and leaves the drawing history unchanged.
 
 Select one unlocked assembly BOM on the active drawing sheet and choose **Обновить спецификацию** to replace its contents from the current assembly. Confirm before replacing manually edited cell text. The table keeps its identity, placement, width and style. Retained parts keep their relative order and new parts follow them. Positions are renumbered and existing balloons still reference the same source row. A balloon whose row was deleted displays **?**. Refreshing from an empty assembly leaves the table header. Drawing Undo restores the previous cells, positions and links in one step.
 
