@@ -135,6 +135,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #79](https://github.com/Do4ent/CADGUI/pull/79), head `7ae2b8e`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47034224158) passed on the exact head. PR #79 merged as `816aec5`. All 83 local suites, the production build and four targeted Chromium scenarios passed on this head.
 - After checking the drawing, identify missing BOM position sources and open the affected balloon on its owning sheet. Verify discovery, restoration via Undo and navigation from another sheet. Integrate and require full PR CI before merging.
 
+
+## Relinking BOM positions from drawing diagnostics
+
+- Started from `816aec5`. Implementation in `/tmp/wt-relink-bom-position` on `feat/relink-bom-position`; independent browser acceptance in `/tmp/wt-relink-bom-position-qa` on `qa/relink-bom-position`.
+- Choose another row from an eligible BOM table on the affected balloon's own sheet. Preserve the annotation identity, style, and leader. Verify failure guards, cancel and Undo before merge.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
