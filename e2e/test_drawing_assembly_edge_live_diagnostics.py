@@ -98,3 +98,13 @@ def test_open_drawing_report_tracks_new_lost_edge_undo_redo_and_repair(page, tmp
     page.keyboard.press('Control+y')
     expect(graphic).to_have_attribute('data-dimension-value', '4')
     expect(issue).to_have_count(0)
+
+    view_node.press('Space')
+    page.get_by_role('button', name='Удалить текст', exact=True).click()
+    expect(view_node).to_have_count(0)
+    expect(issue).to_have_count(1)
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    expect(view_node).to_have_count(1)
+    expect(graphic).to_have_attribute('data-dimension-value', '4')
+    expect(issue).to_have_count(0)
