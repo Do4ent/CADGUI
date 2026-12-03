@@ -110,6 +110,7 @@ def test_relink_broken_bom_position_from_other_sheet_preserves_balloon(page, tmp
     expect(sheet(page)).to_have_attribute('data-sheet-id', other_sheet)
     relink = page.get_by_role('dialog', name='Перепривязать позицию спецификации', exact=True)
     expect(relink).to_be_visible()
+    expect(relink.get_by_label('Таблица спецификации', exact=True)).to_have_count(0)
     relink.get_by_role('button', name='Отмена', exact=True).click()
     expect(relink).not_to_be_visible()
     expect(sheet(page)).to_have_attribute('data-sheet-id', other_sheet)
