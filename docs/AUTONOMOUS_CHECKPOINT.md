@@ -171,6 +171,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #84](https://github.com/Do4ent/CADGUI/pull/84), head `e383bb2`, branch `feat/select-all-bom-table-positions` in `/tmp/wt-select-all-bom-table-positions`, QA in `/tmp/wt-select-all-bom-balloons-qa`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47154897548) passed on the exact head. PR #84 merged as `121d430`. Production build, 83 local suites, and three targeted Chromium scenarios passed. The updated case with a literal source ID of all also passed.
 - Extend the existing selection picker to all rows of the selected table. Verify visible resolved links, exclusion of other tables and broken or hidden positions, and no Undo transaction.
 
+
+## Checking drawing BOM marker coverage
+
+- Started from `121d430` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47159141470).
+- For a selected BOM table, list each saved row and count its visible linked positions. Verify zero counts, hidden and broken positions, distinct tables, and no drawing history change.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
