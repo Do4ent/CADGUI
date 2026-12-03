@@ -42,9 +42,10 @@ def test_select_bom_row_positions_is_scoped_and_non_mutating(page, tmp_path):
     workspace(page)
     expect(command).to_be_disabled()
 
-    insert_bom = page.get_by_role('button', name='Спецификация сборки', exact=True)
-    place_position = page.locator('button:text-is("Позиция спецификации")')
-    select_positions = page.get_by_role('button', name='Выбрать позиции строки спецификации', exact=True)
+    toolbar = page.locator('.drawing-toolbar')
+    insert_bom = toolbar.get_by_role('button', name='Спецификация сборки', exact=True)
+    place_position = toolbar.get_by_role('button', name='Позиция спецификации', exact=True)
+    select_positions = toolbar.get_by_role('button', name='Выбрать позиции строки спецификации', exact=True)
     expect(select_positions).to_be_disabled()
     insert_bom.click()
     insert_bom.click()
