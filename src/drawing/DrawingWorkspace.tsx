@@ -438,8 +438,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   </Dialog>}
   {bomSourceRow&&<Dialog open title="Строка спецификации" cancelLabel="Закрыть" onCancel={()=>setBomSource(undefined)}>
    <dl>
-    <dt>Лист</dt><dd>{sheet.name}</dd>
-    <dt>Таблица</dt><dd>{bomSourceRow.table.name}</dd>
+    <div><dt>Лист</dt><dd>{sheet.name}</dd></div>
+    <div><dt>Таблица</dt><dd>{bomSourceRow.table.name}</dd></div>
     {bomSourceRow.table.rows?.[bomSourceRow.rowIndex]?.map((cell,index)=><div key={index}>
      <dt>{bomCellText(bomSourceRow.table.rows?.[0]?.[index]??[])}</dt>
      <dd style={{whiteSpace:'pre-wrap'}}>{bomCellText(cell)}</dd>
