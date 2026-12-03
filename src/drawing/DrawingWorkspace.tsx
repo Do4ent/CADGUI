@@ -3,7 +3,7 @@ import {assemblyViewEdgeMode,buildAssemblyDrawingView,type AssemblyDrawingSource
 import type {AssemblyViewEdgeMode,AssemblyViewOrientation} from './assemblyViewProjection';
 import {kernelClient} from '../kernel/client';
 import {AssemblyBomBalloonDialog} from './AssemblyBomBalloonDialog';
-import {BOM_BALLOON_TITLE,createAssemblyBomBalloon} from './assemblyBomBalloon';
+import {BOM_BALLOON_RELINK_TITLE,BOM_BALLOON_TITLE,createAssemblyBomBalloon,relinkAssemblyBomBalloon} from './assemblyBomBalloon';
 import type {AssemblyBomRow} from '../documents/assemblyBom';
 import {createAssemblyBomTable,refreshAssemblyBomTable} from './assemblyBomTable';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -29,6 +29,7 @@ import type {AssemblyEdgeReference} from './dimensions/types';
 import {entityStyle,PAPER_PX_PER_MM} from './render/layout';
 export type DrawingWorkspaceProps={assemblyBom?:readonly AssemblyBomRow[];assemblyViewSource?:AssemblyDrawingSource;document:DrawingDocument;context:DrawingContext;selection:string[];onSelect:(ids:string[])=>void;onChange:(doc:DrawingDocument,label:string)=>void;onUndo:()=>void;onRedo:()=>void;historyCount:number;futureCount:number};
 type Edit={command:string;entity:DrawingEntity;selection:string[]};
+type BomRelink={sheet:DrawingSheetModel;balloonId:string;document:DrawingDocument};
 type BomRefresh={tableId:string;document:DrawingDocument;rows:readonly AssemblyBomRow[]};
 const EMPTY_BOM:readonly AssemblyBomRow[]=[];
 type EdgePlacement=
@@ -42,6 +43,11 @@ function getRelinkBlockReason(doc:DrawingDocument,sheet:DrawingSheetModel,entity
  if(entity.locked)return 'Разблокируйте размер';
  if(entity.dimension.frozen)return 'Снимите фиксацию размера';
  if(!hasVisibleAssemblyEdge(doc,sheet))return 'На листе нет видимых рёбер сборки';
+}
+function getBomRelinkBlockReason(sheet:DrawingSheetModel,entity?:DrawingEntity){
+ if(!entity?.bomPosition)return 'Позиция спецификации отсутствует';
+ if(entity.locked)return 'Разблокируйте позицию спецификации';
+ if(!sheet.entities.some(candidate=>candidate.bom?.rows.length))return 'На листе позиции нет строк спецификации';
 }
 type Files='text'|'dxf'|'json'|'ocr'|'outlines'|'table';
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -59,6 +65,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const [assemblyViewDialog,setAssemblyViewDialog]=useState<{existing?:DrawingEntity}|null>(null);
  const latestAssemblyViewSource=useRef(assemblyViewSource);latestAssemblyViewSource.current=assemblyViewSource;
  const generatingAssemblyView=useRef(false);
+ const [bomRelink,setBomRelink]=useState<BomRelink>();
  const [bomRefresh,setBomRefresh]=useState<BomRefresh>();
  const [bomBalloonDialog,setBomBalloonDialog]=useState(false);
  const [bomBalloonPlacement,setBomBalloonPlacement]=useState<{
@@ -154,12 +161,21 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   if(!target||!targetSheet)return;
   const edgeIssue=item.code===BROKEN_ASSEMBLY_EDGE_DIMENSION;
   if(!(edgeIssue?diagnoseAssemblyEdgeDimension(doc,target,targetSheet.id):diagnoseBomPosition(doc,target,targetSheet)))return;
-  if(relink&&edgeIssue){
-   const reason=getRelinkBlockReason(doc,targetSheet,target);
+  if(relink){
+   const reason=edgeIssue?getRelinkBlockReason(doc,targetSheet,target):getBomRelinkBlockReason(targetSheet,target);
    if(reason){fail(reason);return;}
-   beginEdgeRelink(target.id,targetSheet);
+   if(edgeIssue)beginEdgeRelink(target.id,targetSheet);
+   else {setError('');setBomRelink({sheet:targetSheet,balloonId:target.id,document:doc});}
   }else if(targetSheet.id===sheet.id)onSelect([target.id]);
   else commit({...doc,activeSheetId:targetSheet.id},'Выбран лист',[target.id]);
+ };
+ const applyBomRelink=(reference:NonNullable<DrawingEntity['bomPosition']>)=>{
+  if(!bomRelink||bomRelink.document!==doc)return;
+  try{
+   const next=relinkAssemblyBomBalloon(doc,bomRelink.balloonId,reference,bomRelink.sheet.id);
+   if(next!==doc)commit(next,'Перепривязана позиция спецификации',[bomRelink.balloonId]);
+   setBomRelink(undefined);
+  }catch(error){fail(error);setBomRelink(undefined);}
  };
  const placeEdgeDimension=(at:Point2)=>{
   if(!activeEdgePlacement)return;
@@ -344,12 +360,13 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    {reportText&&<pre>{reportText}</pre>}
    {reportItems.length?<ul>{reportItems.map(({item,key})=>{
     const targetSheet=isDrawingAssemblyLinkDiagnostic(item)?doc.sheets.find(candidate=>candidate.id===item.sheetId):undefined;
-    const canRelink=targetSheet&&item.code===BROKEN_ASSEMBLY_EDGE_DIMENSION;
-    const reason=canRelink&&getRelinkBlockReason(doc,targetSheet,targetSheet.entities.find(entity=>entity.id===item.entityId));
+    const edgeIssue=item.code===BROKEN_ASSEMBLY_EDGE_DIMENSION;
+    const target=targetSheet?.entities.find(entity=>entity.id===item.entityId);
+    const reason=targetSheet&&(edgeIssue?getRelinkBlockReason(doc,targetSheet,target):getBomRelinkBlockReason(targetSheet,target));
     return <li key={key} data-severity={item.severity} data-diagnostic-code={item.code}>
      <button type="button" onClick={()=>showDrawingDiagnostic(item)}>{item.message}{targetSheet&&` · ${targetSheet.name}`}</button>
-     {canRelink&&<button type="button" disabled={busy||!!reason||!!activeEdgePlacement||!!activeBomPlacement} title={reason||undefined}
-      onClick={()=>showDrawingDiagnostic(item,true)}>Перепривязать размер ребра</button>}
+     {targetSheet&&<button type="button" disabled={busy||!!reason||!!activeEdgePlacement||!!activeBomPlacement} title={reason}
+      onClick={()=>showDrawingDiagnostic(item,true)}>{edgeIssue?'Перепривязать размер ребра':BOM_BALLOON_RELINK_TITLE}</button>}
     </li>;
    })}</ul>:<span>Замечаний в текущем отчёте нет</span>}
   </section>
@@ -371,6 +388,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <p>Позиции пересчитываются. Выноска удалённой строки отобразит «?».</p>
     {refreshStale&&<p role="alert">Сборка или чертёж изменились. Закройте диалог и повторите обновление.</p>}
   </Dialog>}
+  {bomRelink&&<AssemblyBomBalloonDialog tables={bomRelink.sheet.entities.filter(entity=>entity.bom?.rows.length)}
+   relink={{sheetName:bomRelink.sheet.name,stale:bomRelink.document!==doc}} onCancel={()=>setBomRelink(undefined)} onChoose={applyBomRelink}/>}
   {bomBalloonDialog&&<AssemblyBomBalloonDialog tables={bomTables} selectedTableId={selected.find(entity=>entity.bom?.rows.length)?.id}
     onCancel={()=>setBomBalloonDialog(false)} onChoose={reference=>{
      setBomBalloonDialog(false);setBomBalloonPlacement({reference,sheetId:sheet.id});

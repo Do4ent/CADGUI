@@ -2,6 +2,7 @@ import {activeDrawingSheet, createTextEntity, drawingId} from './model';
 import type {DrawingDocument, DrawingEntity, Point2} from './types';
 
 export const BOM_BALLOON_TITLE = 'Позиция спецификации';
+export const BOM_BALLOON_RELINK_TITLE = 'Перепривязать позицию спецификации';
 
 export function createAssemblyBomBalloon(
   document: DrawingDocument, reference: NonNullable<DrawingEntity['bomPosition']>, tip: Point2,
@@ -30,6 +31,24 @@ export function createAssemblyBomBalloon(
   entity.bomPosition={...reference};
   entity.leaders=[{id:drawingId('branch'),points:[[...tip],landing],shape:'polyline',arrow:'closed',arrowSize:2,landing:0}];
   return entity;
+}
+
+export function relinkAssemblyBomBalloon(
+  document:DrawingDocument,balloonId:string,reference:NonNullable<DrawingEntity['bomPosition']>,
+  sheetId=document.activeSheetId,
+):DrawingDocument {
+  const sheet=document.sheets.find(candidate=>candidate.id===sheetId);
+  const balloon=sheet?.entities.find(entity=>entity.id===balloonId);
+  if(!sheet||!balloon?.bomPosition)throw Error('Позиция спецификации отсутствует на указанном листе');
+  if(balloon.locked)throw Error('Разблокируйте позицию спецификации');
+  const table=sheet.entities.find(entity=>entity.id===reference.tableId);
+  if(!table?.bom?.rows.some(row=>row.sourceBodyId===reference.sourceBodyId)){
+    throw Error('Строка спецификации недоступна на листе позиции');
+  }
+  if(balloon.bomPosition.tableId===reference.tableId&&balloon.bomPosition.sourceBodyId===reference.sourceBodyId)return document;
+  return {...document,activeSheetId:sheetId,sheets:document.sheets.map(candidate=>candidate===sheet
+    ?{...sheet,entities:sheet.entities.map(entity=>entity===balloon?{...balloon,bomPosition:{...reference}}:entity)}
+    :candidate)};
 }
 
 export function assemblyBomRowName(table:DrawingEntity,index:number):string {
