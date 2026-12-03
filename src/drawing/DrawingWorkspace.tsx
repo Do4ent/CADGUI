@@ -10,7 +10,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Diagnostic,DrawingCommandInput,DrawingContext,DrawingDocument,DrawingEntity,DrawingSheetModel,Point2} from './types';
 import {activeDrawingSheet,cloneDrawing,createTextEntity,drawingId,geometryLineEndpoints,plainText,validateDrawingDocument} from './model';
 import {executeDrawingCommand} from './operations';
-import {BROKEN_ASSEMBLY_EDGE_DIMENSION,diagnoseAssemblyEdgeDimension,diagnoseDrawing} from './diagnostics';
+import {BROKEN_ASSEMBLY_EDGE_DIMENSION,diagnoseAssemblyEdgeDimension,diagnoseAssemblyEdgeDimensions,diagnoseDrawing} from './diagnostics';
 import {drawingCommands,drawingCommandGroups,getDrawingCommand,type DrawingCommand} from './toolkitCatalog';
 import {DrawingSheet} from './DrawingSheet';
 import {TextEditor} from './TextEditor';
@@ -66,6 +66,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  }>();
  const [query,setQuery]=useState(''),[command,setCommand]=useState<DrawingCommand|null>(null),[edit,setEdit]=useState<Edit|null>(null);
  const [error,setError]=useState(''),[status,setStatus]=useState('Готово'),[report,setReport]=useState<Diagnostic[]>([]),[reportText,setReportText]=useState('');
+ const [watchAssemblyEdgeDiagnostics,setWatchAssemblyEdgeDiagnostics]=useState(false);
  const [busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[zoom,setZoom]=useState(.8),[preview,setPreview]=useState<string|null>(null);
  const [special,setSpecial]=useState<'font'|'spelling'|'native'|'outlines'|'ocr'|'review'|null>(null),[specialId,setSpecialId]=useState('');
  const [choice,setChoice]=useState(''),[value,setValue]=useState(''),[image,setImage]=useState<string|null>(null),[ocrFile,setOcrFile]=useState<File|null>(null);
@@ -84,13 +85,14 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const selectedEdgeDimension=selected.length===1&&selected[0].dimension?.assemblyEdge?selected[0]:undefined;
  const relinkDisabledReason=getRelinkBlockReason(doc,sheet,selectedEdgeDimension);
  const activeBomPlacement=bomBalloonPlacement?.sheetId===sheet.id?bomBalloonPlacement:undefined;
- const reportItems=useMemo(()=>report.flatMap(item=>{
-  if(item.code!==BROKEN_ASSEMBLY_EDGE_DIMENSION)return [item];
-  const targetSheet=doc.sheets.find(candidate=>candidate.id===item.sheetId);
-  const target=targetSheet?.entities.find(entity=>entity.id===item.entityId);
-  const current=target&&targetSheet&&diagnoseAssemblyEdgeDimension(doc,target,targetSheet.id);
-  return current?[current]:[];
- }),[doc,report]);
+ const liveAssemblyEdgeDiagnostics=useMemo(()=>watchAssemblyEdgeDiagnostics?diagnoseAssemblyEdgeDimensions(doc):[],[doc,watchAssemblyEdgeDiagnostics]);
+ const reportItems=watchAssemblyEdgeDiagnostics
+  ?[...liveAssemblyEdgeDiagnostics,...report.filter(item=>item.code!==BROKEN_ASSEMBLY_EDGE_DIMENSION)]
+  :report;
+ const checkDrawing=()=>{
+  setReport(diagnoseDrawing(doc,context));
+  setWatchAssemblyEdgeDiagnostics(true);
+ };
  useEffect(()=>{
   setEdgePlacement(previous=>previous?.mode==='relink'&&!previous.document&&previous.sheetId===sheet.id?{...previous,document:doc}:undefined);
   setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);
@@ -242,6 +244,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    const result=executeDrawingCommand(candidate,ids,id,input,context);
    if(JSON.stringify(result.document)!==JSON.stringify(doc))commit(result.document,getDrawingCommand(id)?.label??id,result.selection);else{onSelect(result.selection);setStatus(result.message);setError('');}
    if(result.diagnostics)setReport(result.diagnostics);
+   if(id==='TXT-082')setWatchAssemblyEdgeDiagnostics(true);
    if(readOnly.has(id)||['TXT-035','TXT-081','TXT-097','TXT-100'].includes(id))setReportText(result.message);
    setCommand(null);
   }catch(e){fail(e);}
@@ -280,7 +283,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   if(id==='TXT-093'){setSpecial('review');return;}
   if(fontIds.has(id)){setSpecialId(id);setChoice(id==='TXT-078'?'ru':'Arial');setValue('DejaVu Sans');setSpecial(id==='TXT-078'?'spelling':'font');return;}
   if(nativeIds.has(id)){setSpecialId(id);setChoice(id==='TXT-017'?'vertical':'rtl');setSpecial('native');return;}
-  if(id==='TXT-098'){try{setPreview(URL.createObjectURL(new Blob([serializeDrawingSvg(svg())],{type:'image/svg+xml'})));setReport(diagnoseDrawing(doc,context));}catch(e){fail(e)}return;}
+  if(id==='TXT-098'){try{setPreview(URL.createObjectURL(new Blob([serializeDrawingSvg(svg())],{type:'image/svg+xml'})));checkDrawing();}catch(e){fail(e)}return;}
   if(['TXT-099','TXT-101'].includes(id)){setReportText('Enter — новая строка; Ctrl+Enter — подтвердить; Escape — отменить черновик. Ctrl+Z / Ctrl+Y — история чертежа; Ctrl+D — копия; Delete — удалить. Модальный редактор удерживает фокус, лист поддерживает выделение рамкой и перенос набора.');return;}
   if(readOnly.has(id)){execute(id,{});return;}
   setCommand(definition);
@@ -333,7 +336,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   <DrawingSheet placementEdge={activeEdgePlacement?.mode==='create'?activeEdgePlacement.points:undefined} onPlace={activeEdgePlacement?placeEdgeDimension:activeBomPlacement?placeBomBalloon:undefined} document={doc} context={context} selection={selection} onSelect={onSelect} onChange={(next,label)=>{try{commit(next,label)}catch(e){fail(e)}}} onEdit={id=>{const entity=sheet.entities.find(e=>e.id===id);if(entity){if(entity.assemblyView){if(canProject&&!busy&&!entity.locked)setAssemblyViewDialog({existing:entity});return;}if(entity.bomPosition){setStatus('Позиция связана со строкой спецификации');return;}if(entity.dimension||entity.annotation?.type==='dimension')openDimension(entity.id);else if(entity.kind==='geometry')setGeometryEdit(cloneDrawing(entity));else openEditor('TXT-003',entity)}}} zoom={zoom}/>
   <div role="status" className="drawing-status">{status} · Компоновка и метрики шрифтов приближённые; точное CAD-ядро не подключено.</div>
   <section role="region" aria-label="Проверка чертежа" className="drawing-reports">
-   <button onClick={()=>setReport(diagnoseDrawing(doc,context))}>Проверить чертёж</button>
+   <button onClick={checkDrawing}>Проверить чертёж</button>
    {reportText&&<pre>{reportText}</pre>}
    {reportItems.length?<ul>{reportItems.map((item,i)=>{
     const targetSheet=item.code===BROKEN_ASSEMBLY_EDGE_DIMENSION?doc.sheets.find(candidate=>candidate.id===item.sheetId):undefined;
