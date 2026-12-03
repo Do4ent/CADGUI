@@ -1,7 +1,18 @@
 import {evaluateDimension} from './dimensions/engine';
-import type {Diagnostic,DrawingContext,DrawingDocument} from './types';
+import type {Diagnostic,DrawingContext,DrawingDocument,DrawingEntity} from './types';
 import {emptyContext,resolveField,resolveStyle,plainText,resolveDrawingBomPosition} from './model';
 import {layoutText} from './layout';
+export const BROKEN_ASSEMBLY_EDGE_DIMENSION='broken-assembly-edge-dimension';
+
+export function diagnoseAssemblyEdgeDimension(doc:DrawingDocument,entity:DrawingEntity,sheetId:string):Diagnostic|undefined {
+ const definition=entity.dimension;
+ if(!definition?.assemblyEdge||definition.frozen)return;
+ try{evaluateDimension(definition,doc,sheetId);}
+ catch(error){
+  const reason=error instanceof Error?error.message:String(error);
+  return {code:BROKEN_ASSEMBLY_EDGE_DIMENSION,severity:'error',entityId:entity.id,sheetId,message:`Размер ребра сборки: ${entity.name} — ${reason}`};
+ }
+}
 export function diagnoseDrawing(doc:DrawingDocument,context:DrawingContext=emptyContext):Diagnostic[]{
  const result:Diagnostic[]=[];
  const all=doc.sheets.flatMap(s=>s.entities),ids=new Set(all.map(e=>e.id)),modelIds=new Set(context.modelItems.map(i=>i.id));
@@ -9,7 +20,12 @@ export function diagnoseDrawing(doc:DrawingDocument,context:DrawingContext=empty
   const add=(code:string,message:string,severity:Diagnostic['severity']='warning')=>result.push({code,message,severity,entityId:entity.id,sheetId:sheet.id});
   const style=resolveStyle(doc,entity);
   if(entity.dimension){
-   try{evaluateDimension(entity.dimension,doc);}catch(error){add('dimension-source',error instanceof Error?error.message:String(error),'error');}
+   if(entity.dimension.assemblyEdge){
+    const issue=diagnoseAssemblyEdgeDimension(doc,entity,sheet.id);
+    if(issue)result.push(issue);
+   }else{
+    try{evaluateDimension(entity.dimension,doc);}catch(error){add('dimension-source',error instanceof Error?error.message:String(error),'error');}
+   }
    if(entity.dimension.manualText!==undefined)add('dimension-manual-override','Текст размера заменён вручную; надпись может отличаться от измерения');
    if(entity.dimension.frozen)add('dimension-frozen','Значение размера зафиксировано и не обновляется по источнику');
    if(entity.dimension.refs.some(ref=>ref.point!==undefined))add('dimension-manual-reference','Ручная точка размера не связана с геометрией','info');
@@ -22,7 +38,7 @@ export function diagnoseDrawing(doc:DrawingDocument,context:DrawingContext=empty
   for(const leader of entity.leaders??[]){if(leader.attachment?.entityId&&!ids.has(leader.attachment.entityId)||leader.attachment?.modelItemId&&!modelIds.has(leader.attachment.modelItemId))add('broken-leader','Опора выноски недоступна','error');if(leader.shape==='spline')add('spline-backend','Сплайновая выноска требует геометрического backend');}
   if(entity.reference){const ref=entity.reference;const valid=ref.kind==='model'?modelIds.has(ref.targetId):ref.kind==='sheet'?doc.sheets.some(s=>s.id===ref.targetId):ids.has(ref.targetId);if(!valid)add('broken-reference','Цель ссылки недоступна','error');}
   if(entity.bomPosition&&!resolveDrawingBomPosition(entity,doc))add('broken-bom-position','Строка спецификации для позиционного обозначения недоступна','error');
-  if(entity.annotation?.sourceId&&!ids.has(entity.annotation.sourceId)&&!modelIds.has(entity.annotation.sourceId))add('broken-annotation-source',entity.dimension?.frozen?'Исходный объект снимка недоступен; используется явно зафиксированное значение':'Источник обозначения недоступен',entity.dimension?.frozen?'info':'error');
+  if((!entity.dimension?.assemblyEdge||entity.dimension.frozen)&&entity.annotation?.sourceId&&!ids.has(entity.annotation.sourceId)&&!modelIds.has(entity.annotation.sourceId))add('broken-annotation-source',entity.dimension?.frozen?'Исходный объект снимка недоступен; используется явно зафиксированное значение':'Источник обозначения недоступен',entity.dimension?.frozen?'info':'error');
   if(entity.annotation&&['hole','thread','bend'].includes(entity.annotation.type)&&entity.annotation.fields.mode!=='manual')add('unsupported-derived-annotation','Нет данных точного CAD-элемента для вычисленного обозначения','error');
   if(plainText(entity,doc,context).includes('\ufffd'))add('replacement-character','Найден символ замены Unicode; проверьте кодировку');
   if(entity.x<0||entity.y<0||entity.x+entity.width>sheet.width||entity.y+entity.height>sheet.height)add('outside-sheet','Контейнер выходит за границы листа');

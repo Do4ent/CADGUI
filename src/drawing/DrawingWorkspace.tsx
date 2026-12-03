@@ -6,11 +6,11 @@ import {AssemblyBomBalloonDialog} from './AssemblyBomBalloonDialog';
 import {BOM_BALLOON_TITLE,createAssemblyBomBalloon} from './assemblyBomBalloon';
 import type {AssemblyBomRow} from '../documents/assemblyBom';
 import {createAssemblyBomTable,refreshAssemblyBomTable} from './assemblyBomTable';
-import {useEffect,useRef,useState} from 'react';
-import type {Diagnostic,DrawingCommandInput,DrawingContext,DrawingDocument,DrawingEntity,Point2} from './types';
+import {useEffect,useMemo,useRef,useState} from 'react';
+import type {Diagnostic,DrawingCommandInput,DrawingContext,DrawingDocument,DrawingEntity,DrawingSheetModel,Point2} from './types';
 import {activeDrawingSheet,cloneDrawing,createTextEntity,drawingId,geometryLineEndpoints,plainText,validateDrawingDocument} from './model';
 import {executeDrawingCommand} from './operations';
-import {diagnoseDrawing} from './diagnostics';
+import {BROKEN_ASSEMBLY_EDGE_DIMENSION,diagnoseAssemblyEdgeDimension,diagnoseDrawing} from './diagnostics';
 import {drawingCommands,drawingCommandGroups,getDrawingCommand,type DrawingCommand} from './toolkitCatalog';
 import {DrawingSheet} from './DrawingSheet';
 import {TextEditor} from './TextEditor';
@@ -33,7 +33,16 @@ type BomRefresh={tableId:string;document:DrawingDocument;rows:readonly AssemblyB
 const EMPTY_BOM:readonly AssemblyBomRow[]=[];
 type EdgePlacement=
  | {mode:'create';sheetId:string;reference?:AssemblyEdgeReference;points?:[Point2,Point2]}
- | {mode:'relink';sheetId:string;dimensionId:string;document:DrawingDocument};
+ | {mode:'relink';sheetId:string;dimensionId:string;document?:DrawingDocument};
+function hasVisibleAssemblyEdge(doc:DrawingDocument,sheet:DrawingSheetModel){
+ return sheet.entities.some(entity=>entity.assemblyView?.paths.length&&entityStyle(entity,doc).visible);
+}
+function getRelinkBlockReason(doc:DrawingDocument,sheet:DrawingSheetModel,entity?:DrawingEntity){
+ if(!entity?.dimension?.assemblyEdge)return 'Выберите один размер ребра сборки';
+ if(entity.locked)return 'Разблокируйте размер';
+ if(entity.dimension.frozen)return 'Снимите фиксацию размера';
+ if(!hasVisibleAssemblyEdge(doc,sheet))return 'На листе нет видимых рёбер сборки';
+}
 type Files='text'|'dxf'|'json'|'ocr'|'outlines'|'table';
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 const unavailable:Record<string,string>={'TXT-050':'Нет топологических данных отверстий, резьбы и сгибов. Ручные инженерные обозначения доступны в соседних командах.','TXT-091':'Не подключён движок распознавания SHX-геометрии PDF. Доступны импорт текстового DXF и OCR растровых изображений.'};
@@ -70,13 +79,22 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const selectedAssemblyView=selected.length===1&&selected[0].assemblyView?selected[0]:undefined;
  const canProject=assemblyViewSource?.instances.some(instance=>assemblyViewSource.bodies.some(body=>body.id===instance.sourceBodyId));
  const refreshStale=!!bomRefresh&&(bomRefresh.document!==doc||bomRefresh.rows!==assemblyBom);
- const activeEdgePlacement=edgePlacement?.sheetId===sheet.id?edgePlacement:undefined;
- const canDimensionEdge=sheet.entities.some(entity=>entity.assemblyView?.paths.length&&entityStyle(entity,doc).visible);
+ const activeEdgePlacement=edgePlacement?.sheetId===sheet.id&&(edgePlacement.mode==='create'||edgePlacement.document)?edgePlacement:undefined;
+ const canDimensionEdge=hasVisibleAssemblyEdge(doc,sheet);
  const selectedEdgeDimension=selected.length===1&&selected[0].dimension?.assemblyEdge?selected[0]:undefined;
- const relinkDisabledReason=selectedEdgeDimension?.locked?'Разблокируйте размер':selectedEdgeDimension?.dimension?.frozen?'Снимите фиксацию размера':
-  !selectedEdgeDimension?'Выберите один размер ребра сборки':!canDimensionEdge?'На листе нет видимых рёбер сборки':undefined;
+ const relinkDisabledReason=getRelinkBlockReason(doc,sheet,selectedEdgeDimension);
  const activeBomPlacement=bomBalloonPlacement?.sheetId===sheet.id?bomBalloonPlacement:undefined;
- useEffect(()=>{setEdgePlacement(undefined);setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);},[sheet.id]);
+ const reportItems=useMemo(()=>report.flatMap(item=>{
+  if(item.code!==BROKEN_ASSEMBLY_EDGE_DIMENSION)return [item];
+  const targetSheet=doc.sheets.find(candidate=>candidate.id===item.sheetId);
+  const target=targetSheet?.entities.find(entity=>entity.id===item.entityId);
+  const current=target&&targetSheet&&diagnoseAssemblyEdgeDimension(doc,target,targetSheet.id);
+  return current?[current]:[];
+ }),[doc,report]);
+ useEffect(()=>{
+  setEdgePlacement(previous=>previous?.mode==='relink'&&!previous.document&&previous.sheetId===sheet.id?{...previous,document:doc}:undefined);
+  setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);
+ },[sheet.id]);
  const svg=()=>{const element=root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]');if(!element)throw new Error('Лист ещё не отрисован');return element;};
  const commit=(next:DrawingDocument,label:string,ids=selection)=>{if(!alive.current||latest.current!==doc)return;const validated=validateDrawingDocument(next);onChange(validated,label);onSelect(ids);setStatus(label);setError('');};
  const fail=(reason:unknown)=>setError(reason instanceof Error?reason.message:String(reason));
@@ -114,6 +132,28 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    commit(next,'Добавлена позиция спецификации',[entity.id]);
    setBomBalloonPlacement(undefined);
   }catch(error){fail(error);setBomBalloonPlacement(undefined);}
+ };
+ const beginEdgeRelink=(dimensionId:string,targetSheet:DrawingSheetModel)=>{
+  const placement={mode:'relink' as const,sheetId:targetSheet.id,dimensionId};
+  if(targetSheet.id===sheet.id){
+   onSelect([dimensionId]);setError('');
+   setEdgePlacement({...placement,document:doc});
+  }else{
+   commit({...doc,activeSheetId:targetSheet.id},'Выбран лист',[dimensionId]);
+   setEdgePlacement(placement);
+  }
+ };
+ const showDrawingDiagnostic=(item:Diagnostic,relink=false)=>{
+  if(item.code!==BROKEN_ASSEMBLY_EDGE_DIMENSION){if(item.entityId)onSelect([item.entityId]);return;}
+  const targetSheet=doc.sheets.find(candidate=>candidate.id===item.sheetId);
+  const target=targetSheet?.entities.find(entity=>entity.id===item.entityId);
+  if(!target||!targetSheet||!diagnoseAssemblyEdgeDimension(doc,target,targetSheet.id))return;
+  if(relink){
+   const reason=getRelinkBlockReason(doc,targetSheet,target);
+   if(reason){fail(reason);return;}
+   beginEdgeRelink(target.id,targetSheet);
+  }else if(targetSheet.id===sheet.id)onSelect([target.id]);
+  else commit({...doc,activeSheetId:targetSheet.id},'Выбран лист',[target.id]);
  };
  const placeEdgeDimension=(at:Point2)=>{
   if(!activeEdgePlacement)return;
@@ -278,7 +318,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     onClick={()=>{setEdgePlacement({mode:'create',sheetId:sheet.id});setError('');}}>Размер ребра сборки</button>
    <button type="button" disabled={busy||!!relinkDisabledReason||!!activeBomPlacement||!!activeEdgePlacement}
     title={relinkDisabledReason}
-    onClick={()=>{if(selectedEdgeDimension){setEdgePlacement({mode:'relink',sheetId:sheet.id,dimensionId:selectedEdgeDimension.id,document:doc});setError('');}}}
+    onClick={()=>{if(selectedEdgeDimension)beginEdgeRelink(selectedEdgeDimension.id,sheet);}}
     >Перепривязать размер ребра</button><button onClick={addReferenceLine}>Опорная линия</button><button onClick={()=>addRound()}>Окружность</button><button onClick={()=>addRound(true)}>Дуга</button><button onClick={()=>openDimension()}>Размеры</button><button onClick={addDimension} disabled={!selected.some(e=>e.geometry?.type==='line')}>Размер линии</button>
    <button onClick={onUndo} disabled={!historyCount}>Отменить чертёж</button><button onClick={onRedo} disabled={!futureCount}>Повторить чертёж</button><button onClick={duplicate} disabled={!selection.length}>Копия</button><button onClick={remove} disabled={!selection.length}>Удалить текст</button>
    <button onClick={exportSvg}>Экспорт SVG</button><button onClick={exportDxf}>Экспорт DXF</button><button onClick={()=>void exportPdf()} disabled={busy}>Экспорт PDF</button><button onClick={()=>chooseFile('dxf')}>Импорт DXF</button>
@@ -292,7 +332,20 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   {activeEdgePlacement&&<div role="status">{activeEdgePlacement.mode==='relink'?'Укажите новое видимое ребро':activeEdgePlacement.reference?'Укажите положение размерной линии':'Укажите видимое ребро вида сборки'} <button type="button" onClick={()=>{setEdgePlacement(undefined);setError('');}}>{activeEdgePlacement.mode==='relink'?'Отменить перепривязку':'Отменить размещение'}</button></div>}
   <DrawingSheet placementEdge={activeEdgePlacement?.mode==='create'?activeEdgePlacement.points:undefined} onPlace={activeEdgePlacement?placeEdgeDimension:activeBomPlacement?placeBomBalloon:undefined} document={doc} context={context} selection={selection} onSelect={onSelect} onChange={(next,label)=>{try{commit(next,label)}catch(e){fail(e)}}} onEdit={id=>{const entity=sheet.entities.find(e=>e.id===id);if(entity){if(entity.assemblyView){if(canProject&&!busy&&!entity.locked)setAssemblyViewDialog({existing:entity});return;}if(entity.bomPosition){setStatus('Позиция связана со строкой спецификации');return;}if(entity.dimension||entity.annotation?.type==='dimension')openDimension(entity.id);else if(entity.kind==='geometry')setGeometryEdit(cloneDrawing(entity));else openEditor('TXT-003',entity)}}} zoom={zoom}/>
   <div role="status" className="drawing-status">{status} · Компоновка и метрики шрифтов приближённые; точное CAD-ядро не подключено.</div>
-  <section role="region" aria-label="Проверка чертежа" className="drawing-reports"><button onClick={()=>setReport(diagnoseDrawing(doc,context))}>Проверить чертёж</button>{reportText&&<pre>{reportText}</pre>}{report.length>0?<ul>{report.map((item,i)=><li key={i} data-severity={item.severity}><button onClick={()=>{if(item.entityId)onSelect([item.entityId])}}>{item.message}</button></li>)}</ul>:<span>Замечаний в текущем отчёте нет</span>}</section>
+  <section role="region" aria-label="Проверка чертежа" className="drawing-reports">
+   <button onClick={()=>setReport(diagnoseDrawing(doc,context))}>Проверить чертёж</button>
+   {reportText&&<pre>{reportText}</pre>}
+   {reportItems.length?<ul>{reportItems.map((item,i)=>{
+    const targetSheet=item.code===BROKEN_ASSEMBLY_EDGE_DIMENSION?doc.sheets.find(candidate=>candidate.id===item.sheetId):undefined;
+    const target=targetSheet?.entities.find(entity=>entity.id===item.entityId);
+    const reason=targetSheet&&getRelinkBlockReason(doc,targetSheet,target);
+    return <li key={i} data-severity={item.severity} data-diagnostic-code={item.code}>
+     <button type="button" onClick={()=>showDrawingDiagnostic(item)}>{item.message}{targetSheet&&` · ${targetSheet.name}`}</button>
+     {targetSheet&&<button type="button" disabled={busy||!!reason||!!activeEdgePlacement||!!activeBomPlacement} title={reason}
+      onClick={()=>showDrawingDiagnostic(item,true)}>Перепривязать размер ребра</button>}
+    </li>;
+   })}</ul>:<span>Замечаний в текущем отчёте нет</span>}
+  </section>
   </section>
   <input ref={file} type="file" hidden aria-label="Файл инструментария чертежа" onChange={e=>void handleFile(e)}/>
   {geometryEdit&&<GeometryEditor entity={geometryEdit} onCancel={()=>setGeometryEdit(null)} onConfirm={entity=>{try{const next=cloneDrawing(doc);activeDrawingSheet(next).entities=sheet.entities.map(e=>e.id===entity.id?entity:e);commit(next,'Изменена геометрия опоры',[entity.id]);setGeometryEdit(null)}catch(e){fail(e);throw e}}}/>}
