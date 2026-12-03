@@ -109,7 +109,9 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     coverage.click()
     dialog = page.get_by_role('dialog', name='Позиции по строкам спецификации', exact=True)
     expect(dialog).to_be_visible()
-    coverage_table = dialog.get_by_role('table')
+    scroll_region = dialog.get_by_role('region', name='Строки и видимые позиции', exact=True)
+    expect(scroll_region).to_have_attribute('tabindex', '0')
+    coverage_table = scroll_region.get_by_role('table')
     expect(coverage_table.get_by_role('columnheader', name='Видимые позиции', exact=True)).to_be_visible()
     assert coverage_table.get_by_role('columnheader').all_text_contents() == [
         'Поз.', 'Деталь', 'Количество', 'Размещение', 'Видимые позиции',
