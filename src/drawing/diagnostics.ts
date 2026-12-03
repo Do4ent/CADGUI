@@ -13,6 +13,14 @@ export function diagnoseAssemblyEdgeDimension(doc:DrawingDocument,entity:Drawing
   return {code:BROKEN_ASSEMBLY_EDGE_DIMENSION,severity:'error',entityId:entity.id,sheetId,message:`Размер ребра сборки: ${entity.name} — ${reason}`};
  }
 }
+export function diagnoseAssemblyEdgeDimensions(doc:DrawingDocument):Diagnostic[]{
+ const issues:Diagnostic[]=[];
+ for(const sheet of doc.sheets)for(const entity of sheet.entities){
+  const issue=diagnoseAssemblyEdgeDimension(doc,entity,sheet.id);
+  if(issue)issues.push(issue);
+ }
+ return issues;
+}
 export function diagnoseDrawing(doc:DrawingDocument,context:DrawingContext=emptyContext):Diagnostic[]{
  const result:Diagnostic[]=[];
  const all=doc.sheets.flatMap(s=>s.entities),ids=new Set(all.map(e=>e.id)),modelIds=new Set(context.modelItems.map(i=>i.id));

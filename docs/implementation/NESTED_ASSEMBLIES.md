@@ -63,4 +63,4 @@ On a drawing sheet, choose **Размер ребра сборки**, click a vis
 
 To repair a stale reference or select a different source, select the dimension and choose **Перепривязать размер ребра**. Click a visible segment on the same sheet. The command keeps the dimension formatting and offset, updates the measurement, and records one Undo step. Escape cancels the command.
 
-**Проверить чертёж** lists broken assembly-edge dimensions with their sheet names. Select the diagnostic to open its sheet and highlight the dimension, or choose **Перепривязать размер ребра** in the report to select its replacement directly. The diagnostic clears when the link resolves.
+**Проверить чертёж** lists broken assembly-edge dimensions with their sheet names. Select the diagnostic to open its sheet and highlight the dimension, or choose **Перепривязать размер ребра** in the report to select its replacement directly. After the first check, the report updates these diagnostics as the drawing changes, including after an initially clean check. Repairing or deleting a broken dimension clears its diagnostic. Undo and Redo follow the current drawing state.
