@@ -139,7 +139,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Relinking BOM positions from drawing diagnostics
 
 - Started from `816aec5`. Implementation in `/tmp/wt-relink-bom-position` on `feat/relink-bom-position`; independent browser acceptance in `/tmp/wt-relink-bom-position-qa` on `qa/relink-bom-position`.
-- [PR #80](https://github.com/Do4ent/CADGUI/pull/80), head `a810520`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47037814757) started. All 83 local suites, the production build and four targeted Chromium scenarios passed on this head.
+- [PR #80](https://github.com/Do4ent/CADGUI/pull/80), head `a810520`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47037814757) passed on the exact head. PR #80 merged as `12c97a5`. All 83 local suites, the production build and four targeted Chromium scenarios passed on this head.
 - Choose another row from an eligible BOM table on the affected balloon's own sheet. Preserve the annotation identity, style, and leader. Verify failure guards, cancel and Undo before merge.
 
 ## Resume
