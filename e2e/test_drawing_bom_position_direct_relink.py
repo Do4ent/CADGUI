@@ -77,7 +77,9 @@ def test_direct_relink_healthy_bom_position_noop_and_history(page, tmp_path):
 
     original = native_balloon('healthy-balloon.json')
     glyph = sheet(page).locator(f'[data-drawing-id="{original["id"]}"]')
-    repair = page.locator('button:text-is("Перепривязать позицию спецификации")')
+    repair = page.locator('.drawing-toolbar').get_by_role(
+        'button', name='Перепривязать позицию спецификации', exact=True,
+    )
     relink = page.get_by_role('dialog', name='Перепривязать позицию спецификации', exact=True)
     picker = relink.get_by_label('Строка спецификации', exact=True)
     apply = relink.get_by_role('button', name='Применить', exact=True)
