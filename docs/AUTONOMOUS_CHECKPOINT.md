@@ -150,6 +150,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [CI on the compact-toolbar fix](https://github.com/Do4ent/CADGUI/actions/runs/47070141042) stopped at the 25-minute job limit, during browser tests at 96% completion. Workflow-only head `1ee7556` raises the limit to 35 minutes with the same test suite. [Final full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47074374167) passed on the exact head. PR #81 merged as `4551fef`.
 - Offer the existing BOM row picker for a single selected unlocked balloon, including a resolved balloon. Verify scoped row selection, cancel, same-row no-op, saved references and Undo/Redo in independent browser acceptance.
 
+
+## Selecting BOM balloons by table row
+
+- Started from `4551fef` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47078149478).
+- With one BOM table selected, open the row picker and select visible balloons linked to that table and source row on the current sheet. Verify distinct tables, empty matches and drawing history in browser acceptance.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
