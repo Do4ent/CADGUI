@@ -2,6 +2,7 @@
 @font-face{font-family:'DejaVu Sans';src:url('/fonts/DejaVuSans.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap}@font-face{font-family:'DejaVu Sans';src:url('/fonts/DejaVuSans-Bold.ttf') format('truetype');font-weight:700;font-style:normal;font-display:swap}
 
 
+.drawing-bom-coverage-scroll { max-height: 60vh; overflow: auto; }
 .drawing-bom-coverage { width: 100%; border-collapse: collapse; }
 .drawing-bom-coverage th,
 .drawing-bom-coverage td { padding: 4px 8px; border: 1px solid var(--edge); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }

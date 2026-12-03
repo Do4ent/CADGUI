@@ -457,14 +457,16 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   </Dialog>}
   {bomCoverageTable?.bom&&<Dialog open title={BOM_COVERAGE_TITLE} cancelLabel="Закрыть" onCancel={()=>setBomCoverageTableId(undefined)}>
    <p>{bomCoverageTable.name} · {sheet.name}</p>
-   {bomCoverageTable.bom.rows.length?<table className="drawing-bom-coverage">
+   {bomCoverageTable.bom.rows.length?<div className="drawing-bom-coverage-scroll" role="region" aria-label="Строки и видимые позиции" tabIndex={0}>
+    <table className="drawing-bom-coverage">
     <thead><tr>{bomCoverageTable.rows?.[0]?.map((cell,index)=><th scope="col" key={index}>{bomCellText(cell)}</th>)}
      <th scope="col">Видимые позиции</th></tr></thead>
     <tbody>{bomCoverageTable.bom.rows.map((row,index)=><tr key={row.sourceBodyId}>
      {bomCoverageTable.rows?.[index+1]?.map((cell,column)=><td key={column}>{bomCellText(cell)}</td>)}
      <td>{bomVisiblePositions?.get(row.sourceBodyId)??0}</td>
     </tr>)}</tbody>
-   </table>:<p>В спецификации нет строк</p>}
+    </table>
+   </div>:<p>В спецификации нет строк</p>}
   </Dialog>}
   {bomSourceRow&&<Dialog open title="Строка спецификации" cancelLabel="Закрыть" onCancel={closeBomSource}>
    <dl>
