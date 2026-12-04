@@ -179,6 +179,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Final head `564044b` moves the command to the left toolbox, preserving toolbar height. [Full PR CI retry](https://github.com/Do4ent/CADGUI/actions/runs/47196297447) passed on the exact head. PR #85 merged as `86a2bda`. Exact production build, 83 suites and all six targeted Playwright Chromium tests passed (including the five regressions).
 - For a selected BOM table, list each saved row and count its visible linked positions. Verify zero counts, hidden and broken positions, distinct tables, and no drawing history change.
 
+
+## Exporting drawing BOM marker coverage to CSV
+
+- Started from `86a2bda` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47199514972).
+- Export the displayed saved table cells and visible marker counts as UTF-8 CSV without editing the drawing. Verify quotes, commas, multiline cells and zero counts in Chromium.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
