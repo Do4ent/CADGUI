@@ -222,3 +222,38 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     expect(second_table).to_have_attribute('aria-pressed', 'false')
     expect(undo).to_be_disabled()
     assert save_document(page, tmp_path, 'bom-coverage-selected.json')['drawing'] == drawing
+
+    first_table.press('Space')
+    coverage.click()
+    select_displayed = dialog.get_by_role(
+        'button', name='Выбрать позиции показанных строк', exact=True,
+    )
+    expect(select_displayed).to_be_enabled()
+    filtered.check()
+    expect(select_displayed).to_be_disabled()
+    filtered.uncheck()
+    search.fill('Корень')
+    expect(select_displayed).to_be_disabled()
+    search.fill('Фланец')
+    expect(select_displayed).to_be_disabled()
+    search.fill('Кольцо')
+    expect(select_displayed).to_be_enabled()
+    select_displayed.click()
+    expect(dialog).not_to_be_visible()
+    expect(selected_balloons).to_have_count(1)
+    expect(selected_balloons).to_have_attribute('data-drawing-id', 'chosen-ring')
+    expect(selected_balloons).to_be_focused()
+
+    first_table.press('Space')
+    coverage.click()
+    order.select_option(label='Сначала меньше видимых позиций')
+    select_displayed.press('Enter')
+    expect(dialog).not_to_be_visible()
+    expect(selected_balloons).to_have_count(3)
+    assert selected_balloons.evaluate_all(
+        'markers => markers.map(marker => marker.dataset.drawingId)'
+    ) == ['chosen-shaft', 'chosen-shaft-locked', 'chosen-ring']
+    expect(selected_balloons.first).to_be_focused()
+    expect(first_table).to_have_attribute('aria-pressed', 'false')
+    expect(undo).to_be_disabled()
+    assert save_document(page, tmp_path, 'bom-coverage-bulk-selected.json')['drawing'] == drawing
