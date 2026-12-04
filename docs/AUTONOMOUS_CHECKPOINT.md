@@ -229,6 +229,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #92](https://github.com/Do4ent/CADGUI/pull/92) head `731d627` passed the production build, all 83 local suites and [full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47375800708). Merged as `fbfd7f4`.
 - Select visible marker entities for the exact table and the rows shown after search and filter. Verify zero-result guarding, keyboard focus and no drawing-history mutation.
 
+
+## Filtering drawing BOM coverage to rows with multiple visible positions
+
+- Started from `fbfd7f4` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47406123138).
+- Add a filter for at least two visible markers per saved row. Verify mutual exclusion with the zero marker filter, CSV parity, and unchanged drawing data and Undo.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
