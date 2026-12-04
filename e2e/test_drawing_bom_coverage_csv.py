@@ -88,10 +88,10 @@ def test_download_bom_coverage_csv_preserves_visible_counts_and_cell_text(page, 
 
     with page.expect_download() as downloaded:
         report.get_by_role('button', name='Скачать CSV', exact=True).click()
-    assert downloaded.value.suggested_filename.lower().endswith('.csv')
+    assert downloaded.value.suggested_filename == 'позиции-спецификации.csv'
     csv_file = tmp_path / 'drawing-bom-coverage.csv'
     downloaded.value.save_as(csv_file)
-    with csv_file.open(encoding='utf-8-sig', newline='') as stream:
+    with csv_file.open(encoding='utf-8', newline='') as stream:
         assert list(csv.reader(stream)) == displayed
     expect(report).to_be_visible()
     report.get_by_role('button', name='Закрыть', exact=True).click()
