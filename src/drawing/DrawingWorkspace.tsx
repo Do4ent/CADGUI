@@ -69,7 +69,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const [assemblyViewDialog,setAssemblyViewDialog]=useState<{existing?:DrawingEntity}|null>(null);
  const latestAssemblyViewSource=useRef(assemblyViewSource);latestAssemblyViewSource.current=assemblyViewSource;
  const generatingAssemblyView=useRef(false);
- const [bomCoverageTableId,setBomCoverageTableId]=useState<string>();
+ const [bomCoverage,setBomCoverage]=useState<{tableId:string;missingOnly:boolean}>();
  const [bomSource,setBomSource]=useState<BomSource>();
  const [bomRowSelection,setBomRowSelection]=useState<BomRowSelection>();
  const [bomRelink,setBomRelink]=useState<BomRelink>();
@@ -96,7 +96,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const bomSourceReason=!selectedBomBalloon?'Выберите одну позицию спецификации':!selectedBomSource?'Строка спецификации недоступна':undefined;
  const bomSourceRow=bomSource?.sheetId===sheet.id?resolveDrawingBomRow(sheet,bomSource.reference):undefined;
  const selectedBom=selected.length===1&&selected[0].bom?selected[0]:undefined;
- const bomCoverageTable=bomCoverageTableId?sheet.entities.find(entity=>entity.id===bomCoverageTableId&&entity.bom):undefined;
+ const bomCoverageTable=bomCoverage?sheet.entities.find(entity=>entity.id===bomCoverage.tableId&&entity.bom):undefined;
  const bomVisiblePositions=bomCoverageTable?countVisibleBomPositions(doc,sheet,bomCoverageTable.id):undefined;
  const bomRowSelectionReason=!selectedBom?'Выберите одну таблицу спецификации':!selectedBom.bom?.rows.length?'В спецификации нет строк':undefined;
  const selectedAssemblyView=selected.length===1&&selected[0].assemblyView?selected[0]:undefined;
@@ -119,7 +119,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  };
  useEffect(()=>{
   setEdgePlacement(previous=>previous?.mode==='relink'&&!previous.document&&previous.sheetId===sheet.id?{...previous,document:doc}:undefined);
-  setBomCoverageTableId(undefined);setBomSource(undefined);setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);
+  setBomCoverage(undefined);setBomSource(undefined);setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);
  },[sheet.id]);
  const svg=()=>{const element=root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]');if(!element)throw new Error('Лист ещё не отрисован');return element;};
  const commit=(next:DrawingDocument,label:string,ids=selection)=>{if(!alive.current||latest.current!==doc)return;const validated=validateDrawingDocument(next);onChange(validated,label);onSelect(ids);setStatus(label);setError('');};
@@ -207,12 +207,15 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const bomCellText=(cell:TextParagraph[])=>cell.map(paragraph=>paragraph.runs
   .map(run=>runText(run,doc,{...context,sheetId:sheet.id})).join('')).join('\n');
  const bomCoverageHeaders=[...(bomCoverageTable?.rows?.[0]?.map(bomCellText)??[]),'Видимые позиции'];
- const bomCoverageRows=bomCoverageTable?.bom?.rows.map((row,index)=>({
-  id:row.sourceBodyId,
-  values:[...(bomCoverageTable.rows?.[index+1]?.map(bomCellText)??[]),String(bomVisiblePositions?.get(row.sourceBodyId)??0)],
- }))??[];
+ const bomCoverageRows=bomCoverageTable?.bom?.rows.map((row,index)=>{
+  const count=bomVisiblePositions?.get(row.sourceBodyId)??0;
+  return {id:row.sourceBodyId,count,
+   values:[...(bomCoverageTable.rows?.[index+1]?.map(bomCellText)??[]),String(count)]};
+ })??[];
+ const uncoveredBomRows=bomCoverageRows.filter(row=>row.count===0);
+ const displayedBomRows=bomCoverage?.missingOnly?uncoveredBomRows:bomCoverageRows;
  const downloadBomCoverageCsv=()=>{
-  const text=formatAssemblyBomCsv([bomCoverageHeaders,...bomCoverageRows.map(row=>row.values)]);
+  const text=formatAssemblyBomCsv([bomCoverageHeaders,...displayedBomRows.map(row=>row.values)]);
   download(new Blob([text],{type:'text/csv;charset=utf-8'}),'позиции-спецификации.csv');
  };
  const selectBomPositions=(scope:BomPositionSelectionScope)=>{
@@ -389,7 +392,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    <section aria-label="Спецификация">
     <button type="button" disabled={busy||!selectedBom||!!activeBomPlacement||!!activeEdgePlacement}
      title={selectedBom?BOM_COVERAGE_TITLE:'Выберите одну таблицу спецификации'}
-     onClick={()=>{if(selectedBom)setBomCoverageTableId(selectedBom.id);}}>
+     onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,missingOnly:false});}}>
      <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
     </button>
    </section><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
@@ -468,17 +471,22 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <p>Позиции пересчитываются. Выноска удалённой строки отобразит «?».</p>
     {refreshStale&&<p role="alert">Сборка или чертёж изменились. Закройте диалог и повторите обновление.</p>}
   </Dialog>}
-  {bomCoverageTable?.bom&&<Dialog open title={BOM_COVERAGE_TITLE} cancelLabel="Закрыть" onCancel={()=>setBomCoverageTableId(undefined)}
+  {bomCoverageTable?.bom&&<Dialog open title={BOM_COVERAGE_TITLE} cancelLabel="Закрыть" onCancel={()=>setBomCoverage(undefined)}
    confirmLabel="Скачать CSV" onConfirm={downloadBomCoverageCsv}>
    <p>{bomCoverageTable.name} · {sheet.name}</p>
-   {bomCoverageTable.bom.rows.length?<div className="drawing-bom-coverage-scroll" role="region" aria-label="Строки и видимые позиции" tabIndex={0}>
+   <label><input type="checkbox" checked={!!bomCoverage?.missingOnly} disabled={!bomCoverageRows.length}
+    onChange={event=>{const missingOnly=event.target.checked;setBomCoverage(previous=>previous&&{...previous,missingOnly});}}/>
+    Только строки без видимых позиций
+   </label>
+   <p role="status">Показано строк: {displayedBomRows.length} из {bomCoverageRows.length} · Без видимых позиций: {uncoveredBomRows.length}</p>
+   {displayedBomRows.length?<div className="drawing-bom-coverage-scroll" role="region" aria-label="Строки и видимые позиции" tabIndex={0}>
     <table className="drawing-bom-coverage">
     <thead><tr>{bomCoverageHeaders.map((name,index)=><th scope="col" key={index}>{name}</th>)}</tr></thead>
-    <tbody>{bomCoverageRows.map(row=><tr key={row.id}>
+    <tbody>{displayedBomRows.map(row=><tr key={row.id}>
      {row.values.map((value,column)=><td key={column}>{value}</td>)}
     </tr>)}</tbody>
     </table>
-   </div>:<p>В спецификации нет строк</p>}
+   </div>:<p>{bomCoverageRows.length?'Все строки имеют видимые позиции':'В спецификации нет строк'}</p>}
   </Dialog>}
   {bomSourceRow&&<Dialog open title="Строка спецификации" cancelLabel="Закрыть" onCancel={closeBomSource}>
    <dl>
