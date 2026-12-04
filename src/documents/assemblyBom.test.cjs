@@ -6,7 +6,7 @@ require.extensions['.ts'] = (module,file) => module._compile(ts.transpileModule(
   {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}},
 ).outputText,file);
 
-const {buildAssemblyBom,exportAssemblyBomCsv} = require('./assemblyBom.ts');
+const {buildAssemblyBom,exportAssemblyBomCsv,formatAssemblyBomCsv} = require('./assemblyBom.ts');
 const instance = (sourceBodyId,parentId,name='Вхождение') => ({sourceBodyId,parentId,name});
 const groups = [
   {id:'left',name:'Узел'},
@@ -47,4 +47,10 @@ assert.equal(csv,
   'Деталь,Идентификатор источника,Количество,Размещения,Статус\r\n' +
   '"\'  =СУММ(""1,2"")","\'@source",3,"Корень сборки × 1\nДеталь, ""блок"" × 2","Тело недоступно"\r\n');
 assert.equal(exportAssemblyBomCsv([]).split('\r\n').length,2);
+assert.equal(formatAssemblyBomCsv([
+ ['Деталь','Видимых позиций'],
+ ['Вал, "А"\nСталь','2'],
+ ['  =1+1','0'],
+]),'"Деталь","Видимых позиций"\r\n"Вал, ""А""\nСталь","2"\r\n"\'  =1+1","0"\r\n');
+assert.equal(formatAssemblyBomCsv([['Деталь','Видимых позиций']]),'"Деталь","Видимых позиций"\r\n');
 console.log('PASS assembly BOM grouping, nested quantities, missing sources and safe CSV');
