@@ -218,7 +218,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Searching drawing BOM coverage rows
 
 - Started from `bfad6a5`, merged after [green PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47342000870).
-- [PR #91](https://github.com/Do4ent/CADGUI/pull/91), head `4378df3`. Production build and four bundled Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47346149190) started.
+- [PR #91](https://github.com/Do4ent/CADGUI/pull/91), head `4378df3`. Production build, 83 local suites, and four bundled Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47346149190) started.
 - Add search by saved position and part name. Verify case and whitespace handling, sort/filter composition, CSV parity and no history change.
 - Delivery summaries state the completed feature's section and count the numbered roadmap packages separately from the weighted maturity score. Continuous QA is ongoing and excluded from the numbered package count.
 
