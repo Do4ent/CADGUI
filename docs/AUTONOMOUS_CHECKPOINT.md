@@ -186,6 +186,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #86](https://github.com/Do4ent/CADGUI/pull/86), head `db8631a`. Production build, all 83 local suites and four Playwright Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47274755986) passed on the exact head. PR #86 merged as `cd679d8`.
 - Export the displayed saved table cells and visible marker counts as UTF-8 CSV without editing the drawing. Verify quotes, commas, multiline cells and zero counts in Chromium.
 
+
+## Filtering BOM coverage to rows with zero visible markers
+
+- Started from `cd679d8`, merged after [green PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47274755986).
+- Add a zero-count filter to the read-only drawing coverage report. Verify default reset, filtered CSV parity and no changes to drawing data or Undo.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
