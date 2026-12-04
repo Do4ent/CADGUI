@@ -5,7 +5,7 @@ import type {AssemblyViewEdgeMode,AssemblyViewOrientation} from './assemblyViewP
 import {kernelClient} from '../kernel/client';
 import {AssemblyBomBalloonDialog} from './AssemblyBomBalloonDialog';
 import {BOM_BALLOON_RELINK_TITLE,BOM_BALLOON_SELECT_TITLE,BOM_BALLOON_TITLE,countVisibleBomPositions,createAssemblyBomBalloon,relinkAssemblyBomBalloon,type BomPositionSelectionScope} from './assemblyBomBalloon';
-import type {AssemblyBomRow} from '../documents/assemblyBom';
+import {formatAssemblyBomCsv,type AssemblyBomRow} from '../documents/assemblyBom';
 import {createAssemblyBomTable,refreshAssemblyBomTable} from './assemblyBomTable';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Diagnostic,DrawingCommandInput,DrawingContext,DrawingDocument,DrawingEntity,DrawingSheetModel,Point2,TextParagraph} from './types';
@@ -206,6 +206,15 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  };
  const bomCellText=(cell:TextParagraph[])=>cell.map(paragraph=>paragraph.runs
   .map(run=>runText(run,doc,{...context,sheetId:sheet.id})).join('')).join('\n');
+ const bomCoverageHeaders=[...(bomCoverageTable?.rows?.[0]?.map(bomCellText)??[]),'Видимые позиции'];
+ const bomCoverageRows=bomCoverageTable?.bom?.rows.map((row,index)=>({
+  id:row.sourceBodyId,
+  values:[...(bomCoverageTable.rows?.[index+1]?.map(bomCellText)??[]),String(bomVisiblePositions?.get(row.sourceBodyId)??0)],
+ }))??[];
+ const downloadBomCoverageCsv=()=>{
+  const text=formatAssemblyBomCsv([bomCoverageHeaders,...bomCoverageRows.map(row=>row.values)]);
+  download(new Blob([text],{type:'text/csv;charset=utf-8'}),'позиции-спецификации.csv');
+ };
  const selectBomPositions=(scope:BomPositionSelectionScope)=>{
   if(!bomRowSelection||bomRowSelection.document!==doc||activeBomPlacement||activeEdgePlacement)return;
   if(scope.tableId!==bomRowSelection.table.id)return;
@@ -459,15 +468,14 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <p>Позиции пересчитываются. Выноска удалённой строки отобразит «?».</p>
     {refreshStale&&<p role="alert">Сборка или чертёж изменились. Закройте диалог и повторите обновление.</p>}
   </Dialog>}
-  {bomCoverageTable?.bom&&<Dialog open title={BOM_COVERAGE_TITLE} cancelLabel="Закрыть" onCancel={()=>setBomCoverageTableId(undefined)}>
+  {bomCoverageTable?.bom&&<Dialog open title={BOM_COVERAGE_TITLE} cancelLabel="Закрыть" onCancel={()=>setBomCoverageTableId(undefined)}
+   confirmLabel="Скачать CSV" onConfirm={downloadBomCoverageCsv}>
    <p>{bomCoverageTable.name} · {sheet.name}</p>
    {bomCoverageTable.bom.rows.length?<div className="drawing-bom-coverage-scroll" role="region" aria-label="Строки и видимые позиции" tabIndex={0}>
     <table className="drawing-bom-coverage">
-    <thead><tr>{bomCoverageTable.rows?.[0]?.map((cell,index)=><th scope="col" key={index}>{bomCellText(cell)}</th>)}
-     <th scope="col">Видимые позиции</th></tr></thead>
-    <tbody>{bomCoverageTable.bom.rows.map((row,index)=><tr key={row.sourceBodyId}>
-     {bomCoverageTable.rows?.[index+1]?.map((cell,column)=><td key={column}>{bomCellText(cell)}</td>)}
-     <td>{bomVisiblePositions?.get(row.sourceBodyId)??0}</td>
+    <thead><tr>{bomCoverageHeaders.map((name,index)=><th scope="col" key={index}>{name}</th>)}</tr></thead>
+    <tbody>{bomCoverageRows.map(row=><tr key={row.id}>
+     {row.values.map((value,column)=><td key={column}>{value}</td>)}
     </tr>)}</tbody>
     </table>
    </div>:<p>В спецификации нет строк</p>}

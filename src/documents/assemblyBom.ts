@@ -66,6 +66,10 @@ const csvCell = (value: string) => {
   return '"' + safe.replaceAll('"','""') + '"';
 };
 
+export function formatAssemblyBomCsv(rows:readonly (readonly string[])[]):string {
+  return rows.map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+}
+
 export function exportAssemblyBomCsv(rows: readonly AssemblyBomRow[]): string {
   const lines = ['Деталь,Идентификатор источника,Количество,Размещения,Статус'];
   for (const {sourceBodyId,name,quantity,placements,available} of rows) {
