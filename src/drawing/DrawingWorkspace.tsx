@@ -34,6 +34,7 @@ type BomRelink={sheet:DrawingSheetModel;balloonId:string;document:DrawingDocumen
 type BomRowSelection={table:DrawingEntity;document:DrawingDocument};
 type BomSource={sheetId:string;reference:NonNullable<DrawingEntity['bomPosition']>};
 type BomCoverageOrder='saved'|'ascending'|'descending';
+type BomCoverageFilter='all'|'missing'|'multiple';
 type BomSelectionScope=BomPositionSelectionScope|{kind:'rows';tableId:string;sourceBodyIds:ReadonlySet<string>};
 type BomRefresh={tableId:string;document:DrawingDocument;rows:readonly AssemblyBomRow[]};
 const BOM_COVERAGE_TITLE='Позиции по строкам спецификации';
@@ -71,7 +72,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const [assemblyViewDialog,setAssemblyViewDialog]=useState<{existing?:DrawingEntity}|null>(null);
  const latestAssemblyViewSource=useRef(assemblyViewSource);latestAssemblyViewSource.current=assemblyViewSource;
  const generatingAssemblyView=useRef(false);
- const [bomCoverage,setBomCoverage]=useState<{tableId:string;missingOnly:boolean;order:BomCoverageOrder;query:string}>();
+ const [bomCoverage,setBomCoverage]=useState<{tableId:string;filter:BomCoverageFilter;order:BomCoverageOrder;query:string}>();
  const [bomSource,setBomSource]=useState<BomSource>();
  const [bomRowSelection,setBomRowSelection]=useState<BomRowSelection>();
  const [bomRelink,setBomRelink]=useState<BomRelink>();
@@ -224,7 +225,11 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  })??[];
  const uncoveredBomRows=bomCoverageRows.filter(row=>row.count===0);
  const coverageQuery=bomCoverage?.query.trim().toLowerCase()??'';
- const coverageScope=bomCoverage?.missingOnly?uncoveredBomRows:bomCoverageRows;
+ const coverageFilter=bomCoverage?.filter??'all';
+ const coverageScope=coverageFilter==='missing'?uncoveredBomRows:coverageFilter==='multiple'
+  ?bomCoverageRows.filter(row=>row.count>=2):bomCoverageRows;
+ const setCoverageFilter=(filter:BomCoverageFilter,checked:boolean)=>setBomCoverage(previous=>
+  previous&&{...previous,filter:checked?filter:'all'});
  const filteredBomRows=coverageQuery?coverageScope.filter(row=>
   row.position.includes(coverageQuery)||row.values[1]?.toLowerCase().includes(coverageQuery)):coverageScope;
  const coverageOrder=bomCoverage?.order??'saved';
@@ -422,7 +427,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    <section aria-label="Спецификация">
     <button type="button" disabled={busy||!selectedBom||!!activeBomPlacement||!!activeEdgePlacement}
      title={selectedBom?BOM_COVERAGE_TITLE:'Выберите одну таблицу спецификации'}
-     onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,missingOnly:false,order:'saved',query:''});}}>
+     onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,filter:'all',order:'saved',query:''});}}>
      <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
     </button>
    </section><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
@@ -509,9 +514,13 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     onKeyDown={event=>{if(event.key==='Enter')event.preventDefault();}}
     onChange={event=>{const query=event.target.value;setBomCoverage(previous=>previous&&{...previous,query});}}/>
    </label>
-   <label><input type="checkbox" checked={!!bomCoverage?.missingOnly} disabled={!bomCoverageRows.length}
-    onChange={event=>{const missingOnly=event.target.checked;setBomCoverage(previous=>previous&&{...previous,missingOnly});}}/>
+   <label><input type="checkbox" checked={coverageFilter==='missing'} disabled={!bomCoverageRows.length}
+    onChange={event=>setCoverageFilter('missing',event.target.checked)}/>
     Только строки без видимых позиций
+   </label>
+   <label><input type="checkbox" checked={coverageFilter==='multiple'} disabled={!bomCoverageRows.length}
+    onChange={event=>setCoverageFilter('multiple',event.target.checked)}/>
+    Только строки с двумя и более видимыми позициями
    </label>
    <label>Порядок строк <select aria-label="Порядок строк" value={coverageOrder} disabled={!bomCoverageRows.length}
     onChange={event=>{const order=event.target.value as BomCoverageOrder;setBomCoverage(previous=>previous&&{...previous,order});}}>
@@ -541,7 +550,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     </tr>)}</tbody>
     </table>
    </div>:<p>{!bomCoverageRows.length?'В спецификации нет строк'
-    :coverageQuery?'Нет строк, соответствующих поиску':'Все строки имеют видимые позиции'}</p>}
+    :coverageQuery?'Нет строк, соответствующих поиску'
+    :coverageFilter==='multiple'?'Нет строк с двумя и более видимыми позициями':'Все строки имеют видимые позиции'}</p>}
   </Dialog>}
   {bomSourceRow&&<Dialog open title="Строка спецификации" cancelLabel="Закрыть" onCancel={closeBomSource}>
    <dl>
