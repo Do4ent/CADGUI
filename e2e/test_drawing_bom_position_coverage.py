@@ -173,6 +173,27 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     expect(dialog.get_by_text('Нет строк, соответствующих поиску', exact=True)).to_be_visible()
     expect_order('coverage-search-empty.csv', [])
 
+    multiple = dialog.get_by_role(
+        'checkbox', name='Только строки с двумя и более видимыми позициями', exact=True,
+    )
+    expect(multiple).not_to_be_checked()
+    search.fill('  А  ')
+    order.select_option(label='Сначала больше видимых позиций')
+    multiple.check()
+    expect(filtered).not_to_be_checked()
+    expect_order('coverage-multiple.csv', ['1'])
+    expect(shaft.get_by_role('cell').last).to_have_text('2')
+    search.fill('Кольцо')
+    expect_order('coverage-only-one-marker-excluded.csv', [])
+    search.fill('')
+    filtered.check()
+    expect(multiple).not_to_be_checked()
+    expect_order('coverage-zero-replaces-multiple.csv', ['2', '4'])
+    multiple.check()
+    expect(filtered).not_to_be_checked()
+    expect_order('coverage-multiple-replaces-zero.csv', ['1'])
+
+
     dialog.get_by_role('button', name='Закрыть', exact=True).click()
     expect(dialog).not_to_be_visible()
     expect(first_table).to_have_attribute('aria-pressed', 'true')
@@ -194,6 +215,7 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     coverage.click()
     expect(order).to_have_value('saved')
     expect(filtered).not_to_be_checked()
+    expect(multiple).not_to_be_checked()
     expect(search).to_have_value('')
     expect_order('coverage-reopened.csv', ['1', '2', '3', '4'])
     select_shaft = shaft.get_by_role('button', name='Выбрать позиции строки 1', exact=True)
