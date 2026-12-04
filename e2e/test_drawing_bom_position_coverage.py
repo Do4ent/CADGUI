@@ -127,8 +127,8 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     flange = coverage_table.get_by_role('row').filter(has_text='Фланец')
     assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', 'Корень сборки × 1', '2']
     assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', 'Корень сборки × 1', '0']
-    order = dialog.get_by_label('Порядок строк', exact=True)
-    expect(order.locator('option:checked')).to_have_text('Как в спецификации')
+    order = dialog.get_by_role('combobox', name='Порядок строк', exact=True)
+    expect(order).to_have_value('saved')
     headers = coverage_table.get_by_role('columnheader').all_text_contents()
     body_rows = coverage_table.get_by_role('row').filter(has=page.get_by_role('cell'))
 
@@ -174,7 +174,7 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
 
     first_table.press('Space')
     coverage.click()
-    expect(order.locator('option:checked')).to_have_text('Как в спецификации')
+    expect(order).to_have_value('saved')
     expect(filtered).not_to_be_checked()
     expect_order('coverage-reopened.csv', ['1', '2', '3', '4'])
     select_shaft = shaft.get_by_role('button', name='Выбрать позиции строки 1', exact=True)
