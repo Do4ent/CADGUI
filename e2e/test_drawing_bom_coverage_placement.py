@@ -15,7 +15,7 @@ def test_place_exact_bom_row_from_coverage_report(page, tmp_path):
     create_box(page)
     document = save_document(page, tmp_path, 'bom-coverage-place-source.json')
     body = document['exactModel']['bodies'][0]
-    parts = [('shaft', 'Вал', 0), ('flange', 'Фланец', 12)]
+    parts = [('shaft', 'Вал', 0), ('flange', 'Фланец', 12), ('ring', 'Кольцо', 24), ('nut', 'Гайка', 36)]
     document['exactModel']['bodies'] = [
         {**body, 'id': source_id, 'name': name, 'visible': False}
         for source_id, name, _ in parts
@@ -80,9 +80,11 @@ def test_place_exact_bom_row_from_coverage_report(page, tmp_path):
     header = ['Поз.', 'Деталь', 'Количество', 'Размещение', 'Видимые позиции']
     shaft = ['1', 'Вал', '1', 'Корень сборки × 1', '0']
     uncovered_flange = ['2', 'Фланец', '1', 'Корень сборки × 1', '0']
+    ring = ['3', 'Кольцо', '1', 'Корень сборки × 1', '0']
+    nut = ['4', 'Гайка', '1', 'Корень сборки × 1', '0']
     open_report(second_id)
     filter_missing.check()
-    assert download_report('bom-placement-before.csv') == [header, shaft, uncovered_flange]
+    assert download_report('bom-placement-before.csv') == [header, shaft, uncovered_flange, ring, nut]
     start_flange.click()
     expect(dialog).not_to_be_visible()
     expect(placement_prompt).to_be_visible()
@@ -109,15 +111,68 @@ def test_place_exact_bom_row_from_coverage_report(page, tmp_path):
     assert balloon['bomPosition'] == {'tableId': second_id, 'sourceBodyId': 'flange'}
 
     open_report(first_id)
-    assert download_report('bom-placement-other-table.csv') == [header, shaft, uncovered_flange]
+    assert download_report('bom-placement-other-table.csv') == [header, shaft, uncovered_flange, ring, nut]
     dialog.get_by_role('button', name='Закрыть', exact=True).click()
     open_report(second_id)
-    assert download_report('bom-placement-after.csv') == [header, shaft, [*uncovered_flange[:-1], '1']]
+    assert download_report('bom-placement-after.csv') == [header, shaft, [*uncovered_flange[:-1], '1'], ring, nut]
     filter_missing.check()
     expect(flange).to_have_count(0)
-    expect(dialog.get_by_text('Показано строк: 1 из 2 · Без видимых позиций: 1', exact=True)).to_be_visible()
-    assert download_report('bom-placement-filtered.csv') == [header, shaft]
+    expect(dialog.get_by_text('Показано строк: 3 из 4 · Без видимых позиций: 3', exact=True)).to_be_visible()
+    assert download_report('bom-placement-filtered.csv') == [header, shaft, ring, nut]
     dialog.get_by_role('button', name='Закрыть', exact=True).click()
+
+    start_sequence = dialog.get_by_role(
+        'button', name='Разместить позиции показанных строк без выносок', exact=True,
+    )
+    search = dialog.get_by_role('textbox', name='Поиск по позиции или детали', exact=True)
+    order = dialog.get_by_role('combobox', name='Порядок строк', exact=True)
+
+    def start_matching_sequence():
+        open_report(second_id)
+        search.fill('Фланец')
+        expect(start_sequence).to_be_disabled()
+        search.fill('А')
+        order.select_option(label='Сначала меньше видимых позиций')
+        expect(start_sequence).to_be_enabled()
+        start_sequence.click()
+        expect(dialog).not_to_be_visible()
+        expect(placement_prompt).to_be_visible()
+
+    def place_at(point):
+        client_point = sheet(page).evaluate(
+            '(svg,[x,y]) => {const p = new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());return [p.x,p.y]}',
+            point,
+        )
+        page.mouse.click(*client_point)
+
+    start_matching_sequence()
+    expect(sheet(page)).to_be_focused()
+    place_at([138, 72])
+    expect(balloons).to_have_text(['2', '1'])
+    expect(placement_prompt).to_be_visible()
+    place_at([163, 72])
+    expect(balloons).to_have_text(['2', '1', '4'])
+    expect(placement_prompt).not_to_be_visible()
+    sequence = save_document(page, tmp_path, 'bom-coverage-sequence.json')['drawing']
+    active = next(item for item in sequence['sheets'] if item['id'] == sequence['activeSheetId'])
+    assert [entity['bomPosition'] for entity in active['entities'] if entity.get('bomPosition')] == [
+        {'tableId': second_id, 'sourceBodyId': source_id} for source_id in ['flange', 'shaft', 'nut']
+    ]
+    undo.click()
+    expect(balloons).to_have_text(['2', '1'])
+    undo.click()
+    expect(balloons).to_have_text(['2'])
+
+    start_matching_sequence()
+    place_at([138, 72])
+    expect(balloons).to_have_text(['2', '1'])
+    expect(placement_prompt).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(placement_prompt).not_to_be_visible()
+    place_at([163, 72])
+    expect(balloons).to_have_text(['2', '1'])
+    undo.click()
+    expect(balloons).to_have_text(['2'])
 
     undo.click()
     expect(balloons).to_have_count(0)
