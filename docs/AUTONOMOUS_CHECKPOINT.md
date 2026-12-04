@@ -197,7 +197,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Placing a BOM balloon directly from its coverage row
 
 - Started from `98e4b1b` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47281560235).
-- [PR #88](https://github.com/Do4ent/CADGUI/pull/88), head `e8c28f9`. Exact build, 83 local suites, and five bundled Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47300261103) started.
+- [PR #88](https://github.com/Do4ent/CADGUI/pull/88), head `e8c28f9`. Exact build, 83 local suites, and five bundled Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47300261103) passed on the exact head. PR #88 merged as `a767f2e`.
 - Start the existing paper placement flow from an exact saved row in coverage. Verify cancellation, one Undo on placement, filtered counts and unchanged CSV columns.
 
 ## Resume
