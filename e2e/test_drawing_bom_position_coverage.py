@@ -150,7 +150,9 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     expect(select_flange).to_be_disabled()
     select_shaft.press('Enter')
     expect(dialog).not_to_be_visible()
-    selected_balloons = balloons.and_(sheet(page).locator('[aria-pressed="true"]'))
+    selected_balloons = sheet(page).locator('[data-drawing-id][aria-pressed="true"]').filter(
+        has=page.locator('[data-annotation-type="balloon"]'),
+    )
     expect(selected_balloons).to_have_count(2)
     assert selected_balloons.evaluate_all(
         'markers => markers.map(marker => marker.dataset.drawingId)'
