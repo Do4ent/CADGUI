@@ -9,4 +9,4 @@
 .drawing-bom-coverage th:last-child,
 .drawing-bom-coverage td:last-child { text-align: right; }
 
-.bc-dialog .drawing-bom-coverage-place { display: inline-flex; vertical-align: middle; min-width: 0; margin-inline-start: 6px; padding: 2px; }
+.bc-dialog .drawing-bom-coverage-action { display: inline-flex; vertical-align: middle; min-width: 0; margin-inline-start: 6px; padding: 2px; }

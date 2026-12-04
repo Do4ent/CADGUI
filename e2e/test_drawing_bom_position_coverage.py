@@ -1,4 +1,4 @@
-"""Report per-row visible placement counts without editing the drawing."""
+"""Report and select visible linked BOM positions without editing the drawing."""
 
 import json
 from playwright.sync_api import expect
@@ -83,8 +83,10 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     markers = [
         ('chosen-shaft', first_id, 'balloon-shaft', True, False),
         ('chosen-shaft-locked', first_id, 'balloon-shaft', True, True),
+        ('hidden-shaft', first_id, 'balloon-shaft', False, False),
         ('hidden-flange', first_id, 'all', False, False),
         ('broken-same-table', first_id, 'missing-body-row', True, False),
+        ('other-table-shaft', second_id, 'balloon-shaft', True, False),
         ('other-table-flange', second_id, 'all', True, False),
     ]
     active['entities'] = [entity for entity in active['entities'] if entity['id'] != template['id']]
@@ -102,7 +104,8 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     native_file.write_text(json.dumps(native, ensure_ascii=False), encoding='utf-8')
     open_native(native_file)
     workspace(page)
-    expect(sheet(page).locator('[data-annotation-type="balloon"]')).to_have_count(4)
+    balloons = sheet(page).locator('[data-annotation-type="balloon"]')
+    expect(balloons).to_have_count(5)
 
     undo = toolbar.get_by_role('button', name='Отменить чертёж', exact=True)
     expect(undo).to_be_disabled()
@@ -130,10 +133,40 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
 
     second_table.press('Space')
     coverage.click()
-    assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', 'Корень сборки × 1', '0']
+    assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', 'Корень сборки × 1', '1']
     assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', 'Корень сборки × 1', '1']
     page.keyboard.press('Escape')
     expect(dialog).not_to_be_visible()
     expect(second_table).to_have_attribute('aria-pressed', 'true')
     expect(undo).to_be_disabled()
     assert save_document(page, tmp_path, 'bom-coverage-second-table.json')['drawing'] == drawing
+
+
+    first_table.press('Space')
+    coverage.click()
+    select_shaft = shaft.get_by_role('button', name='Выбрать позиции строки 1', exact=True)
+    select_flange = flange.get_by_role('button', name='Выбрать позиции строки 2', exact=True)
+    expect(select_shaft).to_be_enabled()
+    expect(select_flange).to_be_disabled()
+    select_shaft.press('Enter')
+    expect(dialog).not_to_be_visible()
+    selected_balloons = sheet(page).locator('[data-drawing-id][aria-pressed="true"]').filter(
+        has=page.locator('[data-annotation-type="balloon"]'),
+    )
+    expect(selected_balloons).to_have_count(2)
+    assert selected_balloons.evaluate_all(
+        'markers => markers.map(marker => marker.dataset.drawingId)'
+    ) == ['chosen-shaft', 'chosen-shaft-locked']
+    expect(selected_balloons.first).to_be_focused()
+    expect(first_table).to_have_attribute('aria-pressed', 'false')
+
+    second_table.press('Space')
+    coverage.click()
+    select_shaft.click()
+    expect(dialog).not_to_be_visible()
+    expect(selected_balloons).to_have_count(1)
+    expect(selected_balloons).to_have_attribute('data-drawing-id', 'other-table-shaft')
+    expect(selected_balloons).to_be_focused()
+    expect(second_table).to_have_attribute('aria-pressed', 'false')
+    expect(undo).to_be_disabled()
+    assert save_document(page, tmp_path, 'bom-coverage-selected.json')['drawing'] == drawing

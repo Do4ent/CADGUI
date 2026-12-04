@@ -226,10 +226,9 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   const text=formatAssemblyBomCsv([bomCoverageHeaders,...displayedBomRows.map(row=>row.values)]);
   download(new Blob([text],{type:'text/csv;charset=utf-8'}),'позиции-спецификации.csv');
  };
- const selectBomPositions=(scope:BomPositionSelectionScope)=>{
-  if(!bomRowSelection||bomRowSelection.document!==doc||activeBomPlacement||activeEdgePlacement)return;
-  if(scope.tableId!==bomRowSelection.table.id)return;
-  const rows=bomRowSelection.table.bom?.rows;
+ const selectBomPositions=(table:DrawingEntity,scope:BomPositionSelectionScope)=>{
+  if(busy||activeBomPlacement||activeEdgePlacement||scope.tableId!==table.id)return;
+  const rows=table.bom?.rows;
   if(!rows?.length)return;
   const rowIds=new Set(rows.filter(row=>scope.kind==='all'||row.sourceBodyId===scope.sourceBodyId).map(row=>row.sourceBodyId));
   if(!rowIds.size)return;
@@ -238,7 +237,20 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   onSelect(ids);
   setStatus(ids.length?`Выбрано позиций спецификации: ${ids.length}`:scope.kind==='all'
    ?'На листе нет видимых позиций выбранной спецификации':'На листе нет видимых позиций выбранной строки');
-  setBomRowSelection(undefined);
+  return ids;
+ };
+ const chooseBomRowPositions=(scope:BomPositionSelectionScope)=>{
+  if(!bomRowSelection||bomRowSelection.document!==doc)return;
+  if(selectBomPositions(bomRowSelection.table,scope))setBomRowSelection(undefined);
+ };
+ const selectBomCoveragePositions=(sourceBodyId:string)=>{
+  if(!bomCoverageTable)return;
+  const first=selectBomPositions(bomCoverageTable,{kind:'row',tableId:bomCoverageTable.id,sourceBodyId})?.[0];
+  if(!first)return;
+  setBomCoverage(undefined);
+  requestAnimationFrame(()=>root.current?.querySelector<SVGElement>(
+   `svg[data-drawing-sheet] [data-drawing-id="${CSS.escape(first)}"]`,
+  )?.focus());
  };
  const applyBomRelink=(reference:NonNullable<DrawingEntity['bomPosition']>)=>{
   if(!bomRelink||bomRelink.document!==doc)return;
@@ -491,12 +503,16 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <table className="drawing-bom-coverage">
     <thead><tr>{bomCoverageHeaders.map((name,index)=><th scope="col" key={index}>{name}</th>)}</tr></thead>
     <tbody>{displayedBomRows.map(row=><tr key={row.id}>
-     {row.values.map((value,column)=><td key={column}>{value}{column===0&&<button
-      type="button" className="drawing-bom-coverage-place" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
+     {row.values.map((value,column)=><td key={column}>{value}{column===0&&<><button
+      type="button" className="drawing-bom-coverage-action" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
       aria-label={`Разместить позицию ${row.position}`} title={`Разместить позицию ${row.position}`}
       onClick={()=>{if(beginBomBalloonPlacement({tableId:bomCoverageTable.id,sourceBodyId:row.id}))setBomCoverage(undefined);}}>
       <MapPinPlus size={14} aria-hidden="true"/>
-     </button>}</td>)}
+     </button><button type="button" className="drawing-bom-coverage-action" disabled={!row.count||busy||!!activeBomPlacement||!!activeEdgePlacement}
+      aria-label={`Выбрать позиции строки ${row.position}`} title={`Выбрать позиции строки ${row.position}`}
+      onClick={()=>selectBomCoveragePositions(row.id)}>
+      <ListChecks size={14} aria-hidden="true"/>
+     </button></>}</td>)}
     </tr>)}</tbody>
     </table>
    </div>:<p>{bomCoverageRows.length?'Все строки имеют видимые позиции':'В спецификации нет строк'}</p>}
@@ -512,7 +528,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    </dl>
   </Dialog>}
   {bomRowSelection&&<AssemblyBomBalloonDialog tables={[bomRowSelection.table]}
-   mode={{kind:'select',stale:bomRowSelection.document!==doc||!!activeBomPlacement||!!activeEdgePlacement,onChoose:selectBomPositions}}
+   mode={{kind:'select',stale:bomRowSelection.document!==doc||!!activeBomPlacement||!!activeEdgePlacement,onChoose:chooseBomRowPositions}}
    onCancel={()=>setBomRowSelection(undefined)}/>}
   {bomRelink&&<AssemblyBomBalloonDialog tables={bomRelink.sheet.entities.filter(entity=>entity.bom?.rows.length)}
    mode={{kind:'relink',sheetName:bomRelink.sheet.name,stale:bomRelink.document!==doc,reference:bomRelink.reference}} onCancel={()=>setBomRelink(undefined)} onChoose={applyBomRelink}/>}
