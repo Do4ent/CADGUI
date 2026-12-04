@@ -204,7 +204,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Selecting linked balloons from a coverage row
 
 - Started from `a767f2e` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47303215813).
-- [PR #89](https://github.com/Do4ent/CADGUI/pull/89), head `0c166c0`. Production build, 83 local suites, and five bundled Chromium tests passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47335995300) started.
+- [PR #89](https://github.com/Do4ent/CADGUI/pull/89), head `0c166c0`. Production build, 83 local suites, and five bundled Chromium tests passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47335995300) passed on the exact head. PR #89 merged as `b7ffa35`.
 - Select the exact visible markers counted in a saved BOM row directly from coverage. Verify eligibility, focus, zero-count controls, and unchanged document history and CSV data.
 
 ## Resume
