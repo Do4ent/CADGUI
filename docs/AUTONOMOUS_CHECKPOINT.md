@@ -214,6 +214,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #90](https://github.com/Do4ent/CADGUI/pull/90), head `ab877a2`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47342000870) passed on the exact head after explicitly labeling the sort control and updating the test locator. PR #90 merged as `bfad6a5`. Exact production build, 83 local suites and four bundled Chromium scenarios passed.
 - Add ascending and descending count sorting while preserving saved order for ties. Verify default order, filtered CSV ordering, and unchanged drawing data and history.
 
+
+## Searching drawing BOM coverage rows
+
+- Started from `bfad6a5`, merged after [green PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47342000870).
+- Add search by saved position and part name. Verify case and whitespace handling, sort/filter composition, CSV parity and no history change.
+- Delivery summaries state the completed feature's section and count the numbered roadmap packages separately from the weighted maturity score. Continuous QA is ongoing and excluded from the numbered package count.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
