@@ -176,6 +176,15 @@ def test_place_exact_bom_row_from_coverage_report(page, tmp_path):
     undo.click()
     expect(balloons).to_have_text(['2'])
 
+    start_matching_sequence()
+    place_at([138, 72])
+    expect(balloons).to_have_text(['2', '1'])
+    expect(placement_prompt).to_be_visible()
+    undo.click()
+    expect(placement_prompt).not_to_be_visible()
+    place_at([163, 72])
+    expect(balloons).to_have_text(['2'])
+
     undo.click()
     expect(balloons).to_have_count(0)
     expect(undo).to_be_disabled()
