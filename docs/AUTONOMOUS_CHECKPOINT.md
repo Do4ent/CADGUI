@@ -222,6 +222,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Add search by saved position and part name. Verify case and whitespace handling, sort/filter composition, CSV parity and no history change.
 - Delivery summaries state the completed feature's section and count the numbered roadmap packages separately from the weighted maturity score. Continuous QA is ongoing and excluded from the numbered package count.
 
+
+## Selecting markers for all shown BOM coverage rows
+
+- Started from `d3904a0` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47350245986).
+- Select visible marker entities for the exact table and the rows shown after search and filter. Verify zero-result guarding, keyboard focus and no drawing-history mutation.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
