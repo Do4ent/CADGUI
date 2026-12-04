@@ -207,6 +207,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #89](https://github.com/Do4ent/CADGUI/pull/89), head `0c166c0`. Production build, 83 local suites, and five bundled Chromium tests passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47335995300) passed on the exact head. PR #89 merged as `b7ffa35`.
 - Select the exact visible markers counted in a saved BOM row directly from coverage. Verify eligibility, focus, zero-count controls, and unchanged document history and CSV data.
 
+
+## Sorting drawing BOM coverage by visible position count
+
+- Started from `b7ffa35`, merged after [green PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47335995300).
+- Add ascending and descending count sorting while preserving saved order for ties. Verify default order, filtered CSV ordering, and unchanged drawing data and history.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
