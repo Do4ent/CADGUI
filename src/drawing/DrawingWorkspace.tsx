@@ -33,6 +33,7 @@ type Edit={command:string;entity:DrawingEntity;selection:string[]};
 type BomRelink={sheet:DrawingSheetModel;balloonId:string;document:DrawingDocument;reference:NonNullable<DrawingEntity['bomPosition']>};
 type BomRowSelection={table:DrawingEntity;document:DrawingDocument};
 type BomSource={sheetId:string;reference:NonNullable<DrawingEntity['bomPosition']>};
+type BomCoverageOrder='saved'|'ascending'|'descending';
 type BomRefresh={tableId:string;document:DrawingDocument;rows:readonly AssemblyBomRow[]};
 const BOM_COVERAGE_TITLE='Позиции по строкам спецификации';
 const EMPTY_BOM:readonly AssemblyBomRow[]=[];
@@ -69,7 +70,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const [assemblyViewDialog,setAssemblyViewDialog]=useState<{existing?:DrawingEntity}|null>(null);
  const latestAssemblyViewSource=useRef(assemblyViewSource);latestAssemblyViewSource.current=assemblyViewSource;
  const generatingAssemblyView=useRef(false);
- const [bomCoverage,setBomCoverage]=useState<{tableId:string;missingOnly:boolean}>();
+ const [bomCoverage,setBomCoverage]=useState<{tableId:string;missingOnly:boolean;order:BomCoverageOrder}>();
  const [bomSource,setBomSource]=useState<BomSource>();
  const [bomRowSelection,setBomRowSelection]=useState<BomRowSelection>();
  const [bomRelink,setBomRelink]=useState<BomRelink>();
@@ -221,7 +222,10 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    values:[...(bomCoverageTable.rows?.[index+1]?.map(bomCellText)??[]),String(count)]};
  })??[];
  const uncoveredBomRows=bomCoverageRows.filter(row=>row.count===0);
- const displayedBomRows=bomCoverage?.missingOnly?uncoveredBomRows:bomCoverageRows;
+ const filteredBomRows=bomCoverage?.missingOnly?uncoveredBomRows:bomCoverageRows;
+ const coverageOrder=bomCoverage?.order??'saved';
+ const displayedBomRows=coverageOrder==='saved'?filteredBomRows:[...filteredBomRows].sort((a,b)=>
+  coverageOrder==='ascending'?a.count-b.count:b.count-a.count);
  const downloadBomCoverageCsv=()=>{
   const text=formatAssemblyBomCsv([bomCoverageHeaders,...displayedBomRows.map(row=>row.values)]);
   download(new Blob([text],{type:'text/csv;charset=utf-8'}),'позиции-спецификации.csv');
@@ -412,7 +416,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    <section aria-label="Спецификация">
     <button type="button" disabled={busy||!selectedBom||!!activeBomPlacement||!!activeEdgePlacement}
      title={selectedBom?BOM_COVERAGE_TITLE:'Выберите одну таблицу спецификации'}
-     onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,missingOnly:false});}}>
+     onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,missingOnly:false,order:'saved'});}}>
      <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
     </button>
    </section><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
@@ -498,6 +502,12 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     onChange={event=>{const missingOnly=event.target.checked;setBomCoverage(previous=>previous&&{...previous,missingOnly});}}/>
     Только строки без видимых позиций
    </label>
+   <label>Порядок строк <select aria-label="Порядок строк" value={coverageOrder} disabled={!bomCoverageRows.length}
+    onChange={event=>{const order=event.target.value as BomCoverageOrder;setBomCoverage(previous=>previous&&{...previous,order});}}>
+    <option value="saved">Как в спецификации</option>
+    <option value="ascending">Сначала меньше видимых позиций</option>
+    <option value="descending">Сначала больше видимых позиций</option>
+   </select></label>
    <p role="status">Показано строк: {displayedBomRows.length} из {bomCoverageRows.length} · Без видимых позиций: {uncoveredBomRows.length}</p>
    {displayedBomRows.length?<div className="drawing-bom-coverage-scroll" role="region" aria-label="Строки и видимые позиции" tabIndex={0}>
     <table className="drawing-bom-coverage">

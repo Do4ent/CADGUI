@@ -1,5 +1,6 @@
 """Report and select visible linked BOM positions without editing the drawing."""
 
+import csv
 import json
 from playwright.sync_api import expect
 
@@ -18,15 +19,15 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     create_box(page)
     document = save_document(page, tmp_path, 'bom-balloon-source.json')
     source = document['exactModel']['bodies'][0]
+    parts = [('balloon-shaft', 'Вал'), ('all', 'Фланец'), ('ring', 'Кольцо'), ('nut', 'Гайка')]
     document['exactModel']['bodies'] = [
-        {**source, 'id': 'balloon-shaft', 'name': 'Вал', 'visible': False},
-        {**source, 'id': 'all', 'name': 'Фланец', 'visible': False},
+        {**source, 'id': source_id, 'name': name, 'visible': False}
+        for source_id, name in parts
     ]
     document['assemblyInstances'] = [
-        {'id': 'shaft-1', 'sourceBodyId': 'balloon-shaft', 'name': 'Вал',
-         'position': [0, 0, 0], 'rotation': [0, 0, 0]},
-        {'id': 'flange-1', 'sourceBodyId': 'all', 'name': 'Фланец',
-         'position': [10, 0, 0], 'rotation': [0, 0, 0]},
+        {'id': f'occurrence-{index}', 'sourceBodyId': source_id, 'name': name,
+         'position': [10 * index, 0, 0], 'rotation': [0, 0, 0]}
+        for index, (source_id, name) in enumerate(parts)
     ]
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     file_input = page.get_by_label('Импорт документа JSON', exact=True)
@@ -83,6 +84,7 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     markers = [
         ('chosen-shaft', first_id, 'balloon-shaft', True, False),
         ('chosen-shaft-locked', first_id, 'balloon-shaft', True, True),
+        ('chosen-ring', first_id, 'ring', True, False),
         ('hidden-shaft', first_id, 'balloon-shaft', False, False),
         ('hidden-flange', first_id, 'all', False, False),
         ('broken-same-table', first_id, 'missing-body-row', True, False),
@@ -105,7 +107,7 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     open_native(native_file)
     workspace(page)
     balloons = sheet(page).locator('[data-annotation-type="balloon"]')
-    expect(balloons).to_have_count(5)
+    expect(balloons).to_have_count(6)
 
     undo = toolbar.get_by_role('button', name='Отменить чертёж', exact=True)
     expect(undo).to_be_disabled()
@@ -125,6 +127,34 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     flange = coverage_table.get_by_role('row').filter(has_text='Фланец')
     assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', 'Корень сборки × 1', '2']
     assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', 'Корень сборки × 1', '0']
+    order = dialog.get_by_role('combobox', name='Порядок строк', exact=True)
+    expect(order).to_have_value('saved')
+    headers = coverage_table.get_by_role('columnheader').all_text_contents()
+    body_rows = coverage_table.get_by_role('row').filter(has=page.get_by_role('cell'))
+
+    def expect_order(filename, expected_positions):
+        expect(body_rows).to_have_count(len(expected_positions))
+        displayed = body_rows.evaluate_all(
+            'rows => rows.map(row => Array.from(row.cells, cell => cell.textContent))'
+        )
+        assert [row[0] for row in displayed] == expected_positions
+        with page.expect_download() as downloaded:
+            dialog.get_by_role('button', name='Скачать CSV', exact=True).click()
+        csv_file = tmp_path / filename
+        downloaded.value.save_as(csv_file)
+        with csv_file.open(encoding='utf-8', newline='') as stream:
+            assert list(csv.reader(stream)) == [headers, *displayed]
+
+    expect_order('coverage-default.csv', ['1', '2', '3', '4'])
+    order.select_option(label='Сначала меньше видимых позиций')
+    expect_order('coverage-ascending.csv', ['2', '4', '3', '1'])
+    order.select_option(label='Сначала больше видимых позиций')
+    expect_order('coverage-descending.csv', ['1', '3', '2', '4'])
+    filtered = dialog.get_by_role('checkbox', name='Только строки без видимых позиций', exact=True)
+    filtered.check()
+    expect_order('coverage-filtered-sorted.csv', ['2', '4'])
+    order.select_option(label='Сначала меньше видимых позиций')
+    expect_order('coverage-filtered-reordered.csv', ['2', '4'])
     dialog.get_by_role('button', name='Закрыть', exact=True).click()
     expect(dialog).not_to_be_visible()
     expect(first_table).to_have_attribute('aria-pressed', 'true')
@@ -144,6 +174,9 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
 
     first_table.press('Space')
     coverage.click()
+    expect(order).to_have_value('saved')
+    expect(filtered).not_to_be_checked()
+    expect_order('coverage-reopened.csv', ['1', '2', '3', '4'])
     select_shaft = shaft.get_by_role('button', name='Выбрать позиции строки 1', exact=True)
     select_flange = flange.get_by_role('button', name='Выбрать позиции строки 2', exact=True)
     expect(select_shaft).to_be_enabled()
