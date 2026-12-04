@@ -32,6 +32,9 @@ export type DrawingWorkspaceProps={assemblyBom?:readonly AssemblyBomRow[];assemb
 type Edit={command:string;entity:DrawingEntity;selection:string[]};
 type BomRelink={sheet:DrawingSheetModel;balloonId:string;document:DrawingDocument;reference:NonNullable<DrawingEntity['bomPosition']>};
 type BomRowSelection={table:DrawingEntity;document:DrawingDocument};
+type BomPlacementRow={sourceBodyId:string;position:string;partName:string};
+type BomPlacementSequence={rows:BomPlacementRow[];index:number;document:DrawingDocument;expectedDrawing?:string};
+type BomPlacement={reference:NonNullable<DrawingEntity['bomPosition']>;sheetId:string;sequence?:BomPlacementSequence};
 type BomSource={sheetId:string;reference:NonNullable<DrawingEntity['bomPosition']>};
 type BomCoverageOrder='saved'|'ascending'|'descending';
 type BomCoverageFilter='all'|'missing'|'multiple';
@@ -78,9 +81,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const [bomRelink,setBomRelink]=useState<BomRelink>();
  const [bomRefresh,setBomRefresh]=useState<BomRefresh>();
  const [bomBalloonDialog,setBomBalloonDialog]=useState(false);
- const [bomBalloonPlacement,setBomBalloonPlacement]=useState<{
-  reference:NonNullable<DrawingEntity['bomPosition']>;sheetId:string;
- }>();
+ const [bomBalloonPlacement,setBomBalloonPlacement]=useState<BomPlacement>();
  const [query,setQuery]=useState(''),[command,setCommand]=useState<DrawingCommand|null>(null),[edit,setEdit]=useState<Edit|null>(null);
  const [error,setError]=useState(''),[status,setStatus]=useState('Готово'),[report,setReport]=useState<Diagnostic[]>([]),[reportText,setReportText]=useState('');
  const [watchAssemblyLinkDiagnostics,setWatchAssemblyLinkDiagnostics]=useState(false);
@@ -110,6 +111,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const selectedEdgeDimension=selected.length===1&&selected[0].dimension?.assemblyEdge?selected[0]:undefined;
  const relinkDisabledReason=getRelinkBlockReason(doc,sheet,selectedEdgeDimension);
  const activeBomPlacement=bomBalloonPlacement?.sheetId===sheet.id?bomBalloonPlacement:undefined;
+ const activeBomSequence=activeBomPlacement?.sequence;
+ const activeBomSequenceRow=activeBomSequence?.rows[activeBomSequence.index];
  const liveAssemblyLinkDiagnostics=useMemo(()=>watchAssemblyLinkDiagnostics?diagnoseDrawingAssemblyLinks(doc):[],[doc,watchAssemblyLinkDiagnostics]);
  const reportItems=[
   ...liveAssemblyLinkDiagnostics.map(item=>({item,key:`assembly-link:${JSON.stringify([item.code,item.sheetId,item.entityId])}`})),
@@ -124,6 +127,17 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   setEdgePlacement(previous=>previous?.mode==='relink'&&!previous.document&&previous.sheetId===sheet.id?{...previous,document:doc}:undefined);
   setBomCoverage(undefined);setBomSource(undefined);setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);
  },[sheet.id]);
+ useEffect(()=>{
+  if(!activeBomPlacement)return;
+  const sequence=activeBomPlacement.sequence;
+  if(!sequence||sequence.document===doc)return;
+  if(sequence.expectedDrawing===JSON.stringify(doc)){
+   setBomBalloonPlacement({...activeBomPlacement,sequence:{...sequence,document:doc,expectedDrawing:undefined}});
+  }else{
+   setBomBalloonPlacement(undefined);
+   setError('Чертёж изменился. Оставшиеся позиции не размещены.');
+  }
+ },[doc,activeBomPlacement]);
  const svg=()=>{const element=root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]');if(!element)throw new Error('Лист ещё не отрисован');return element;};
  const commit=(next:DrawingDocument,label:string,ids=selection)=>{if(!alive.current||latest.current!==doc)return;const validated=validateDrawingDocument(next);onChange(validated,label);onSelect(ids);setStatus(label);setError('');};
  const fail=(reason:unknown)=>setError(reason instanceof Error?reason.message:String(reason));
@@ -152,22 +166,31 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    setBomRefresh(undefined);
   }catch(error){fail(error);setBomRefresh(undefined);}
  };
- const beginBomBalloonPlacement=(reference:NonNullable<DrawingEntity['bomPosition']>)=>{
+ const beginBomBalloonPlacement=(reference:NonNullable<DrawingEntity['bomPosition']>,sequence?:BomPlacementSequence)=>{
   if(busy||activeBomPlacement||activeEdgePlacement)return false;
   if(!resolveDrawingBomRow(sheet,reference)){fail('Строка спецификации недоступна на текущем листе');return false;}
   setError('');
-  setBomBalloonPlacement({reference,sheetId:sheet.id});
+  setBomBalloonPlacement({reference,sheetId:sheet.id,sequence});
   requestAnimationFrame(()=>root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]')?.focus({preventScroll:true}));
   return true;
  };
  const placeBomBalloon=(point:Point2)=>{
   if(!activeBomPlacement)return;
+  const {reference,sequence}=activeBomPlacement;
+  if(sequence&&(sequence.expectedDrawing||sequence.document!==doc))return;
   try{
-   const entity=createAssemblyBomBalloon(doc,activeBomPlacement.reference,point);
+   if(sequence&&(busy||countVisibleBomPositions(doc,sheet,reference.tableId).get(reference.sourceBodyId)!==0)){
+    throw Error('Строка недоступна или уже имеет видимую позицию. Оставшиеся позиции не размещены.');
+   }
+   const entity=createAssemblyBomBalloon(doc,reference,point);
    const next=cloneDrawing(doc);
    activeDrawingSheet(next).entities.push(entity);
    commit(next,'Добавлена позиция спецификации',[entity.id]);
-   setBomBalloonPlacement(undefined);
+   const nextRow=sequence?.rows[sequence.index+1];
+   setBomBalloonPlacement(sequence&&nextRow?{
+    ...activeBomPlacement,reference:{...reference,sourceBodyId:nextRow.sourceBodyId},
+    sequence:{...sequence,index:sequence.index+1,expectedDrawing:JSON.stringify(next)},
+   }:undefined);
   }catch(error){fail(error);setBomBalloonPlacement(undefined);}
  };
  const beginEdgeRelink=(dimensionId:string,targetSheet:DrawingSheetModel)=>{
@@ -235,6 +258,14 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const coverageOrder=bomCoverage?.order??'saved';
  const displayedBomRows=coverageOrder==='saved'?filteredBomRows:[...filteredBomRows].sort((a,b)=>
   coverageOrder==='ascending'?a.count-b.count:b.count-a.count);
+ const displayedUncoveredRows=displayedBomRows.filter(row=>row.count===0);
+ const placeDisplayedUncoveredRows=()=>{
+  if(!bomCoverageTable||!displayedUncoveredRows.length)return;
+  const rows=displayedUncoveredRows.map(row=>({sourceBodyId:row.id,position:row.position,partName:row.values[1]??''}));
+  if(beginBomBalloonPlacement({tableId:bomCoverageTable.id,sourceBodyId:rows[0].sourceBodyId},{rows,index:0,document:doc})){
+   setBomCoverage(undefined);
+  }
+ };
  const downloadBomCoverageCsv=()=>{
   const text=formatAssemblyBomCsv([bomCoverageHeaders,...displayedBomRows.map(row=>row.values)]);
   download(new Blob([text],{type:'text/csv;charset=utf-8'}),'позиции-спецификации.csv');
@@ -469,7 +500,9 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   {error&&<div role="alert" className="drawing-error">{error}<button aria-label="Закрыть ошибку чертежа" onClick={()=>setError('')}>×</button></div>}
   {busy&&<div role="status">{generatingAssemblyView.current?'Построение вида сборки…':
    <>Обработка… {Math.round(progress*100)}% <button onClick={()=>controller.current?.abort()}>Отменить распознавание</button></>}</div>}
-  {activeBomPlacement&&<div role="status">Укажите точку выноски на листе <button type="button" onClick={()=>setBomBalloonPlacement(undefined)}>Отменить размещение</button></div>}
+  {activeBomPlacement&&<div role="status">Укажите точку выноски на листе
+   {activeBomSequence&&activeBomSequenceRow&&<span> · Позиция {activeBomSequenceRow.position} · {activeBomSequence.index+1} из {activeBomSequence.rows.length}
+    {activeBomSequenceRow.partName&&` · ${activeBomSequenceRow.partName}`}</span>} <button type="button" onClick={()=>setBomBalloonPlacement(undefined)}>Отменить размещение</button></div>}
   {activeEdgePlacement&&<div role="status">{activeEdgePlacement.mode==='relink'?'Укажите новое видимое ребро':activeEdgePlacement.reference?'Укажите положение размерной линии':'Укажите видимое ребро вида сборки'} <button type="button" onClick={()=>{setEdgePlacement(undefined);setError('');}}>{activeEdgePlacement.mode==='relink'?'Отменить перепривязку':'Отменить размещение'}</button></div>}
   <DrawingSheet placementEdge={activeEdgePlacement?.mode==='create'?activeEdgePlacement.points:undefined} onPlace={activeEdgePlacement?placeEdgeDimension:activeBomPlacement?placeBomBalloon:undefined} document={doc} context={context} selection={selection} onSelect={onSelect} onChange={(next,label)=>{try{commit(next,label)}catch(e){fail(e)}}} onEdit={id=>{const entity=sheet.entities.find(e=>e.id===id);if(entity){if(entity.assemblyView){if(canProject&&!busy&&!entity.locked)setAssemblyViewDialog({existing:entity});return;}if(entity.bomPosition){setStatus('Позиция связана со строкой спецификации');return;}if(entity.dimension||entity.annotation?.type==='dimension')openDimension(entity.id);else if(entity.kind==='geometry')setGeometryEdit(cloneDrawing(entity));else openEditor('TXT-003',entity)}}} zoom={zoom}/>
   <div role="status" className="drawing-status">{status} · Компоновка и метрики шрифтов приближённые; точное CAD-ядро не подключено.</div>
@@ -533,6 +566,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     onClick={()=>selectBomCoveragePositions(new Set(displayedBomRows.map(row=>row.id)))}>
     Выбрать позиции показанных строк
    </button>
+   <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement||!displayedUncoveredRows.length}
+    onClick={placeDisplayedUncoveredRows}>Разместить позиции показанных строк без выносок</button>
    {displayedBomRows.length?<div className="drawing-bom-coverage-scroll" role="region" aria-label="Строки и видимые позиции" tabIndex={0}>
     <table className="drawing-bom-coverage">
     <thead><tr>{bomCoverageHeaders.map((name,index)=><th scope="col" key={index}>{name}</th>)}</tr></thead>
