@@ -89,6 +89,7 @@ def test_bom_coverage_missing_positions_filter_controls_csv_and_resets(page, tmp
     missing = report.get_by_role('checkbox', name='Только строки без видимых позиций', exact=True)
     expect(missing).not_to_be_checked()
     missing.check()
+    expect(report.get_by_text('Показано строк: 1 из 2 · Без видимых позиций: 1', exact=True)).to_be_visible()
     expect(coverage_table.get_by_role('row')).to_have_count(2)
     expect(coverage_table.get_by_text('Фланец', exact=True)).to_be_visible()
     expect(coverage_table.get_by_text('Вал "А", Ø10', exact=False)).to_have_count(0)
@@ -129,6 +130,8 @@ def test_bom_coverage_missing_positions_filter_controls_csv_and_resets(page, tmp
     coverage.click()
     expect(missing).not_to_be_checked()
     missing.check()
+    expect(report.get_by_text('Все строки имеют видимые позиции', exact=True)).to_be_visible()
+    expect(report.get_by_text('Показано строк: 0 из 2 · Без видимых позиций: 0', exact=True)).to_be_visible()
     assert downloaded_rows('drawing-bom-no-missing.csv') == [displayed[0]]
     report.get_by_role('button', name='Закрыть', exact=True).click()
     expect(undo).to_be_disabled()
