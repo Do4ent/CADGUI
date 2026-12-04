@@ -233,6 +233,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Filtering drawing BOM coverage to rows with multiple visible positions
 
 - Started from `fbfd7f4` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47406123138).
+- [PR #93](https://github.com/Do4ent/CADGUI/pull/93), head `fb5977f`. Four bundled Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47408926563) started.
 - Add a filter for at least two visible markers per saved row. Verify mutual exclusion with the zero marker filter, CSV parity, and unchanged drawing data and Undo.
 
 ## Resume
