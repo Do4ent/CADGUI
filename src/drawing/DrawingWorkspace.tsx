@@ -111,6 +111,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const selectedEdgeDimension=selected.length===1&&selected[0].dimension?.assemblyEdge?selected[0]:undefined;
  const relinkDisabledReason=getRelinkBlockReason(doc,sheet,selectedEdgeDimension);
  const activeBomPlacement=bomBalloonPlacement?.sheetId===sheet.id?bomBalloonPlacement:undefined;
+ const activeBomSequence=activeBomPlacement?.sequence;
+ const activeBomSequenceRow=activeBomSequence?.rows[activeBomSequence.index];
  const liveAssemblyLinkDiagnostics=useMemo(()=>watchAssemblyLinkDiagnostics?diagnoseDrawingAssemblyLinks(doc):[],[doc,watchAssemblyLinkDiagnostics]);
  const reportItems=[
   ...liveAssemblyLinkDiagnostics.map(item=>({item,key:`assembly-link:${JSON.stringify([item.code,item.sheetId,item.entityId])}`})),
@@ -126,7 +128,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   setBomCoverage(undefined);setBomSource(undefined);setBomBalloonPlacement(undefined);setBomBalloonDialog(false);setBomRefresh(undefined);setAssemblyViewDialog(null);
  },[sheet.id]);
  useEffect(()=>{
-  const sequence=activeBomPlacement?.sequence;
+  if(!activeBomPlacement)return;
+  const sequence=activeBomPlacement.sequence;
   if(!sequence||sequence.document===doc)return;
   if(sequence.expectedDrawing===JSON.stringify(doc)){
    setBomBalloonPlacement({...activeBomPlacement,sequence:{...sequence,document:doc,expectedDrawing:undefined}});
@@ -174,7 +177,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const placeBomBalloon=(point:Point2)=>{
   if(!activeBomPlacement)return;
   const {reference,sequence}=activeBomPlacement;
-  if(sequence&&sequence.document!==doc)return;
+  if(sequence&&(sequence.expectedDrawing||sequence.document!==doc))return;
   try{
    if(sequence&&(busy||countVisibleBomPositions(doc,sheet,reference.tableId).get(reference.sourceBodyId)!==0)){
     throw Error('Строка недоступна или уже имеет видимую позицию. Оставшиеся позиции не размещены.');
@@ -498,11 +501,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   {busy&&<div role="status">{generatingAssemblyView.current?'Построение вида сборки…':
    <>Обработка… {Math.round(progress*100)}% <button onClick={()=>controller.current?.abort()}>Отменить распознавание</button></>}</div>}
   {activeBomPlacement&&<div role="status">Укажите точку выноски на листе
-   {activeBomPlacement.sequence&&(()=>{
-    const {index,rows}=activeBomPlacement.sequence;
-    const row=rows[index];
-    return <span> · Позиция {row.position} · {index+1} из {rows.length}{row.partName&&` · ${row.partName}`}</span>;
-   })()} <button type="button" onClick={()=>setBomBalloonPlacement(undefined)}>Отменить размещение</button></div>}
+   {activeBomSequence&&activeBomSequenceRow&&<span> · Позиция {activeBomSequenceRow.position} · {activeBomSequence.index+1} из {activeBomSequence.rows.length}
+    {activeBomSequenceRow.partName&&` · ${activeBomSequenceRow.partName}`}</span>} <button type="button" onClick={()=>setBomBalloonPlacement(undefined)}>Отменить размещение</button></div>}
   {activeEdgePlacement&&<div role="status">{activeEdgePlacement.mode==='relink'?'Укажите новое видимое ребро':activeEdgePlacement.reference?'Укажите положение размерной линии':'Укажите видимое ребро вида сборки'} <button type="button" onClick={()=>{setEdgePlacement(undefined);setError('');}}>{activeEdgePlacement.mode==='relink'?'Отменить перепривязку':'Отменить размещение'}</button></div>}
   <DrawingSheet placementEdge={activeEdgePlacement?.mode==='create'?activeEdgePlacement.points:undefined} onPlace={activeEdgePlacement?placeEdgeDimension:activeBomPlacement?placeBomBalloon:undefined} document={doc} context={context} selection={selection} onSelect={onSelect} onChange={(next,label)=>{try{commit(next,label)}catch(e){fail(e)}}} onEdit={id=>{const entity=sheet.entities.find(e=>e.id===id);if(entity){if(entity.assemblyView){if(canProject&&!busy&&!entity.locked)setAssemblyViewDialog({existing:entity});return;}if(entity.bomPosition){setStatus('Позиция связана со строкой спецификации');return;}if(entity.dimension||entity.annotation?.type==='dimension')openDimension(entity.id);else if(entity.kind==='geometry')setGeometryEdit(cloneDrawing(entity));else openEditor('TXT-003',entity)}}} zoom={zoom}/>
   <div role="status" className="drawing-status">{status} · Компоновка и метрики шрифтов приближённые; точное CAD-ядро не подключено.</div>
