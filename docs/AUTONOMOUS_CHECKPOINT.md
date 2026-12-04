@@ -190,6 +190,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Filtering BOM coverage to rows with zero visible markers
 
 - Started from `cd679d8`, merged after [green PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47274755986).
+- [PR #87](https://github.com/Do4ent/CADGUI/pull/87), head `092e3d9`. Build, 83 local suites and four Chromium tests passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47279076642) started.
 - Add a zero-count filter to the read-only drawing coverage report. Verify default reset, filtered CSV parity and no changes to drawing data or Undo.
 
 ## Resume
