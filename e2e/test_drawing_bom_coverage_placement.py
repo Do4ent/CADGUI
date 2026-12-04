@@ -147,9 +147,11 @@ def test_place_exact_bom_row_from_coverage_report(page, tmp_path):
 
     start_matching_sequence()
     expect(sheet(page)).to_be_focused()
+    expect(page.get_by_text('Позиция 1 · 1 из 2 · Вал', exact=False)).to_be_visible()
     place_at([138, 72])
     expect(balloons).to_have_text(['2', '1'])
     expect(placement_prompt).to_be_visible()
+    expect(page.get_by_text('Позиция 4 · 2 из 2 · Гайка', exact=False)).to_be_visible()
     place_at([163, 72])
     expect(balloons).to_have_text(['2', '1', '4'])
     expect(placement_prompt).not_to_be_visible()
