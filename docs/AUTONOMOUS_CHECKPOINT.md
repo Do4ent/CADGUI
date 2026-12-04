@@ -193,6 +193,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #87](https://github.com/Do4ent/CADGUI/pull/87), head `092e3d9`. Build, 83 local suites and four Chromium tests passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47279076642) passed on the exact head. PR #87 merged as `98e4b1b`.
 - Add a zero-count filter to the read-only drawing coverage report. Verify default reset, filtered CSV parity and no changes to drawing data or Undo.
 
+
+## Placing a BOM balloon directly from its coverage row
+
+- Started from `98e4b1b` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47281560235).
+- Start the existing paper placement flow from an exact saved row in coverage. Verify cancellation, one Undo on placement, filtered counts and unchanged CSV columns.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
