@@ -34,6 +34,7 @@ type BomRelink={sheet:DrawingSheetModel;balloonId:string;document:DrawingDocumen
 type BomRowSelection={table:DrawingEntity;document:DrawingDocument};
 type BomSource={sheetId:string;reference:NonNullable<DrawingEntity['bomPosition']>};
 type BomCoverageOrder='saved'|'ascending'|'descending';
+type BomSelectionScope=BomPositionSelectionScope|{kind:'rows';tableId:string;sourceBodyIds:ReadonlySet<string>};
 type BomRefresh={tableId:string;document:DrawingDocument;rows:readonly AssemblyBomRow[]};
 const BOM_COVERAGE_TITLE='Позиции по строкам спецификации';
 const EMPTY_BOM:readonly AssemblyBomRow[]=[];
@@ -233,26 +234,28 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   const text=formatAssemblyBomCsv([bomCoverageHeaders,...displayedBomRows.map(row=>row.values)]);
   download(new Blob([text],{type:'text/csv;charset=utf-8'}),'позиции-спецификации.csv');
  };
- const selectBomPositions=(table:DrawingEntity,scope:BomPositionSelectionScope)=>{
+ const selectBomPositions=(table:DrawingEntity,scope:BomSelectionScope)=>{
   if(busy||activeBomPlacement||activeEdgePlacement||scope.tableId!==table.id)return;
   const rows=table.bom?.rows;
   if(!rows?.length)return;
-  const rowIds=new Set(rows.filter(row=>scope.kind==='all'||row.sourceBodyId===scope.sourceBodyId).map(row=>row.sourceBodyId));
+  const rowIds=new Set(rows.filter(row=>scope.kind==='all'||(scope.kind==='row'
+   ?row.sourceBodyId===scope.sourceBodyId:scope.sourceBodyIds.has(row.sourceBodyId))).map(row=>row.sourceBodyId));
   if(!rowIds.size)return;
   const ids=sheet.entities.filter(entity=>entity.bomPosition?.tableId===scope.tableId&&
    rowIds.has(entity.bomPosition.sourceBodyId)&&entityStyle(entity,doc).visible).map(entity=>entity.id);
   onSelect(ids);
   setStatus(ids.length?`Выбрано позиций спецификации: ${ids.length}`:scope.kind==='all'
-   ?'На листе нет видимых позиций выбранной спецификации':'На листе нет видимых позиций выбранной строки');
+   ?'На листе нет видимых позиций выбранной спецификации':scope.kind==='row'
+    ?'На листе нет видимых позиций выбранной строки':'На листе нет видимых позиций показанных строк');
   return ids;
  };
  const chooseBomRowPositions=(scope:BomPositionSelectionScope)=>{
   if(!bomRowSelection||bomRowSelection.document!==doc)return;
   if(selectBomPositions(bomRowSelection.table,scope))setBomRowSelection(undefined);
  };
- const selectBomCoveragePositions=(sourceBodyId:string)=>{
+ const selectBomCoveragePositions=(sourceBodyIds:ReadonlySet<string>)=>{
   if(!bomCoverageTable)return;
-  const first=selectBomPositions(bomCoverageTable,{kind:'row',tableId:bomCoverageTable.id,sourceBodyId})?.[0];
+  const first=selectBomPositions(bomCoverageTable,{kind:'rows',tableId:bomCoverageTable.id,sourceBodyIds})?.[0];
   if(!first)return;
   setBomCoverage(undefined);
   requestAnimationFrame(()=>root.current?.querySelector<SVGElement>(
@@ -517,6 +520,10 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <option value="descending">Сначала больше видимых позиций</option>
    </select></label>
    <p role="status">Показано строк: {displayedBomRows.length} из {bomCoverageRows.length} · Без видимых позиций: {uncoveredBomRows.length}</p>
+   <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement||!displayedBomRows.some(row=>row.count>0)}
+    onClick={()=>selectBomCoveragePositions(new Set(displayedBomRows.map(row=>row.id)))}>
+    Выбрать позиции показанных строк
+   </button>
    {displayedBomRows.length?<div className="drawing-bom-coverage-scroll" role="region" aria-label="Строки и видимые позиции" tabIndex={0}>
     <table className="drawing-bom-coverage">
     <thead><tr>{bomCoverageHeaders.map((name,index)=><th scope="col" key={index}>{name}</th>)}</tr></thead>
@@ -528,7 +535,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
       <MapPinPlus size={14} aria-hidden="true"/>
      </button><button type="button" className="drawing-bom-coverage-action" disabled={!row.count||busy||!!activeBomPlacement||!!activeEdgePlacement}
       aria-label={`Выбрать позиции строки ${row.position}`} title={`Выбрать позиции строки ${row.position}`}
-      onClick={()=>selectBomCoveragePositions(row.id)}>
+      onClick={()=>selectBomCoveragePositions(new Set([row.id]))}>
       <ListChecks size={14} aria-hidden="true"/>
      </button></>}</td>)}
     </tr>)}</tbody>
