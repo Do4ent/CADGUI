@@ -70,7 +70,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const [assemblyViewDialog,setAssemblyViewDialog]=useState<{existing?:DrawingEntity}|null>(null);
  const latestAssemblyViewSource=useRef(assemblyViewSource);latestAssemblyViewSource.current=assemblyViewSource;
  const generatingAssemblyView=useRef(false);
- const [bomCoverage,setBomCoverage]=useState<{tableId:string;missingOnly:boolean;order:BomCoverageOrder}>();
+ const [bomCoverage,setBomCoverage]=useState<{tableId:string;missingOnly:boolean;order:BomCoverageOrder;query:string}>();
  const [bomSource,setBomSource]=useState<BomSource>();
  const [bomRowSelection,setBomRowSelection]=useState<BomRowSelection>();
  const [bomRelink,setBomRelink]=useState<BomRelink>();
@@ -222,7 +222,10 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    values:[...(bomCoverageTable.rows?.[index+1]?.map(bomCellText)??[]),String(count)]};
  })??[];
  const uncoveredBomRows=bomCoverageRows.filter(row=>row.count===0);
- const filteredBomRows=bomCoverage?.missingOnly?uncoveredBomRows:bomCoverageRows;
+ const coverageQuery=bomCoverage?.query.trim().toLowerCase()??'';
+ const coverageScope=bomCoverage?.missingOnly?uncoveredBomRows:bomCoverageRows;
+ const filteredBomRows=coverageQuery?coverageScope.filter(row=>
+  row.position.includes(coverageQuery)||row.values[1]?.toLowerCase().includes(coverageQuery)):coverageScope;
  const coverageOrder=bomCoverage?.order??'saved';
  const displayedBomRows=coverageOrder==='saved'?filteredBomRows:[...filteredBomRows].sort((a,b)=>
   coverageOrder==='ascending'?a.count-b.count:b.count-a.count);
@@ -416,7 +419,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    <section aria-label="Спецификация">
     <button type="button" disabled={busy||!selectedBom||!!activeBomPlacement||!!activeEdgePlacement}
      title={selectedBom?BOM_COVERAGE_TITLE:'Выберите одну таблицу спецификации'}
-     onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,missingOnly:false,order:'saved'});}}>
+     onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,missingOnly:false,order:'saved',query:''});}}>
      <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
     </button>
    </section><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
@@ -498,6 +501,11 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   {bomCoverageTable?.bom&&<Dialog open title={BOM_COVERAGE_TITLE} cancelLabel="Закрыть" onCancel={()=>setBomCoverage(undefined)}
    confirmLabel="Скачать CSV" onConfirm={downloadBomCoverageCsv}>
    <p>{bomCoverageTable.name} · {sheet.name}</p>
+   <label>Поиск по позиции или детали <input type="text" aria-label="Поиск по позиции или детали"
+    value={bomCoverage?.query??''} disabled={!bomCoverageRows.length}
+    onKeyDown={event=>{if(event.key==='Enter')event.preventDefault();}}
+    onChange={event=>{const query=event.target.value;setBomCoverage(previous=>previous&&{...previous,query});}}/>
+   </label>
    <label><input type="checkbox" checked={!!bomCoverage?.missingOnly} disabled={!bomCoverageRows.length}
     onChange={event=>{const missingOnly=event.target.checked;setBomCoverage(previous=>previous&&{...previous,missingOnly});}}/>
     Только строки без видимых позиций
@@ -525,7 +533,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
      </button></>}</td>)}
     </tr>)}</tbody>
     </table>
-   </div>:<p>{bomCoverageRows.length?'Все строки имеют видимые позиции':'В спецификации нет строк'}</p>}
+   </div>:<p>{!bomCoverageRows.length?'В спецификации нет строк'
+    :coverageQuery?'Нет строк, соответствующих поиску':'Все строки имеют видимые позиции'}</p>}
   </Dialog>}
   {bomSourceRow&&<Dialog open title="Строка спецификации" cancelLabel="Закрыть" onCancel={closeBomSource}>
    <dl>
