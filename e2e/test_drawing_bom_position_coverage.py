@@ -90,6 +90,8 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
         ('broken-same-table', first_id, 'missing-body-row', True, False),
         ('other-table-shaft', second_id, 'balloon-shaft', True, False),
         ('other-table-flange', second_id, 'all', True, False),
+        ('other-table-flange-second', second_id, 'all', True, False),
+        ('other-table-flange-third', second_id, 'all', True, False),
     ]
     active['entities'] = [entity for entity in active['entities'] if entity['id'] != template['id']]
     for index, (marker, table_id, source_id, visible, locked) in enumerate(markers):
@@ -109,7 +111,7 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     open_native(native_file)
     workspace(page)
     balloons = sheet(page).locator('[data-annotation-type="balloon"]')
-    expect(balloons).to_have_count(6)
+    expect(balloons).to_have_count(8)
 
     undo = toolbar.get_by_role('button', name='Отменить чертёж', exact=True)
     expect(undo).to_be_disabled()
@@ -203,7 +205,11 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     second_table.press('Space')
     coverage.click()
     assert shaft.get_by_role('cell').all_text_contents() == ['1', 'Вал', '1', 'Корень сборки × 1', '1']
-    assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', 'Корень сборки × 1', '1']
+    assert flange.get_by_role('cell').all_text_contents() == ['2', 'Фланец', '1', 'Корень сборки × 1', '3']
+    expect(multiple).not_to_be_checked()
+    multiple.check()
+    expect_order('coverage-more-than-two.csv', ['2'])
+    expect(flange.get_by_role('cell').last).to_have_text('3')
     page.keyboard.press('Escape')
     expect(dialog).not_to_be_visible()
     expect(second_table).to_have_attribute('aria-pressed', 'true')
