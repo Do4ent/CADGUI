@@ -211,7 +211,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Sorting drawing BOM coverage by visible position count
 
 - Started from `b7ffa35`, merged after [green PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47335995300).
-- [PR #90](https://github.com/Do4ent/CADGUI/pull/90), head `ab877a2`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47342000870) started after explicitly labeling the sort control and updating the test locator. Exact production build, 83 local suites and four bundled Chromium scenarios passed.
+- [PR #90](https://github.com/Do4ent/CADGUI/pull/90), head `ab877a2`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47342000870) passed on the exact head after explicitly labeling the sort control and updating the test locator. PR #90 merged as `bfad6a5`. Exact production build, 83 local suites and four bundled Chromium scenarios passed.
 - Add ascending and descending count sorting while preserving saved order for ties. Verify default order, filtered CSV ordering, and unchanged drawing data and history.
 
 ## Resume
