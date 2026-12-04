@@ -183,7 +183,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Exporting drawing BOM marker coverage to CSV
 
 - Started from `86a2bda` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47199514972).
-- [PR #86](https://github.com/Do4ent/CADGUI/pull/86), head `db8631a`. Production build, all 83 local suites and four Playwright Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47274755986) started.
+- [PR #86](https://github.com/Do4ent/CADGUI/pull/86), head `db8631a`. Production build, all 83 local suites and four Playwright Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47274755986) passed on the exact head. PR #86 merged as `cd679d8`.
 - Export the displayed saved table cells and visible marker counts as UTF-8 CSV without editing the drawing. Verify quotes, commas, multiline cells and zero counts in Chromium.
 
 ## Resume
