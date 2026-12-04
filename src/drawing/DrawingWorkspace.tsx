@@ -502,7 +502,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     onChange={event=>{const missingOnly=event.target.checked;setBomCoverage(previous=>previous&&{...previous,missingOnly});}}/>
     Только строки без видимых позиций
    </label>
-   <label>Порядок строк <select value={coverageOrder} disabled={!bomCoverageRows.length}
+   <label>Порядок строк <select aria-label="Порядок строк" value={coverageOrder} disabled={!bomCoverageRows.length}
     onChange={event=>{const order=event.target.value as BomCoverageOrder;setBomCoverage(previous=>previous&&{...previous,order});}}>
     <option value="saved">Как в спецификации</option>
     <option value="ascending">Сначала меньше видимых позиций</option>
