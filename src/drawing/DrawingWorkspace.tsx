@@ -1,4 +1,4 @@
-import {ChartNoAxesColumn,Link2,ListChecks,TableProperties} from 'lucide-react';
+import {ChartNoAxesColumn,Link2,ListChecks,MapPinPlus,TableProperties} from 'lucide-react';
 import {AssemblyDrawingViewDialog} from './AssemblyDrawingViewDialog';
 import {assemblyViewEdgeMode,buildAssemblyDrawingView,type AssemblyDrawingSource} from './assemblyDrawingView';
 import type {AssemblyViewEdgeMode,AssemblyViewOrientation} from './assemblyViewProjection';
@@ -149,6 +149,14 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    setBomRefresh(undefined);
   }catch(error){fail(error);setBomRefresh(undefined);}
  };
+ const beginBomBalloonPlacement=(reference:NonNullable<DrawingEntity['bomPosition']>)=>{
+  if(busy||activeBomPlacement||activeEdgePlacement)return false;
+  if(!resolveDrawingBomRow(sheet,reference)){fail('Строка спецификации недоступна на текущем листе');return false;}
+  setError('');
+  setBomBalloonPlacement({reference,sheetId:sheet.id});
+  requestAnimationFrame(()=>root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]')?.focus({preventScroll:true}));
+  return true;
+ };
  const placeBomBalloon=(point:Point2)=>{
   if(!activeBomPlacement)return;
   try{
@@ -209,7 +217,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const bomCoverageHeaders=[...(bomCoverageTable?.rows?.[0]?.map(bomCellText)??[]),'Видимые позиции'];
  const bomCoverageRows=bomCoverageTable?.bom?.rows.map((row,index)=>{
   const count=bomVisiblePositions?.get(row.sourceBodyId)??0;
-  return {id:row.sourceBodyId,count,
+  return {id:row.sourceBodyId,position:row.position,count,
    values:[...(bomCoverageTable.rows?.[index+1]?.map(bomCellText)??[]),String(count)]};
  })??[];
  const uncoveredBomRows=bomCoverageRows.filter(row=>row.count===0);
@@ -483,7 +491,12 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     <table className="drawing-bom-coverage">
     <thead><tr>{bomCoverageHeaders.map((name,index)=><th scope="col" key={index}>{name}</th>)}</tr></thead>
     <tbody>{displayedBomRows.map(row=><tr key={row.id}>
-     {row.values.map((value,column)=><td key={column}>{value}</td>)}
+     {row.values.map((value,column)=><td key={column}>{value}{column===0&&<button
+      type="button" className="drawing-bom-coverage-place" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
+      aria-label={`Разместить позицию ${row.position}`} title={`Разместить позицию ${row.position}`}
+      onClick={()=>{if(beginBomBalloonPlacement({tableId:bomCoverageTable.id,sourceBodyId:row.id}))setBomCoverage(undefined);}}>
+      <MapPinPlus size={14} aria-hidden="true"/>
+     </button>}</td>)}
     </tr>)}</tbody>
     </table>
    </div>:<p>{bomCoverageRows.length?'Все строки имеют видимые позиции':'В спецификации нет строк'}</p>}
@@ -505,7 +518,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    mode={{kind:'relink',sheetName:bomRelink.sheet.name,stale:bomRelink.document!==doc,reference:bomRelink.reference}} onCancel={()=>setBomRelink(undefined)} onChoose={applyBomRelink}/>}
   {bomBalloonDialog&&<AssemblyBomBalloonDialog tables={bomTables} selectedTableId={selected.find(entity=>entity.bom?.rows.length)?.id}
     onCancel={()=>setBomBalloonDialog(false)} onChoose={reference=>{
-     setBomBalloonDialog(false);setBomBalloonPlacement({reference,sheetId:sheet.id});
+     if(beginBomBalloonPlacement(reference))setBomBalloonDialog(false);
     }}/>}
   {edit&&<TextEditor entity={edit.entity} styles={doc.styles} onCancel={()=>setEdit(null)} onConfirm={entity=>{try{const result=executeDrawingCommand(doc,edit.selection,edit.command,{entity},context);commit(result.document,edit.command==='TXT-003'?'Изменён текст':'Добавлен текст',result.selection);setEdit(null)}catch(e){fail(e)}}}/>}
   {command&&<CommandDialog key={command.id} command={command} document={doc} selection={selection} context={context} onCancel={()=>setCommand(null)} onConfirm={input=>execute(command.id,input)}/>}

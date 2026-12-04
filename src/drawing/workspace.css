@@ -8,3 +8,5 @@
 .drawing-bom-coverage td { padding: 4px 8px; border: 1px solid var(--edge); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
 .drawing-bom-coverage th:last-child,
 .drawing-bom-coverage td:last-child { text-align: right; }
+
+.bc-dialog .drawing-bom-coverage-place { display: inline-flex; vertical-align: middle; min-width: 0; margin-inline-start: 6px; padding: 2px; }
