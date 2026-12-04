@@ -236,6 +236,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #93](https://github.com/Do4ent/CADGUI/pull/93), head `fb5977f`. Production build, 83 local suites, and four bundled Chromium scenarios passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47408926563) passed on the exact head. PR #93 merged as `62bb6af`.
 - Add a filter for at least two visible markers per saved row. Verify mutual exclusion with the zero marker filter, CSV parity, and unchanged drawing data and Undo.
 
+
+## Placing balloons for shown BOM rows without visible positions
+
+- Started from `62bb6af` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47412991906).
+- Queue eligible rows in the displayed order and place one marker per paper click. Verify same-table links, separate Undo steps and cancellation of remaining placements.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
