@@ -240,6 +240,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Placing balloons for shown BOM rows without visible positions
 
 - Started from `62bb6af` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47412991906).
+- [PR #94](https://github.com/Do4ent/CADGUI/pull/94), head `a18769d`. Production build and targeted Chromium checks passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47423335721) started.
 - Queue eligible rows in the displayed order and place one marker per paper click. Verify same-table links, separate Undo steps and cancellation of remaining placements.
 
 ## Resume
