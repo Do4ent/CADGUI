@@ -226,6 +226,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Selecting markers for all shown BOM coverage rows
 
 - Started from `d3904a0` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47350245986).
+- [PR #92](https://github.com/Do4ent/CADGUI/pull/92) head `731d627` passed the production build, all 83 local suites and [full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47375800708). Merged as `fbfd7f4`.
 - Select visible marker entities for the exact table and the rows shown after search and filter. Verify zero-result guarding, keyboard focus and no drawing-history mutation.
 
 ## Resume
