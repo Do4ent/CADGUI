@@ -12,7 +12,7 @@ Override URL with `BENDCORE_URL` and browser executable with `CHROMIUM_PATH`.
 
 Run `python -m pytest e2e/test_workflows.py -k both_themes -v` against the built application. The block-creation dialog is captured in light and dark themes, both with valid values and with a visible width validation error. Captures appear in `test-results/dialog-snapshots/` and are included in the existing `bendcore-ui-test-results` CI artifact.
 
-The test verifies the selected theme, text contrast, square corners, parameter icons and units, Tab containment, inline validation, and Escape focus restoration. Review the PNGs for visual acceptance. There is no pixel-baseline comparison.
+The test verifies the selected theme, a 4.5:1 minimum contrast ratio for normal and inline error text, square corners, parameter icons and units, Tab containment, inline validation, and Escape focus restoration. Review the PNGs for visual acceptance. There is no pixel-baseline comparison.
 
 Coverage: environment switching (Alt+1..4), context property panel, persisted environment, Ribbon keyboard focus, model tree keyboard selection and properties focus, command search. These are *browser tests supplied for execution*, not verified as passing in this environment.
 
