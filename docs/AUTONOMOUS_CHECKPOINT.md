@@ -256,6 +256,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - Started from `e99e9a3` after [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47507884289).
 - P0-02: complete both-theme visual acceptance for shared dialogs. P0-04: implement and accept viewport drag-box selection. P0-05: verify actual documented edit/transform workflows and address remaining gaps.
+- Parallel PRs under review: [P0-02 dialog themes #96](https://github.com/Do4ent/CADGUI/pull/96), [P0-03 documents #100](https://github.com/Do4ent/CADGUI/pull/100), [P0-04 3D selection #98](https://github.com/Do4ent/CADGUI/pull/98), [P0-05 confirmed edits #97](https://github.com/Do4ent/CADGUI/pull/97) and [persistent pipe bore #99](https://github.com/Do4ent/CADGUI/pull/99). Prototype rotation is being implemented on an isolated branch based on the edit work. Resolve shared main.tsx edits in integration order and rerun affected CI.
 - Audit P0-03 document lifecycle and P1-06 feature history against the current tree. Keep shared entrypoint edits in distinct regions. Require full CI on each integrated head before marking a roadmap package closed.
 
 ## Resume
