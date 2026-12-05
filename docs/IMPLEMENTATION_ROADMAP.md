@@ -22,7 +22,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Exit: npm test, TypeScript/Vite build and browser tests pass on the same commit.
 
 ### P0-02 — Shared dialog and technical icon system [IMPLEMENTED; ACCEPTANCE PARTIAL]
-- PR #6 implements reusable dialogs/fields/icons and primitive command integration; theme visual snapshots remain outstanding.
+- PR #6 implements reusable dialogs/fields/icons and primitive command integration. PR #96 adds browser coverage for the rendered light and dark themes and captures normal and invalid dialog states as CI artifacts. Acceptance awaits successful CI and review of the captured images.
 - Add reusable typed dialog, parameter field, icon mapping and form validation components.
 - Apply square corners and consistent design tokens without disrupting existing docking/ribbon.
 - Exit: accessible keyboard behavior, unit tests and visual snapshots in both themes.

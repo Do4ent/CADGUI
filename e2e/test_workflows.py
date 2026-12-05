@@ -93,14 +93,14 @@ def test_dialog_square_controls_and_keyboard_focus_in_both_themes(page, theme):
     assert dialog.locator('.bc-parameter label svg').count() == 3
     assert dialog.locator('.bc-parameter-unit').all_text_contents() == ['мм'] * 3
     assert dialog.evaluate(r'''(el, theme) => {
-        const [r, g, b] = getComputedStyle(el).backgroundColor.match(/[\\d.]+/g).map(Number);
+        const [r, g, b] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g).map(Number);
         const linear = channel => {
             const s = channel / 255;
             return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
         };
         const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
         const background = luminance([r, g, b]);
-        const foreground = luminance(getComputedStyle(el).color.match(/[\\d.]+/g).map(Number));
+        const foreground = luminance(getComputedStyle(el).color.match(/[\d.]+/g).map(Number));
         return (theme === 'dark' ? background < 0.2 : background > 0.7)
             && (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05) >= 4.5;
     }''', theme)
