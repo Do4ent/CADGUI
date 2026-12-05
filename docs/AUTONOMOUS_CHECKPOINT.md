@@ -247,7 +247,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Skipping a row during sequential BOM placement
 
 - Started from `3327823`, merged after successful PR CI. The subsequent [main CI](https://github.com/Do4ent/CADGUI/actions/runs/47429773255) failed during the browser step and has been rerun.
-- [PR #95](https://github.com/Do4ent/CADGUI/pull/95), head `a038bac`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47504916512) started. Exact build, 83 local suites and four bundled Chromium scenarios passed.
+- [PR #95](https://github.com/Do4ent/CADGUI/pull/95), head `a038bac`. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47504916512) failed on the native JSON download timeout after 248 browser tests passed. Exact build, 83 local suites and four bundled Chromium scenarios passed.
+- Fixed head `1dc4366` defers revocation of the native JSON blob URL to allow the browser to start downloading. [Full PR CI retry](https://github.com/Do4ent/CADGUI/actions/runs/47506298045) started.
 - Skip a queued row without editing the drawing, continue to the next row and terminate after skipping the last. Verify focus, mixed skip/place Undo and no-op history.
 
 ## Resume
