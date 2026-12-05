@@ -1,0 +1,24 @@
+.viewport-box-selection {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.viewport-box-selection:focus-visible {
+  outline: 1px solid #277dcc;
+  outline-offset: -1px;
+}
+
+.viewport-box-selection-rect {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid #277dcc;
+  background: #277dcc33;
+}
+
+.viewport-box-selection-rect.crossing {
+  border: 1px dashed #228655;
+  background: #22865533;
+}
