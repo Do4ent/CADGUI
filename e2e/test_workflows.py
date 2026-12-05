@@ -1,4 +1,6 @@
-"""Confirmation and keyboard regressions for parameterized prototype commands."""
+"""Confirmation, keyboard and visual acceptance for shared CAD dialogs."""
+from pathlib import Path
+
 import pytest
 from playwright.sync_api import expect
 
@@ -78,15 +80,44 @@ def test_each_history_shortcut_moves_exactly_one_transaction(page):
 
 @pytest.mark.parametrize('theme', ['dark', 'light'])
 def test_dialog_square_controls_and_keyboard_focus_in_both_themes(page, theme):
-    page.evaluate('(theme) => localStorage.setItem("bendcore-theme", theme)', theme)
-    page.reload(wait_until='domcontentloaded')
-    page.locator('.environment-panel').wait_for()
+    # The page fixture clears the saved theme on every navigation. Switch via
+    # the UI and assert the live theme so both parameterizations test real CSS.
+    app = page.locator('.app')
+    if not app.evaluate('(el, theme) => el.classList.contains(theme)', theme):
+        page.get_by_title('Переключить тему', exact=True).click()
+    expect(page.locator(f'.app.{theme}')).to_be_visible()
+    page.locator('.multi-view-tools').get_by_role('button', name='1', exact=True).click()
     dialog = open_box(page)
     assert dialog.evaluate('(el) => getComputedStyle(el).borderRadius') == '0px'
     assert dialog.locator('input, button').evaluate_all('(elements) => elements.every(el => getComputedStyle(el).borderRadius === "0px")')
+    assert dialog.locator('.bc-parameter label svg').count() == 3
+    assert dialog.locator('.bc-parameter-unit').all_text_contents() == ['мм'] * 3
+    assert dialog.evaluate(r'''(el, theme) => {
+        const [r, g, b] = getComputedStyle(el).backgroundColor.match(/[\\d.]+/g).map(Number);
+        const linear = channel => {
+            const s = channel / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        };
+        const luminance = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+        const background = luminance([r, g, b]);
+        const foreground = luminance(getComputedStyle(el).color.match(/[\\d.]+/g).map(Number));
+        return (theme === 'dark' ? background < 0.2 : background > 0.7)
+            && (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05) >= 4.5;
+    }''', theme)
     assert dialog.evaluate('(el) => el.contains(document.activeElement)')
     for _ in range(10):
         page.keyboard.press('Tab')
         assert dialog.evaluate('(el) => el.contains(document.activeElement)')
+
+    snapshots = Path('test-results/dialog-snapshots')
+    dialog.screenshot(path=snapshots / f'box-{theme}.png', animations='disabled', caret='hide')
+    width = dialog.get_by_label('Ширина', exact=True)
+    width.fill('-1')
+    expect(width).to_have_attribute('aria-invalid', 'true')
+    expect(dialog.get_by_role('alert')).to_be_visible()
+    expect(dialog.get_by_role('button', name='ОК', exact=True)).to_be_disabled()
+    dialog.screenshot(path=snapshots / f'box-{theme}-invalid.png', animations='disabled', caret='hide')
+
     page.keyboard.press('Escape')
     expect(dialog).not_to_be_visible()
+    expect(page.locator('.command-search input')).to_be_focused()
