@@ -13,7 +13,7 @@ export function PrimitiveDialog({kind,onConfirm,onCancel}:{kind:CommandKind;onCo
  const errors=validateCommandDraft(parsed);const invalid=errors.length>0||Object.values(fieldErrors).some(Boolean);
  return <Dialog open title={titles[kind]} onCancel={onCancel} onConfirm={()=>{if(!invalid)onConfirm(parsed)}} confirmDisabled={invalid}>
   <p>Параметры демонстрационного примитива. Точное CAD-ядро и предпросмотр не поддерживаются.</p>
-  {kind==='pipe'&&<p>Труба отображается сплошным цилиндром; толщина стенки проверяется, но не сохраняется и не отображается.</p>}
+  {kind==='pipe'&&<p>Внутренний и внешний радиусы управляют толщиной стенки трубы.</p>}
   {draft.parameters.map(p=><ParameterField key={p.name} label={labels[p.name]} icon="length" value={values[p.name]} onChange={value=>setValues(v=>({...v,[p.name]:value}))} unit="мм" error={fieldErrors[p.name]} help="Положительный размер демонстрационной геометрии" />)}
   {kind==='pipe'&&Number(values.innerRadius)>=Number(values.outerRadius)&&<p role="alert">Внутренний радиус должен быть меньше внешнего.</p>}
  </Dialog>;
