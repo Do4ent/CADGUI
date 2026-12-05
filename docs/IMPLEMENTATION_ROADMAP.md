@@ -33,7 +33,8 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Exit: reopening preserves content; cancel protects unsaved changes; invalid files report errors.
 
 ### P0-04 — Selection and visibility [IMPLEMENTED; ACCEPTANCE PARTIAL]
-- PR #7 integrates multiselection and undoable set actions; viewport drag-box hit testing and browser coverage remain outstanding.
+- PR #7 integrates multiselection and undoable set actions. The viewport toolbar provides window and crossing box selection for visible prototype components using their projected bounds. Shift adds hits and Ctrl/Cmd toggles them. Browser coverage exercises viewport/tree synchronization and grouped visibility undo.
+- Exact BRep body/face selection remains a separate single-selection workflow.
 - Ctrl/Shift multi-select, 3D/tree synchronization, box selection, isolate/show/hide on sets.
 - Exit: deterministic selection and undoable visibility operations, including E2E tests.
 
