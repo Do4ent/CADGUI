@@ -243,6 +243,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #94](https://github.com/Do4ent/CADGUI/pull/94), head `a18769d`. Production build, 83 local suites, four targeted Chromium scenarios and final mid-queue Undo check passed. [Full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47423335721) attempt 1 failed on the existing final native JSON download assertion (248 browser scenarios passed). Attempt 2 passed on the same head. PR #94 merged as `3327823`.
 - Queue eligible rows in the displayed order and place one marker per paper click. Verify same-table links, separate Undo steps and cancellation of remaining placements.
 
+
+## Skipping a row during sequential BOM placement
+
+- Started from `3327823`, merged after successful PR CI. The subsequent [main CI](https://github.com/Do4ent/CADGUI/actions/runs/47429773255) failed during the browser step and has been rerun.
+- Skip a queued row without editing the drawing, continue to the next row and terminate after skipping the last. Verify focus, mixed skip/place Undo and no-op history.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
