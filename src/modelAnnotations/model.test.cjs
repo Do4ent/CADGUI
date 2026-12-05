@@ -1,5 +1,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),ts=require('typescript');
-const exportsCore={};const js=ts.transpileModule(fs.readFileSync(path.join(__dirname,'model.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInNewContext(js,{exports:exportsCore});const m=exportsCore;
+function load(filename){
+ const exports={};
+ const js=ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ vm.runInNewContext(js,{exports,require:id=>id.startsWith('.')?load(path.resolve(path.dirname(filename),id+'.ts')):require(id)});
+ return exports;
+}
+const m=load(path.join(__dirname,'model.ts'));
 const clone=value=>JSON.parse(JSON.stringify(value));let checks=0;
 const equal=(a,b)=>{checks++;assert.deepEqual(clone(a),clone(b));},throws=(fn,pattern)=>{checks++;assert.throws(fn,pattern);},ok=(value)=>{checks++;assert.ok(value);};
 let state=m.createModelAnnotationState();equal(state,{version:1,annotations:[]});const world=m.createModelAnnotation('world');equal(world,{id:'world',text:'Примечание',anchor:{kind:'world',point:[0,0,0]},offset:[1,1,0],orientation:'screen',fontSize:0.4,color:'#176b9c',visible:true,leader:true});
@@ -7,6 +13,12 @@ const component=m.createModelAnnotation('component-note','part-1');equal(compone
 state=m.upsertModelAnnotation(created,world);const before=JSON.stringify(state),changed=clone(state.annotations[0]);changed.text='Примечание 2\nКириллица / 日本語 / 😀';changed.offset=[2,3,4];const edited=m.upsertModelAnnotation(state,changed);equal(JSON.stringify(state),before);equal(edited.annotations.length,2);equal(edited.annotations[0].text,changed.text);equal(edited.annotations[0].offset,[2,3,4]);
 const restored=m.validateModelAnnotationState(JSON.parse(JSON.stringify(edited)));equal(restored,edited);restored.annotations[0].anchor.point[0]=999;restored.annotations[0].offset[0]=999;equal(edited.annotations[0].anchor.point,[0,0,0]);equal(edited.annotations[0].offset,[2,3,4]);
 equal(m.resolveModelAnnotation(world,[]),{status:'visible',anchor:[0,0,0],position:[1,1,0]});const source=[{id:'part-1',name:'Деталь',pos:[10,20,30],visible:true}];let note=m.createModelAnnotation('local','part-1');note.anchor.point=[1,2,3];note.offset=[4,5,6];let position=m.resolveModelAnnotation(note,source);equal(position,{status:'visible',anchor:[11,22,33],position:[15,27,39]});equal(source[0].pos,[10,20,30]);source[0].pos=[100,200,300];equal(m.resolveModelAnnotation(note,source),{status:'visible',anchor:[101,202,303],position:[105,207,309]});equal(note.anchor.point,[1,2,3]);position.anchor[0]=-5;position.position[0]=-5;equal(note.anchor.point,[1,2,3]);
+source[0].rotation=[20,45,75];
+const {Euler,Vector3}=require('three');
+const angles=source[0].rotation.map(angle=>angle*Math.PI/180);
+const rotated=new Vector3(...note.anchor.point).applyEuler(new Euler(...angles,'XYZ')).add(new Vector3(...source[0].pos));
+equal(m.resolveModelAnnotation(note,source),{status:'visible',anchor:rotated.toArray(),position:rotated.add(new Vector3(...note.offset)).toArray()});
+delete source[0].rotation;
 source[0].visible=false;equal(m.resolveModelAnnotation(note,source).status,'hidden');source[0].visible=true;note.visible=false;equal(m.resolveModelAnnotation(note,source).status,'hidden');equal(m.resolveModelAnnotation(note,[]),{status:'missing',anchor:null,position:null});note.visible=true;equal(m.resolveModelAnnotation(note,[]).status,'missing');world.visible=false;equal(m.resolveModelAnnotation(world,[]).status,'hidden');world.visible=true;
 const deleted=m.removeModelAnnotations(edited,['component-note','component-note','absent']);equal(deleted.annotations.map(item=>item.id),['world']);equal(edited.annotations.length,2);const unchanged=m.removeModelAnnotations(edited,[]);unchanged.annotations[0].text='Отдельный результат';equal(edited.annotations[0].text,changed.text);
 for(const invalid of [null,[],{},42,{version:2,annotations:[]},{version:1,annotations:'notes'},{version:1,annotations:[],unknown:true}])throws(()=>m.validateModelAnnotationState(invalid));

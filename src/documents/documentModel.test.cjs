@@ -16,6 +16,15 @@ const {createDocument, validateDocument, parseDocument, serializeDocument} = exp
 const plain = value => JSON.parse(JSON.stringify(value));
 const item = {id:'a', name:'Box', kind:'box', pos:[0,1,-2], size:[1,2,3], color:'#123abc', visible:true, group:'Parts'};
 const document = {...createDocument('doc', 'Example'), items:[item]};
+assert.equal(Object.hasOwn(parseDocument(serializeDocument(document)).items[0],'rotation'),false);
+const rotatedItem={...item,rotation:[-360,0,45.5]};
+const rotatedDocument={...document,items:[rotatedItem]};
+assert.deepEqual(plain(parseDocument(serializeDocument(rotatedDocument))).items,[rotatedItem]);
+const checkedRotation=validateDocument(rotatedDocument).items[0].rotation;
+assert.notEqual(checkedRotation,rotatedItem.rotation);
+for(const rotation of [null,[0,0],[0,0,0,0],[NaN,0,0],[0,Infinity,0],[0,0,'10'],[-361,0,0],Array(3)]){
+ assert.throws(()=>validateDocument({...document,items:[{...item,rotation}]}),/Malformed document component/);
+}
 const sourceBody = {id:'assembly-source',name:'Assembly body',brep:'CASCADE Topology V1 test',color:'#456789',visible:true};
 const occurrence = {id:'occurrence',sourceBodyId:sourceBody.id,name:'Instance',position:[1,2,3],rotation:[0,0,45]};
 const assemblyDocument = {...document,exactModel:{...document.exactModel,bodies:[sourceBody]},assemblyInstances:[occurrence]};

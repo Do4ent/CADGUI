@@ -1,5 +1,6 @@
-/** Stage A annotations are visual 3D notes. Component references follow translation
- * only; these records are not semantic GD&T, topology references or certified PMI. */
+import {rotatePrototypePoint,type PrototypeRotation} from '../documents/prototypeRotation';
+
+/** Visual 3D notes with world or component-local anchors. */
 export type Vec3 = [number,number,number];
 export type ModelAnnotation = {
  id:string;
@@ -13,7 +14,7 @@ export type ModelAnnotation = {
  leader:boolean;
 };
 export type ModelAnnotationState = {version:1;annotations:ModelAnnotation[]};
-export type ModelAnnotationItem = {id:string;name:string;pos:Vec3;visible:boolean};
+export type ModelAnnotationItem = {id:string;name:string;pos:Vec3;rotation?:PrototypeRotation;visible:boolean};
 export type ResolvedModelAnnotation = {status:'visible'|'hidden'|'missing';anchor:Vec3|null;position:Vec3|null};
 
 export const MODEL_ANNOTATION_SCHEMA_VERSION=1 as const;
@@ -72,7 +73,7 @@ export function resolveModelAnnotation(annotation:ModelAnnotation,items:readonly
   const componentId=parsed.anchor.componentId,matches=items.filter(item=>item.id===componentId);
   if(!matches.length)return {status:'missing',anchor:null,position:null};
   if(matches.length>1)return invalid('modelAnnotation.anchor.componentId','неоднозначный идентификатор компонента');
-  const item=matches[0];anchor=sum(vector(item.pos,'component.pos'),anchor,'modelAnnotation.anchor.worldPoint');
+  const item=matches[0];anchor=sum(vector(item.pos,'component.pos'),rotatePrototypePoint(anchor,item.rotation),'modelAnnotation.anchor.worldPoint');
   const position=sum(anchor,parsed.offset,'modelAnnotation.position');
   if(!parsed.visible||!boolean(item.visible,'component.visible'))return {status:'hidden',anchor,position};
   return {status:'visible',anchor,position};
