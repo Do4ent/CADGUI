@@ -1,4 +1,4 @@
-import {ChartNoAxesColumn,Link2,ListChecks,MapPinPlus,TableProperties} from 'lucide-react';
+import {ChartNoAxesColumn,Link2,ListChecks,MapPinPlus,SkipForward,TableProperties} from 'lucide-react';
 import {AssemblyDrawingViewDialog} from './AssemblyDrawingViewDialog';
 import {assemblyViewEdgeMode,buildAssemblyDrawingView,type AssemblyDrawingSource} from './assemblyDrawingView';
 import type {AssemblyViewEdgeMode,AssemblyViewOrientation} from './assemblyViewProjection';
@@ -166,12 +166,27 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    setBomRefresh(undefined);
   }catch(error){fail(error);setBomRefresh(undefined);}
  };
+ const focusDrawingSheet=()=>requestAnimationFrame(()=>
+  root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]')?.focus({preventScroll:true}));
+ const advanceBomSequence=(placement:BomPlacement,expectedDrawing?:string)=>{
+  const sequence=placement.sequence;
+  const nextRow=sequence?.rows[sequence.index+1];
+  setBomBalloonPlacement(sequence&&nextRow?{
+   ...placement,reference:{...placement.reference,sourceBodyId:nextRow.sourceBodyId},
+   sequence:{...sequence,index:sequence.index+1,expectedDrawing},
+  }:undefined);
+ };
+ const skipBomSequenceRow=()=>{
+  if(!activeBomPlacement||!activeBomSequence||busy||activeBomSequence.expectedDrawing||activeBomSequence.document!==doc)return;
+  advanceBomSequence(activeBomPlacement);
+  focusDrawingSheet();
+ };
  const beginBomBalloonPlacement=(reference:NonNullable<DrawingEntity['bomPosition']>,sequence?:BomPlacementSequence)=>{
   if(busy||activeBomPlacement||activeEdgePlacement)return false;
   if(!resolveDrawingBomRow(sheet,reference)){fail('Строка спецификации недоступна на текущем листе');return false;}
   setError('');
   setBomBalloonPlacement({reference,sheetId:sheet.id,sequence});
-  requestAnimationFrame(()=>root.current?.querySelector<SVGSVGElement>('svg[data-drawing-sheet]')?.focus({preventScroll:true}));
+  focusDrawingSheet();
   return true;
  };
  const placeBomBalloon=(point:Point2)=>{
@@ -186,11 +201,7 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    const next=cloneDrawing(doc);
    activeDrawingSheet(next).entities.push(entity);
    commit(next,'Добавлена позиция спецификации',[entity.id]);
-   const nextRow=sequence?.rows[sequence.index+1];
-   setBomBalloonPlacement(sequence&&nextRow?{
-    ...activeBomPlacement,reference:{...reference,sourceBodyId:nextRow.sourceBodyId},
-    sequence:{...sequence,index:sequence.index+1,expectedDrawing:JSON.stringify(next)},
-   }:undefined);
+   advanceBomSequence(activeBomPlacement,sequence?JSON.stringify(next):undefined);
   }catch(error){fail(error);setBomBalloonPlacement(undefined);}
  };
  const beginEdgeRelink=(dimensionId:string,targetSheet:DrawingSheetModel)=>{
@@ -502,7 +513,10 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    <>Обработка… {Math.round(progress*100)}% <button onClick={()=>controller.current?.abort()}>Отменить распознавание</button></>}</div>}
   {activeBomPlacement&&<div role="status">Укажите точку выноски на листе
    {activeBomSequence&&activeBomSequenceRow&&<span> · Позиция {activeBomSequenceRow.position} · {activeBomSequence.index+1} из {activeBomSequence.rows.length}
-    {activeBomSequenceRow.partName&&` · ${activeBomSequenceRow.partName}`}</span>} <button type="button" onClick={()=>setBomBalloonPlacement(undefined)}>Отменить размещение</button></div>}
+    {activeBomSequenceRow.partName&&` · ${activeBomSequenceRow.partName}`}</span>} {activeBomSequence&&<button type="button" className="drawing-bom-sequence-skip"
+    aria-label="Пропустить текущую строку" title="Пропустить текущую строку"
+    disabled={busy||!!activeBomSequence.expectedDrawing||activeBomSequence.document!==doc}
+    onClick={skipBomSequenceRow}><SkipForward size={14} aria-hidden="true"/></button>} <button type="button" onClick={()=>setBomBalloonPlacement(undefined)}>Отменить размещение</button></div>}
   {activeEdgePlacement&&<div role="status">{activeEdgePlacement.mode==='relink'?'Укажите новое видимое ребро':activeEdgePlacement.reference?'Укажите положение размерной линии':'Укажите видимое ребро вида сборки'} <button type="button" onClick={()=>{setEdgePlacement(undefined);setError('');}}>{activeEdgePlacement.mode==='relink'?'Отменить перепривязку':'Отменить размещение'}</button></div>}
   <DrawingSheet placementEdge={activeEdgePlacement?.mode==='create'?activeEdgePlacement.points:undefined} onPlace={activeEdgePlacement?placeEdgeDimension:activeBomPlacement?placeBomBalloon:undefined} document={doc} context={context} selection={selection} onSelect={onSelect} onChange={(next,label)=>{try{commit(next,label)}catch(e){fail(e)}}} onEdit={id=>{const entity=sheet.entities.find(e=>e.id===id);if(entity){if(entity.assemblyView){if(canProject&&!busy&&!entity.locked)setAssemblyViewDialog({existing:entity});return;}if(entity.bomPosition){setStatus('Позиция связана со строкой спецификации');return;}if(entity.dimension||entity.annotation?.type==='dimension')openDimension(entity.id);else if(entity.kind==='geometry')setGeometryEdit(cloneDrawing(entity));else openEditor('TXT-003',entity)}}} zoom={zoom}/>
   <div role="status" className="drawing-status">{status} · Компоновка и метрики шрифтов приближённые; точное CAD-ядро не подключено.</div>
