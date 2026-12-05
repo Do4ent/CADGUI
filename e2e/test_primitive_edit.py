@@ -12,6 +12,7 @@ from test_regression import browser, page, items
     ('pipe', 'Добавить трубу', 'Внешний диаметр'),
 ])
 def test_edit_dimensions_and_translation_confirm_cancel_undo(page, kind, create_label, dimension_label):
+    page.locator('.multi-view-tools').get_by_role('button', name='1', exact=True).click()
     search = page.locator('.command-search input')
     search.fill(create_label)
     search.press('Enter')
