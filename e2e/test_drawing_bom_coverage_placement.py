@@ -85,9 +85,11 @@ def test_place_exact_bom_row_from_coverage_report(page, tmp_path):
     open_report(second_id)
     filter_missing.check()
     assert download_report('bom-placement-before.csv') == [header, shaft, uncovered_flange, ring, nut]
+    skip = page.get_by_role('button', name='Пропустить текущую строку', exact=True)
     start_flange.click()
     expect(dialog).not_to_be_visible()
     expect(placement_prompt).to_be_visible()
+    expect(skip).not_to_be_visible()
     expect(sheet(page)).to_be_focused()
     page.keyboard.press("Escape")
     expect(placement_prompt).not_to_be_visible()
@@ -189,3 +191,51 @@ def test_place_exact_bom_row_from_coverage_report(page, tmp_path):
     expect(balloons).to_have_count(0)
     expect(undo).to_be_disabled()
     assert save_document(page, tmp_path, 'bom-coverage-place-undone.json')['drawing'] == drawing
+
+
+    def start_uncovered_sequence():
+        open_report(second_id)
+        start_sequence.click()
+        expect(dialog).not_to_be_visible()
+        expect(sheet(page)).to_be_focused()
+
+    def expect_step(position, part_name):
+        expect(page.get_by_text(
+            f'Позиция {position} · {position} из 4 · {part_name}', exact=False,
+        )).to_be_visible()
+        expect(skip).to_be_enabled()
+
+    start_uncovered_sequence()
+    for position, part_name in enumerate(['Вал', 'Фланец', 'Кольцо', 'Гайка'], start=1):
+        expect_step(position, part_name)
+        skip.click()
+        expect(sheet(page)).to_be_focused()
+        expect(balloons).to_have_count(0)
+        expect(undo).to_be_disabled()
+    expect(placement_prompt).not_to_be_visible()
+    place_at([138, 72])
+    expect(balloons).to_have_count(0)
+    assert save_document(page, tmp_path, 'bom-coverage-all-skipped.json')['drawing'] == drawing
+
+    start_uncovered_sequence()
+    expect_step(1, 'Вал')
+    skip.press('Enter')
+    expect(sheet(page)).to_be_focused()
+    expect_step(2, 'Фланец')
+    place_at([138, 72])
+    expect(balloons).to_have_text(['2'])
+    expect_step(3, 'Кольцо')
+    skip.click()
+    expect(sheet(page)).to_be_focused()
+    expect_step(4, 'Гайка')
+    skip.click()
+    expect(sheet(page)).to_be_focused()
+    expect(placement_prompt).not_to_be_visible()
+    skipped = save_document(page, tmp_path, 'bom-coverage-skip-and-place.json')['drawing']
+    active = next(item for item in skipped['sheets'] if item['id'] == skipped['activeSheetId'])
+    (balloon,) = [entity for entity in active['entities'] if entity.get('bomPosition')]
+    assert balloon['bomPosition'] == {'tableId': second_id, 'sourceBodyId': 'flange'}
+    undo.click()
+    expect(balloons).to_have_count(0)
+    expect(undo).to_be_disabled()
+    assert save_document(page, tmp_path, 'bom-coverage-skip-undone.json')['drawing'] == drawing
