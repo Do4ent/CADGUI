@@ -52,7 +52,10 @@ def test_invalid_import_preserves_active_content(page):
     before = items(page)
     count = tabs(page).get_by_role('tab').count()
     import_json(page, {'format': 'bendcore-demo-v1', 'items': [{'id': 'broken', 'name': 'broken'}]})
-    expect(page.get_by_role('alert')).to_be_visible()
+    # File reading and error rendering happen asynchronously.
+    alert = page.get_by_role('alert')
+    expect(alert).to_be_visible(timeout=15000)
+    expect(alert).to_contain_text('Ошибка открытия JSON: Malformed document component')
     assert items(page) == before
     expect(tabs(page).get_by_role('tab')).to_have_count(count)
 

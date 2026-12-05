@@ -27,8 +27,8 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Apply square corners and consistent design tokens without disrupting existing docking/ribbon.
 - Exit: accessible keyboard behavior, unit tests and visual snapshots in both themes.
 
-### P0-03 — Document lifecycle [IMPLEMENTED; UNDER REVIEW]
-- PR #8 implements tabs, schema validation/migration, dirty guards and recovery. Six module/static suites, production build and 32 browser tests passed locally; current-head CI and review are required before integration.
+### P0-03 — Document lifecycle [VERIFIED COMPLETE]
+- [PR #8](https://github.com/Do4ent/CADGUI/pull/8) integrated tabs, schema validation and migration, dirty guards and recovery. Verified on main `e99e9a3` by [CI 47507884289](https://github.com/Do4ent/CADGUI/actions/runs/47507884289).
 - New/open/save/export document, multiple document tabs, dirty-state warnings, explicit JSON schema versioning and migration.
 - Exit: reopening preserves content; cancel protects unsaved changes; invalid files report errors.
 
