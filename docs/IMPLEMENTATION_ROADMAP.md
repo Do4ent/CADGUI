@@ -32,9 +32,10 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - New/open/save/export document, multiple document tabs, dirty-state warnings, explicit JSON schema versioning and migration.
 - Exit: reopening preserves content; cancel protects unsaved changes; invalid files report errors.
 
-### P0-04 — Selection and visibility [IMPLEMENTED; ACCEPTANCE PARTIAL]
+### P0-04 — Selection and visibility [VERIFIED COMPLETE]
 - PR #7 integrates multiselection and undoable set actions. The viewport toolbar provides window and crossing box selection for visible prototype components using their projected bounds. Shift adds hits and Ctrl/Cmd toggles them. Browser coverage exercises viewport/tree synchronization and grouped visibility undo.
 - Exact BRep body/face selection remains a separate single-selection workflow.
+- [PR #98](https://github.com/Do4ent/CADGUI/pull/98) completed the prototype viewport acceptance. Focused geometry, production build, all 84 local suites and [full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47536261366) passed on `ca5c694` before merge.
 - Ctrl/Shift multi-select, 3D/tree synchronization, box selection, isolate/show/hide on sets.
 - Exit: deterministic selection and undoable visibility operations, including E2E tests.
 
