@@ -55,6 +55,11 @@ def test_edit_dimensions_and_translation_confirm_cancel_undo(page, kind, create_
         'size': [5.5, original['size'][1], original['size'][2] if kind == 'box' else 5.5],
     }
 
+    opener.click()
+    confirm.click()
+    expect(editor).not_to_be_visible()
+    assert items(page)[-1] == edited
+
     page.keyboard.press('Control+z')
     assert items(page)[-1] == original
     page.keyboard.press('Control+y')
