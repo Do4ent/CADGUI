@@ -1,3 +1,4 @@
+import {isPrototypeRotation,type PrototypeRotation} from './prototypeRotation';
 import {assertAssemblyPlanarFaceSource} from './assemblyFaceReferences';
 import {validateAssemblyMates,type AssemblyMate} from './assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
@@ -13,6 +14,7 @@ export const DOCUMENT_SCHEMA_VERSION = 27;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
+  rotation?: PrototypeRotation;
   color: string; visible: boolean; group: string;
 };
 export type CadDocument = {schemaVersion: typeof DOCUMENT_SCHEMA_VERSION; assemblyGroups?: AssemblyGroup[]; assemblyFixedMates?: AssemblyMate[]; assemblyInstances?: AssemblyInstance[]; sketchModel: SketchModelState; exactModel: ExactModelState; modelAnnotations: ModelAnnotationState; drawing: DrawingDocument; id: string; name: string; items: CadItem[]; modifiedAt: string};
@@ -26,11 +28,11 @@ export function validateItems(value: unknown): CadItem[] {
   for (const item of value) {
     if (!record(item) || !text(item.id) || !text(item.name) || typeof item.kind !== 'string' || !['box', 'cylinder', 'shaft', 'gear', 'pipe'].includes(item.kind) ||
         !vector(item.pos) || !vector(item.size, true) || typeof item.color !== 'string' || !/^#[\da-f]{6}$/i.test(item.color) ||
-        typeof item.visible !== 'boolean' || typeof item.group !== 'string') throw new Error('Malformed document component');
+        (item.rotation !== undefined && !isPrototypeRotation(item.rotation)) || typeof item.visible !== 'boolean' || typeof item.group !== 'string') throw new Error('Malformed document component');
     if (ids.has(item.id)) throw new Error('Duplicate document component id: ' + item.id);
     ids.add(item.id);
   }
-  return value.map(item => ({...item, pos: [...item.pos], size: [...item.size]})) as CadItem[];
+  return value.map(item => ({...item, pos: [...item.pos], size: [...item.size], ...(item.rotation !== undefined ? {rotation: [...item.rotation]} : {})})) as CadItem[];
 }
 /** Missing components remain repairable; arithmetic overflow never enters autosave. */
 export function validateSceneAnnotationReferences(items:readonly CadItem[],state:ModelAnnotationState):void {

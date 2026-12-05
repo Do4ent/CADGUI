@@ -11,7 +11,7 @@ from test_regression import browser, page, items
     ('cylinder', 'Добавить цилиндр', 'Диаметр'),
     ('pipe', 'Добавить трубу', 'Внешний диаметр'),
 ])
-def test_edit_dimensions_and_translation_confirm_cancel_undo(page, kind, create_label, dimension_label):
+def test_edit_dimensions_translation_and_rotation_confirm_cancel_undo(page, kind, create_label, dimension_label):
     page.locator('.multi-view-tools').get_by_role('button', name='1', exact=True).click()
     search = page.locator('.command-search input')
     search.fill(create_label)
@@ -29,6 +29,7 @@ def test_edit_dimensions_and_translation_confirm_cancel_undo(page, kind, create_
     editor = page.get_by_role('dialog', name='Параметры компонента', exact=True)
     width = editor.get_by_label(dimension_label, exact=True)
     x = editor.get_by_label('Положение X', exact=True)
+    angle = editor.get_by_label('Поворот Z', exact=True)
     confirm = editor.get_by_role('button', name='ОК', exact=True)
     expect(width).to_have_value(str(original['size'][0]))
     width.fill('0')
@@ -37,6 +38,9 @@ def test_edit_dimensions_and_translation_confirm_cancel_undo(page, kind, create_
     x.fill('1e999')
     expect(confirm).to_be_disabled()
     x.fill('-2.25')
+    angle.fill('361')
+    expect(confirm).to_be_disabled()
+    angle.fill('90')
     expect(confirm).to_be_enabled()
     assert items(page)[-1] == original
     page.keyboard.press('Escape')
@@ -47,11 +51,13 @@ def test_edit_dimensions_and_translation_confirm_cancel_undo(page, kind, create_
     opener.click()
     width.fill('5.5')
     x.fill('-2.25')
+    angle.fill('90')
     confirm.click()
     expect(editor).not_to_be_visible()
     edited = items(page)[-1]
     assert edited == {
         **original,
+        'rotation': [0, 0, 90],
         'pos': [-2.25, *original['pos'][1:]],
         'size': [5.5, original['size'][1], original['size'][2] if kind == 'box' else 5.5],
     }
@@ -65,3 +71,11 @@ def test_edit_dimensions_and_translation_confirm_cancel_undo(page, kind, create_
     assert items(page)[-1] == original
     page.keyboard.press('Control+y')
     assert items(page)[-1] == edited
+
+    page.reload()
+    page.locator('.multi-view-tools').get_by_role('button', name='1', exact=True).click()
+    component_id = edited['id']
+    page.locator(f'[data-tree-id="{component_id}"]').click()
+    assert items(page)[-1] == edited
+    opener.click()
+    expect(angle).to_have_value('90')
