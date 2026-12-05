@@ -66,3 +66,48 @@ def test_duplicate_and_delete_apply_to_entire_selection(page):
     page.keyboard.press('Control+z')
     page.wait_for_function('(n) => JSON.parse(localStorage.getItem("bendcore-items")).length === n', arg=len(before) + 2)
     assert copies.issubset({x['id'] for x in items(page)})
+
+
+def test_viewport_box_updates_tree_and_hide_is_one_history_step(page):
+    viewport = page.locator('.cad-view-section').first
+    tool = viewport.get_by_role('button', name='Рамочное выделение')
+    surface = viewport.get_by_role('group', name='Область рамочного выделения')
+    tool.click()
+    expect(tool).to_have_attribute('aria-pressed', 'true')
+    page.keyboard.press('Escape')
+    expect(surface).to_have_count(0)
+    expect(tool).to_be_focused()
+
+    def drag_across_view(modifier=None):
+        tool.click()
+        bounds = surface.bounding_box()
+        assert bounds is not None
+        page.mouse.move(bounds['x'] + bounds['width'] - 3, bounds['y'] + 3)
+        if modifier:
+            page.keyboard.down(modifier)
+        page.mouse.down()
+        if modifier:
+            page.keyboard.up(modifier)
+        page.mouse.move(bounds['x'] + 3, bounds['y'] + bounds['height'] - 3, steps=6)
+        expect(surface.locator('.viewport-box-selection-rect')).to_have_class(
+            'viewport-box-selection-rect crossing'
+        )
+        page.mouse.up()
+        expect(surface).to_have_count(0)
+
+    drag_across_view()
+    before = items(page)
+    all_ids = {part['id'] for part in before}
+    assert set(selected(page)) == all_ids
+    drag_across_view('Control')
+    assert selected(page) == []
+    row(page, 'body').click()
+    drag_across_view('Shift')
+    assert set(selected(page)) == all_ids
+    command(page, 'Скрыть')
+    page.wait_for_function('() => JSON.parse(localStorage.getItem("bendcore-items")).every(x => !x.visible)')
+    drag_across_view()
+    assert selected(page) == []
+    page.keyboard.press('Control+z')
+    page.wait_for_function('() => JSON.parse(localStorage.getItem("bendcore-items")).every(x => x.visible)')
+    assert items(page) == before
