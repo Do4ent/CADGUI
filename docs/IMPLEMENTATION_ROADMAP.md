@@ -21,8 +21,8 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Repair failing browser tests and rerun CI.
 - Exit: npm test, TypeScript/Vite build and browser tests pass on the same commit.
 
-### P0-02 — Shared dialog and technical icon system [IMPLEMENTED; ACCEPTANCE PARTIAL]
-- PR #6 implements reusable dialogs/fields/icons and primitive command integration; theme visual snapshots remain outstanding.
+### P0-02 — Shared dialog and technical icon system [VERIFIED COMPLETE]
+- PR #6 implements reusable dialogs, fields and technical icons for primitive commands. PR #96 verifies keyboard operation and captures reviewed normal and invalid dialog states in both themes. Browser assertions enforce a 4.5:1 minimum contrast ratio for normal and inline error text.
 - Add reusable typed dialog, parameter field, icon mapping and form validation components.
 - Apply square corners and consistent design tokens without disrupting existing docking/ribbon.
 - Exit: accessible keyboard behavior, unit tests and visual snapshots in both themes.
