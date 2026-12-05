@@ -251,6 +251,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Fixed head `1dc4366` defers revocation of the native JSON blob URL to allow the browser to start downloading. [Full PR CI retry](https://github.com/Do4ent/CADGUI/actions/runs/47506298045) passed on the exact head. PR #95 merged as `e99e9a3`. Exact build, 83 local suites and 12 bundled Chromium checks passed, including four repeats of the coverage save case.
 - Skip a queued row without editing the drawing, continue to the next row and terminate after skipping the last. Verify focus, mixed skip/place Undo and no-op history.
 
+
+## Closing partially accepted roadmap packages
+
+- Started from `e99e9a3` after [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47507884289).
+- P0-02: complete both-theme visual acceptance for shared dialogs. P0-04: implement and accept viewport drag-box selection. P0-05: verify actual documented edit/transform workflows and address remaining gaps.
+- Audit P0-03 document lifecycle and P1-06 feature history against the current tree. Keep shared entrypoint edits in distinct regions. Require full CI on each integrated head before marking a roadmap package closed.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
