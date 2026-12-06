@@ -25,7 +25,7 @@ dimension.dimension = {...defaultDimensionDefinition('aligned'),
 activeDrawingSheet(drawing).entities.push(view,dimension);
 assert.throws(()=>validateDocument({...native,schemaVersion:26}),/схему 27/);
 const migrated = parseDocument(serializeDocument(native));
-assert.equal(migrated.schemaVersion,27);
+assert.equal(migrated.schemaVersion,28);
 const [restoredView,restoredDimension] = activeDrawingSheet(migrated.drawing).entities;
 const measurement=evaluateDimension(restoredDimension.dimension,migrated.drawing);
 assert.equal(measurement.value,10);

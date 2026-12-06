@@ -52,5 +52,40 @@ try{
  ]};
  eq(planSiblingFeatureMove(directDependency,'cut',-1),null);
  eq(planSiblingFeatureMove(directDependency,'common',1),null);
+ const graph=load('cutGraph.ts');
+ const union={id:'union',bodyId:'union-result',aBodyId:'a',bBodyId:'b'};
+ const mixed={...disjointState,fusions:[union]};
+ const order=source=>graph.orderedSketchBodyFeatures(source).map(node=>node.feature.id);
+ eq(order(mixed),['union','common','cut']);
+ const mixedPlan=planSiblingFeatureMove(mixed,'common',-1);
+ ok(mixedPlan);
+ eq(order(mixedPlan),['common','union','cut']);
+ eq(mixedPlan.derivedFeatureOrder,['common','union','cut']);
+ eq(mixedPlan.bodyBooleans,mixed.bodyBooleans);
+ const mixedCalls=[];
+ const mixedModel=await rebuildSketchBodies(mixedPlan,disjointBase,async request=>{
+  mixedCalls.push(request.kind);
+  return run(request);
+ });
+ eq(mixedCalls,['common','fuse','cut']);
+ near(volume(mixedModel,'union-result'),12);
+ near(volume(mixedModel,'common-result'),4);
+ near(volume(mixedModel,'cut-result'),6);
+ const dependentUnion={...mixedPlan,fusions:[{...union,aBodyId:'common-result'}]};
+ eq(planSiblingFeatureMove(dependentUnion,'union',-1),null);
+ const retargeted={...mixedPlan,bodyBooleans:[{...mixed.bodyBooleans[0],aBodyId:'union-result'},mixed.bodyBooleans[1]]};
+ eq(graph.updateDerivedFeatureOrder(retargeted).derivedFeatureOrder,['union','common','cut']);
+ eq(graph.pruneDerivedCuts(mixedPlan,['common-result']).derivedFeatureOrder,['union','cut']);
+ const appended=graph.updateDerivedFeatureOrder({...mixedPlan,fusions:[
+  ...mixedPlan.fusions,{...union,id:'new-union',bodyId:'new-result'},
+ ]});
+ eq(appended.derivedFeatureOrder,['common','union','cut','new-union']);
+ const sameKindAfterMixed=planSiblingFeatureMove(appended,'new-union',-1);
+ ok(sameKindAfterMixed);
+ eq(order(sameKindAfterMixed),['common','union','new-union','cut']);
+ const adjacentBooleans={...mixedPlan,derivedFeatureOrder:['union','common','cut']};
+ const reorderedBooleans=planSiblingFeatureMove(adjacentBooleans,'cut',-1);
+ eq(reorderedBooleans.bodyBooleans.map(operation=>operation.id),['cut','common']);
+ eq(reorderedBooleans.derivedFeatureOrder,['union','cut','common']);
  const shifted={...base,bodies:[base.bodies[0],{...base.bodies[1],brep:run({op:'box',size:[2,2,2],origin:[.5,0,0]}).brep}]},updated=await rebuildSketchBodies(chain,shifted,executor);near(volume(updated,'common-result'),6);near(volume(updated,'after-result'),2);eq(kernel.shapeCount,0);console.log(`PASS: ${checks} native body common/cut analytic volumes, strict no-op rejection, fresh DAG targets and atomic rebuild checks`);
 }finally{kernel[Symbol.dispose]();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,5 +1,6 @@
 import {FeatureSuppressionControls} from './FeatureSuppressionControls';
 import {planSiblingFeatureMove} from './featureOrder';
+import {updateDerivedFeatureOrder} from './cutGraph';
 import {describeSuppressionBranch,planBranchSuppression,planBranchResume} from './suppressionBranch';
 import {getFeatureSuppressionEligibility,planFeatureSuppression,planFeatureResume} from './featureSuppression';
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -278,9 +279,9 @@ export function stageFusionDraft(state: SketchModelState, draft: SketchFusion) {
   const index = next.fusions.findIndex((f) => f.id === draft.id);
   if (index < 0) next.fusions.push(structuredClone(draft));
   else next.fusions[index] = structuredClone(draft);
-  return validateSketchModelState(next);
+  return validateSketchModelState(updateDerivedFeatureOrder(next));
 }
-export function stageBodyBooleanDraft(state:SketchModelState,draft:BodyBooleanFeature){const next=structuredClone(state);next.bodyBooleans??=[];const index=next.bodyBooleans.findIndex(f=>f.id===draft.id);if(index<0)next.bodyBooleans.push(structuredClone(draft));else next.bodyBooleans[index]=structuredClone(draft);return validateSketchModelState(next);}
+export function stageBodyBooleanDraft(state:SketchModelState,draft:BodyBooleanFeature){const next=structuredClone(state);next.bodyBooleans??=[];const index=next.bodyBooleans.findIndex(f=>f.id===draft.id);if(index<0)next.bodyBooleans.push(structuredClone(draft));else next.bodyBooleans[index]=structuredClone(draft);return validateSketchModelState(updateDerivedFeatureOrder(next));}
 export function stageBodyBooleanDeletion(state:SketchModelState,exact:ExactModelState,id:string){return stageOwnedFeatureRemoval(state,removeSketchBodyBoolean(state,id),exact);}
 export function availableFusionBodies(
   state: SketchModelState,
@@ -1127,7 +1128,7 @@ export function SketchPanel({
         const index = next.cuts.findIndex((c) => c.id === captured.draft.id);
         if (index < 0) next.cuts.push(captured.draft);
         else next.cuts[index] = captured.draft;
-        next = validateSketchModelState(next);
+        next = validateSketchModelState(updateDerivedFeatureOrder(next));
       } else if (captured.kind === "extrusion") {
         next = structuredClone(captured.base.state);
         const index = next.extrusions.findIndex(
@@ -1303,7 +1304,7 @@ export function SketchPanel({
         if(bodyId&&exactModel.bodies.some(body=>body.id===bodyId))onSelectBody(bodyId);
       }}/>
       {movableFeature&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
-        <p>Можно поменять местами соседние независимые операции одного типа.</p>
+        <p>Можно поменять местами соседние независимые вырезы, объединения и булевы операции.</p>
         <button type="button" disabled={!moveUp||busy||!!session} onClick={()=>setPendingMove({base:current.current,featureId:movableFeature.sourceId,direction:-1})}>Переместить раньше</button>
         <button type="button" disabled={!moveDown||busy||!!session} onClick={()=>setPendingMove({base:current.current,featureId:movableFeature.sourceId,direction:1})}>Переместить позже</button>
       </section>}

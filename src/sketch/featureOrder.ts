@@ -16,7 +16,7 @@ export function planSiblingFeatureMove(
   const neighborIndex = index + direction;
   const current = order[index];
   const neighbor = order[neighborIndex];
-  if (!current || !neighbor || current.kind !== neighbor.kind) return null;
+  if (!current || !neighbor) return null;
 
   const currentInputs = operands(current);
   const neighborInputs = operands(neighbor);
@@ -30,12 +30,15 @@ export function planSiblingFeatureMove(
     const second = features.find(feature => feature.id === neighbor.feature.id)!;
     return features.map(feature => feature === first ? second : feature === second ? first : feature);
   };
-  const next = current.kind === 'cut' ? {...state, cuts: swap(state.cuts ?? [])}
-    : current.kind === 'fusion' ? {...state, fusions: swap(state.fusions ?? [])}
-    : {...state, bodyBooleans: swap(state.bodyBooleans ?? [])};
   const expected = order.map(node => node.feature.id);
   [expected[index], expected[neighborIndex]] = [expected[neighborIndex], expected[index]];
-  return orderedSketchBodyFeatures(next).every((node, i) => node.feature.id === expected[i])
-    ? next
+  const next = current.kind !== neighbor.kind ? state
+    : current.kind === 'cut' ? {...state, cuts: swap(state.cuts ?? [])}
+    : current.kind === 'fusion' ? {...state, fusions: swap(state.fusions ?? [])}
+    : {...state, bodyBooleans: swap(state.bodyBooleans ?? [])};
+  const candidate = current.kind !== neighbor.kind || state.derivedFeatureOrder
+    ? {...next,derivedFeatureOrder:expected} : next;
+  return orderedSketchBodyFeatures(candidate).every((node, i) => node.feature.id === expected[i])
+    ? candidate
     : null;
 }

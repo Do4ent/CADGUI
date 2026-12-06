@@ -69,7 +69,7 @@ def test_assembly_view_hidden_edges_split_and_refresh(page, tmp_path):
     insert(False, 1)
     insert(True, 2)
     originals = save_document(page, tmp_path, 'occlusion-original.json')
-    assert originals['schemaVersion'] == 27
+    assert originals['schemaVersion'] == 28
     all_edges, filtered = [
         entity for current_sheet in originals['drawing']['sheets'] for entity in current_sheet['entities']
         if entity.get('assemblyView')
