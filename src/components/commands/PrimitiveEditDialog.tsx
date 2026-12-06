@@ -57,7 +57,7 @@ export function PrimitiveEditDialog({item,stale,onConfirm,onCancel}:{
    {labels.map((label,index)=><ParameterField key={label} label={label} icon="length"
     unit="мм" value={dimensions[index]} error={sizeErrors[index]}
     onChange={value=>setDimensions(previous=>previous.map((old,i)=>i===index?value:old))}/>)}
-   {pipe&&<ParameterField label="Внутренний радиус" icon="length" unit="мм" value={innerRadius}
+   {pipe&&<ParameterField label="Внутренний радиус" icon="length" unit="мм" value={innerRadius} required={hasBore}
     error={boreError} onChange={setInnerRadius}
     help={item.innerRadius===undefined?'Пустое значение сохраняет исходную форму.':undefined}/>}
   </fieldset>

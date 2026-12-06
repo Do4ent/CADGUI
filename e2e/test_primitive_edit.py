@@ -1,4 +1,4 @@
-"""Confirm validated prototype geometry and translation in one scene edit."""
+"""Confirm validated primitive size, position, rotation, and pipe bore in one edit."""
 
 import pytest
 from playwright.sync_api import expect
@@ -41,6 +41,14 @@ def test_edit_dimensions_translation_and_rotation_confirm_cancel_undo(page, kind
     angle.fill('361')
     expect(confirm).to_be_disabled()
     angle.fill('90')
+    if kind == 'pipe':
+        inner = editor.get_by_label('Внутренний радиус', exact=True)
+        expect(inner).to_have_value(str(original['innerRadius']))
+        inner.fill('')
+        expect(confirm).to_be_disabled()
+        inner.fill('2.75')
+        expect(confirm).to_be_disabled()
+        inner.fill('0.875')
     expect(confirm).to_be_enabled()
     assert items(page)[-1] == original
     page.keyboard.press('Escape')
@@ -52,11 +60,14 @@ def test_edit_dimensions_translation_and_rotation_confirm_cancel_undo(page, kind
     width.fill('5.5')
     x.fill('-2.25')
     angle.fill('90')
+    if kind == 'pipe':
+        inner.fill('0.875')
     confirm.click()
     expect(editor).not_to_be_visible()
     edited = items(page)[-1]
     assert edited == {
         **original,
+        **({'innerRadius': 0.875} if kind == 'pipe' else {}),
         'rotation': [0, 0, 90],
         'pos': [-2.25, *original['pos'][1:]],
         'size': [5.5, original['size'][1], original['size'][2] if kind == 'box' else 5.5],
@@ -79,3 +90,5 @@ def test_edit_dimensions_translation_and_rotation_confirm_cancel_undo(page, kind
     assert items(page)[-1] == edited
     opener.click()
     expect(angle).to_have_value('90')
+    if kind == 'pipe':
+        expect(inner).to_have_value('0.875')

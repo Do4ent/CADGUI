@@ -40,7 +40,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Exit: deterministic selection and undoable visibility operations, including E2E tests.
 
 ### P0-05 — Parameterized command workflows [IMPLEMENTED; ACCEPTANCE PARTIAL]
-- PR #6 adds validated create forms and confirmation/undo. The prototype component properties panel opens one validated dialog for editing box, cylinder and pipe dimensions and position. Confirmed edits use one scene Undo step. Prototype rotation, persistent pipe thickness and exact CAD previews remain outstanding.
+- PR #6 adds validated create forms and confirmation/undo. The prototype component properties panel opens one validated dialog for editing box, cylinder and pipe dimensions, position, and XYZ rotation. The pipe editor also validates the inner radius and saves it with the outer dimensions. Confirmed edits use one scene Undo step. Exact CAD previews remain outstanding.
 - Convert demo commands to validated forms (create/edit box, cylinder, pipe; delete, duplicate and transforms).
 - Preview and confirm/cancel semantics; don't claim exact CAD geometry beyond prototype capability.
 - Exit: no command silently mutates a model before confirmation; undo/redo works.
