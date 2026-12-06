@@ -39,11 +39,11 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Ctrl/Shift multi-select, 3D/tree synchronization, box selection, isolate/show/hide on sets.
 - Exit: deterministic selection and undoable visibility operations, including E2E tests.
 
-### P0-05 — Parameterized command workflows [IMPLEMENTED; ACCEPTANCE PARTIAL]
+### P0-05 — Parameterized prototype command workflows [VERIFIED COMPLETE]
 - PR #6 adds validated create forms. PR #103 combines box, cylinder, and pipe editing for dimensions, position, and XYZ rotation. The pipe editor validates the inner radius against the outer diameter and saves both with the component.
 - Delete and Duplicate show the affected prototype components before confirmation. Confirmed edits and bulk operations each use one scene Undo step. Chromium tests cover confirmation, cancellation, invalid parameters, Undo/Redo, and recovery after refresh.
-- Exact CAD previews remain outstanding. The implemented commands apply to prototype components.
-- Exit: a command requires confirmation before changing the model, and each confirmed change has Undo/Redo.
+- Create and edit show a fitted wireframe of the valid draft dimensions and orientation. The preview is local to the dialog. Exact CAD previews remain a separate capability.
+- Exit verified by the focused Chromium acceptance for prototype commands, including draft preview without early document changes.
 
 ### P1-06 — Feature history and property editing [BOUNDED IMPLEMENTATION; ACCEPTANCE IN PROGRESS]
 - Linked extrusion, revolution, sketch cuts, fusion, body intersection and body subtraction share atomic source/BRep rebuild and scene Undo/Redo. See the [body boolean implementation](implementation/BODY_BOOLEAN_PLAN.md) and [unified history PR](https://github.com/Do4ent/CADGUI/pull/44).
