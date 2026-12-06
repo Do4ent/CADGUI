@@ -92,3 +92,37 @@ def test_edit_dimensions_translation_and_rotation_confirm_cancel_undo(page, kind
     expect(angle).to_have_value('90')
     if kind == 'pipe':
         expect(inner).to_have_value('0.875')
+
+
+def test_legacy_pipe_allows_edits_without_adding_a_bore(page):
+    from test_documents import import_json
+
+    page.locator('.multi-view-tools').get_by_role('button', name='1', exact=True).click()
+    legacy_pipe = {
+        'id': 'legacy-pipe', 'kind': 'pipe', 'name': 'Труба из старого документа',
+        'pos': [0, 0, 0], 'size': [4, 2, 4], 'color': '#a5b0bf', 'visible': True, 'group': 'Трубы',
+    }
+    import_json(page, {
+        'schemaVersion': 1, 'id': 'legacy-pipe-document', 'name': 'Старая труба',
+        'modifiedAt': '2025-01-01T00:00:00.000Z', 'items': [legacy_pipe],
+    })
+    page.get_by_role('treeitem', name=legacy_pipe['name']).click()
+    opener = page.get_by_role('button', name='Изменить параметры компонента', exact=True)
+    opener.click()
+    editor = page.get_by_role('dialog', name='Параметры компонента', exact=True)
+    inner = editor.get_by_label('Внутренний радиус', exact=True)
+    confirm = editor.get_by_role('button', name='ОК', exact=True)
+    expect(inner).to_have_value('')
+    editor.get_by_label('Положение X', exact=True).fill('1')
+    confirm.click()
+    expect(editor).not_to_be_visible()
+    moved = {**legacy_pipe, 'pos': [1, 0, 0]}
+    assert items(page) == [moved]
+
+    opener.click()
+    inner.fill('1')
+    confirm.click()
+    expect(editor).not_to_be_visible()
+    assert items(page) == [{**moved, 'innerRadius': 1}]
+    page.keyboard.press('Control+z')
+    assert items(page) == [moved]
