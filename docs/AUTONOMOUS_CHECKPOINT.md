@@ -276,7 +276,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Mixed-type adjacent feature history reorder
 
 - Main `d3135a9` includes [PR #107](https://github.com/Do4ent/CADGUI/pull/107), which allows adjacent safe reordering across independent inputs within one derived operation type. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47638186155) and [main CI](https://github.com/Do4ent/CADGUI/actions/runs/47640449547) passed.
-- [PR #108](https://github.com/Do4ent/CADGUI/pull/108) at `b7723a4`. Production build, native 28 and 116 exact OCCT checks, 85 local suites and all three targeted Chromium cases passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/47666607290) started.
+- [PR #108](https://github.com/Do4ent/CADGUI/pull/108) at `b7723a4`. Production build, native 28 and 116 exact OCCT checks, 85 local suites and all three targeted Chromium cases passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/47666607290) attempt 1 passed 259 Chromium tests including mixed reorder, with the old BOM native JSON download timeout as the only failure. Attempt 2 is running.
 - Run independent implementation and Chromium acceptance for persisted cross-type adjacent order. Preserve legacy default, graph dependencies, suppression, deletion and Undo. Keep P1-06 open while broader order/topology remains.
 
 ## Resume
