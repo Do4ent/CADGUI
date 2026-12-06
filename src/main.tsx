@@ -210,7 +210,9 @@ const confirmComponentSet=()=>{
  const targets=new Set(componentSetDraft.targetIds);
  setComponentSetDraft(null);
  if(componentSetDraft.action==='delete'){
-  if(change(items.filter(item=>!targets.has(item.id)),'Удалены выбранные компоненты'))setSelected(null);
+  if(change(items.filter(item=>!targets.has(item.id)),'Удалены выбранные компоненты')){
+   setSelection(current=>current===selection?{selectedIds:[],anchorId:null}:current);
+  }
   return;
  }
  const copies=items.filter(item=>targets.has(item.id)).map((source):Item=>({
@@ -221,7 +223,7 @@ const confirmComponentSet=()=>{
   pos:[source.pos[0]+.5,source.pos[1]+.5,source.pos[2]+.5],
  }));
  if(change([...items,...copies],'Дублированы выбранные компоненты')){
-  setSelection({selectedIds:copies.map(item=>item.id),anchorId:copies[0].id});
+  setSelection(current=>current===selection?{selectedIds:copies.map(item=>item.id),anchorId:copies[0].id}:current);
  }
 };
 const runCommand=(id:string,target:string|null=selected)=>{if(!commandEnabled(id,{selected:!!target,itemCount:items.length,historyCount:history.length,futureCount:future.length,hasClosedSketch:documents.sketchModel.sketches.some(s=>s.closed),eligibleExactBodyCount:documents.exactModel.bodies.length,hasFixedMatePair}))return;
