@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {Dialog,ParameterField,validateNumber} from '../dialog';
+import {PrimitivePreview} from './PrimitivePreview';
 import type {CadItem} from '../../documents/documentModel';
 
 import {PROTOTYPE_ROTATION_LIMIT,type PrototypeRotation} from '../../documents/prototypeRotation';
@@ -29,14 +30,13 @@ export function PrimitiveEditDialog({item,stale,onConfirm,onCancel}:{
   (!sizeErrors[0]&&Number(innerRadius)>=Number(dimensions[0])/2?'Внутренний радиус должен быть меньше внешнего.':undefined)):undefined;
  const angleErrors=angles.map(value=>validateNumber(value,{min:-PROTOTYPE_ROTATION_LIMIT,max:PROTOTYPE_ROTATION_LIMIT}));
  const disabled=stale||positionErrors.some(Boolean)||sizeErrors.some(Boolean)||angleErrors.some(Boolean)||!!boreError;
+ const [width,height,depth]=dimensions.map(Number);
+ const size:Vector=[width,height,box?depth:width===item.size[0]?item.size[2]:width];
+ const rotation:PrototypeRotation=[Number(angles[0]),Number(angles[1]),Number(angles[2])];
+ const edit:PrimitiveEdit={pos:[Number(position[0]),Number(position[1]),Number(position[2])],size,...(item.rotation||rotation.some(angle=>angle!==0)?{rotation}:{}),
+   ...(hasBore?{innerRadius:Number(innerRadius)}:{})};
  const confirm=()=>{
   if(disabled)return;
-  const [width,height,depth]=dimensions.map(Number);
-  const size:Vector=[width,height,box?depth:width===item.size[0]?item.size[2]:width];
-  const pos:Vector=[Number(position[0]),Number(position[1]),Number(position[2])];
-  const rotation:PrototypeRotation=[Number(angles[0]),Number(angles[1]),Number(angles[2])];
-  const edit={pos,size,...(item.rotation||rotation.some(angle=>angle!==0)?{rotation}:{}),
-   ...(hasBore?{innerRadius:Number(innerRadius)}:{})};
   try{onConfirm(edit);}catch(reason){setError(reason instanceof Error?reason.message:String(reason));}
  };
  return <Dialog open title="Параметры компонента" onCancel={onCancel} onConfirm={confirm} confirmDisabled={disabled}>
@@ -61,5 +61,6 @@ export function PrimitiveEditDialog({item,stale,onConfirm,onCancel}:{
     error={boreError} onChange={setInnerRadius}
     help={item.innerRadius===undefined?'Пустое значение сохраняет исходную форму.':undefined}/>}
   </fieldset>
+  <PrimitivePreview kind={item.kind} shape={disabled?undefined:edit}/>
  </Dialog>;
 }
