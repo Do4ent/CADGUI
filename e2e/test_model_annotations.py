@@ -164,6 +164,9 @@ def test_component_note_tracks_motion_reports_missing_source_and_rebinds(page, t
     search = page.locator('.command-search input')
     search.fill('Удалить')
     search.press('Enter')
+    page.get_by_role('dialog', name='Удаление компонентов').get_by_role(
+        'button', name='Удалить', exact=True,
+    ).click()
     page.wait_for_function('(id) => !JSON.parse(localStorage.getItem("bendcore-items")).some(item => item.id === id)', arg=component)
     expect(labels(page)).to_have_count(0)
     row = panel(page).locator(f'[data-model-annotation-row="{annotation_id}"]')

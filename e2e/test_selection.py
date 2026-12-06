@@ -53,19 +53,44 @@ def test_hide_set_and_isolate_each_undo_as_one_transaction(page):
 
 
 def test_duplicate_and_delete_apply_to_entire_selection(page):
+    page.locator('.multi-view-tools').get_by_role('button', name='1', exact=True).click()
     before = items(page)
     select_pair(page)
     command(page, 'Дублировать')
+    duplicate = page.get_by_role('dialog', name='Дублирование компонентов')
+    expect(duplicate.get_by_role('listitem')).to_have_text(['Корпус редуктора', 'Верхняя крышка'])
+    assert items(page) == before
+    duplicate.get_by_role('button', name='Отмена', exact=True).click()
+    assert items(page) == before
+    assert set(selected(page)) == {'body', 'cover'}
+
+    command(page, 'Дублировать')
+    duplicate.get_by_role('button', name='Дублировать', exact=True).click()
     page.wait_for_function('(n) => JSON.parse(localStorage.getItem("bendcore-items")).length === n', arg=len(before) + 2)
     copies = set(selected(page))
     assert len(copies) == 2
     assert copies.isdisjoint({x['id'] for x in before})
+    row(page, next(iter(copies))).focus()
+    page.keyboard.press('Delete')
+    delete = page.get_by_role('dialog', name='Удаление компонентов')
+    expect(delete.get_by_role('listitem')).to_have_text(['Корпус редуктора (копия)', 'Верхняя крышка (копия)'])
+    after_duplicate = items(page)
+    page.keyboard.press('Escape')
+    expect(delete).to_have_count(0)
+    assert items(page) == after_duplicate
+    assert set(selected(page)) == copies
+
     command(page, 'Удалить')
+    delete.get_by_role('button', name='Удалить', exact=True).click()
     page.wait_for_function('(n) => JSON.parse(localStorage.getItem("bendcore-items")).length === n', arg=len(before))
     assert items(page) == before
+    row(page, 'body').focus()
     page.keyboard.press('Control+z')
     page.wait_for_function('(n) => JSON.parse(localStorage.getItem("bendcore-items")).length === n', arg=len(before) + 2)
-    assert copies.issubset({x['id'] for x in items(page)})
+    assert items(page) == after_duplicate
+    page.keyboard.press('Control+z')
+    page.wait_for_function('(n) => JSON.parse(localStorage.getItem("bendcore-items")).length === n', arg=len(before))
+    assert items(page) == before
 
 
 def test_viewport_box_updates_tree_and_hide_is_one_history_step(page):
