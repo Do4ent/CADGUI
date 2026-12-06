@@ -40,10 +40,10 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Exit: deterministic selection and undoable visibility operations, including E2E tests.
 
 ### P0-05 — Parameterized command workflows [IMPLEMENTED; ACCEPTANCE PARTIAL]
-- PR #6 adds validated create forms and confirmation/undo. The prototype component properties panel opens one validated dialog for editing box, cylinder and pipe dimensions, position, and XYZ rotation. The pipe editor also validates the inner radius and saves it with the outer dimensions. Confirmed edits use one scene Undo step. Exact CAD previews remain outstanding.
-- Convert demo commands to validated forms (create/edit box, cylinder, pipe; delete, duplicate and transforms).
-- Preview and confirm/cancel semantics; don't claim exact CAD geometry beyond prototype capability.
-- Exit: no command silently mutates a model before confirmation; undo/redo works.
+- PR #6 adds validated create forms. PR #103 combines box, cylinder, and pipe editing for dimensions, position, and XYZ rotation. The pipe editor validates the inner radius against the outer diameter and saves both with the component.
+- Delete and Duplicate show the affected prototype components before confirmation. Confirmed edits and bulk operations each use one scene Undo step. Chromium tests cover confirmation, cancellation, invalid parameters, Undo/Redo, and recovery after refresh.
+- Exact CAD previews remain outstanding. The implemented commands apply to prototype components.
+- Exit: a command requires confirmation before changing the model, and each confirmed change has Undo/Redo.
 
 ### P1-06 — Feature history and property editing [BOUNDED IMPLEMENTATION; ACCEPTANCE IN PROGRESS]
 - Linked extrusion, revolution, sketch cuts, fusion, body intersection and body subtraction share atomic source/BRep rebuild and scene Undo/Redo. See the [body boolean implementation](implementation/BODY_BOOLEAN_PLAN.md) and [unified history PR](https://github.com/Do4ent/CADGUI/pull/44).
