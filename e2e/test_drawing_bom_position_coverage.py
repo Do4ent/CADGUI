@@ -249,7 +249,32 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     expect(selected_balloons).to_be_focused()
     expect(second_table).to_have_attribute('aria-pressed', 'false')
     expect(undo).to_be_disabled()
-    assert save_document(page, tmp_path, 'bom-coverage-selected.json')['drawing'] == drawing
+    page.evaluate('''() => {
+        const events = window.qaDownloadEvents = [];
+        document.addEventListener('pointerdown', event => {
+            events.push(['pointerdown', event.target.closest('button')?.title, event.isTrusted]);
+        }, true);
+        document.addEventListener('click', event => {
+            events.push(['click', event.target.closest('button')?.title, event.isTrusted,
+                navigator.userActivation.isActive]);
+        }, true);
+        const clickAnchor = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+            events.push(['anchor', this.download, this.isConnected, navigator.userActivation.isActive]);
+            return clickAnchor.call(this);
+        };
+        const releaseUrl = URL.revokeObjectURL;
+        URL.revokeObjectURL = function (url) {
+            events.push(['release']);
+            return releaseUrl.call(this, url);
+        };
+    }''')
+    try:
+        assert save_document(page, tmp_path, 'bom-coverage-selected.json')['drawing'] == drawing
+    finally:
+        print('BOM save events', page.evaluate('window.qaDownloadEvents'))
+        print('BOM save status', page.get_by_text('Сохранён JSON', exact=False).all_text_contents()[-1:])
+
 
     first_table.press('Space')
     coverage.click()
