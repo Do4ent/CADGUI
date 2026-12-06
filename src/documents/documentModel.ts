@@ -14,6 +14,7 @@ export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
   color: string; visible: boolean; group: string;
+  innerRadius?: number;
 };
 export type CadDocument = {schemaVersion: typeof DOCUMENT_SCHEMA_VERSION; assemblyGroups?: AssemblyGroup[]; assemblyFixedMates?: AssemblyMate[]; assemblyInstances?: AssemblyInstance[]; sketchModel: SketchModelState; exactModel: ExactModelState; modelAnnotations: ModelAnnotationState; drawing: DrawingDocument; id: string; name: string; items: CadItem[]; modifiedAt: string};
 export type LegacyDocumentMetadata = {id: string; name?: string; modifiedAt?: string};
@@ -27,6 +28,11 @@ export function validateItems(value: unknown): CadItem[] {
     if (!record(item) || !text(item.id) || !text(item.name) || typeof item.kind !== 'string' || !['box', 'cylinder', 'shaft', 'gear', 'pipe'].includes(item.kind) ||
         !vector(item.pos) || !vector(item.size, true) || typeof item.color !== 'string' || !/^#[\da-f]{6}$/i.test(item.color) ||
         typeof item.visible !== 'boolean' || typeof item.group !== 'string') throw new Error('Malformed document component');
+    if (Object.hasOwn(item, 'innerRadius') &&
+        (item.kind !== 'pipe' || typeof item.innerRadius !== 'number' || !Number.isFinite(item.innerRadius) ||
+         item.innerRadius <= 0 || !(item.innerRadius < (item.size as CadItem['size'])[0] / 2))) {
+      throw new Error('Внутренний радиус трубы должен быть положительным и меньше внешнего.');
+    }
     if (ids.has(item.id)) throw new Error('Duplicate document component id: ' + item.id);
     ids.add(item.id);
   }
