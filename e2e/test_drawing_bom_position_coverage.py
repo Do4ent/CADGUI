@@ -249,6 +249,9 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     expect(selected_balloons).to_be_focused()
     expect(second_table).to_have_attribute('aria-pressed', 'false')
     expect(undo).to_be_disabled()
+    # This is the frame's 21st download. Chromium can silently throttle the
+    # next request after ten in one burst. Let the previous burst window expire.
+    page.wait_for_timeout(1100)
     assert save_document(page, tmp_path, 'bom-coverage-selected.json')['drawing'] == drawing
 
     first_table.press('Space')
