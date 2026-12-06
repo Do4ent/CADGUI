@@ -9,7 +9,7 @@ export type FeatureHistory=Readonly<{nodes:readonly FeatureHistoryNode[];diagnos
 type Pending={node:Omit<FeatureHistoryNode,'upstream'|'downstream'|'status'>;sketchInputs:string[];bodyInputs:string[]};
 const key=(kind:FeatureHistoryKind,id:string)=>`${kind}:${id}`;
 
-/** A detached inspection view. Category order is not editable execution history. */
+/** A detached inspection view including the effective rebuild order of derived bodies. */
 export function buildFeatureHistory(state:SketchModelState,exactModel?:ExactModelState):FeatureHistory {
  const suppressed=new Set(state.suppressedFeatures?.map(record=>record.featureId));
  const pending:Pending[]=[],diagnostics:FeatureHistoryDiagnostic[]=[],bad=new Set<string>();

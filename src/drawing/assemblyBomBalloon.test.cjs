@@ -25,9 +25,9 @@ assert.deepEqual(balloon.leaders[0].points[0],[297,210]);
 assert.throws(()=>createAssemblyBomBalloon(drawing,reference,[Infinity,0]),/точку/);
 assert.throws(()=>createAssemblyBomBalloon(drawing,{...reference,sourceBodyId:'lost'},[50,50]),/недоступна/);
 const native={...createDocument('bom','Assembly'),drawing};
-assert.equal(validateDocument(native).schemaVersion,27);
+assert.equal(validateDocument(native).schemaVersion,28);
 assert.throws(()=>validateDocument({...native,schemaVersion:22}),/схему 23/);
-assert.equal(validateDocument({...native,drawing:createDrawingDocument(),schemaVersion:22}).schemaVersion,27);
+assert.equal(validateDocument({...native,drawing:createDrawingDocument(),schemaVersion:22}).schemaVersion,28);
 assert.deepEqual(validateDrawingDocument(JSON.parse(JSON.stringify(drawing))),drawing);
 
 const corrupt=structuredClone(drawing);
