@@ -1303,7 +1303,7 @@ export function SketchPanel({
         if(bodyId&&exactModel.bodies.some(body=>body.id===bodyId))onSelectBody(bodyId);
       }}/>
       {movableFeature&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
-        <p>Можно поменять местами соседние операции одного типа с общим исходным телом.</p>
+        <p>Можно поменять местами соседние независимые операции одного типа.</p>
         <button type="button" disabled={!moveUp||busy||!!session} onClick={()=>setPendingMove({base:current.current,featureId:movableFeature.sourceId,direction:-1})}>Переместить раньше</button>
         <button type="button" disabled={!moveDown||busy||!!session} onClick={()=>setPendingMove({base:current.current,featureId:movableFeature.sourceId,direction:1})}>Переместить позже</button>
       </section>}

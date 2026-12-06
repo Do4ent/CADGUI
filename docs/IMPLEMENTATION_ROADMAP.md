@@ -48,7 +48,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 ### P1-06 — Feature history and property editing [BOUNDED IMPLEMENTATION; ACCEPTANCE IN PROGRESS]
 - Linked extrusion, revolution, sketch cuts, fusion, body intersection and body subtraction share atomic source/BRep rebuild and scene Undo/Redo. See the [body boolean implementation](implementation/BODY_BOOLEAN_PLAN.md) and [unified history PR](https://github.com/Do4ent/CADGUI/pull/44).
 - The history panel can suppress and resume a leaf operation or a closed dependent branch. Branch commands preserve result identity and presentation, and reject a branch containing an already suppressed operation. Grouped suppression is stored in native schema 14. See [PR #51](https://github.com/Do4ent/CADGUI/pull/51).
-- Next acceptance target: reorder adjacent independent derived operations of the same kind with a common input. Verify the change in rebuild order, preservation through save/reopen and Undo/Redo, and rejection when dependencies or suppression prevent the move. General reorder and persistent topological naming remain future work.
+- Adjacent independent derived operations of the same kind can exchange rebuild order whether their input bodies are shared or separate. Dependent or suppressed operations cannot exchange places. The history supports Undo/Redo, and the saved document retains the rebuild order on reopen. General reordering across kinds or nonadjacent positions and persistent topological naming remain open.
 - Operation history, editable properties, dependency awareness, reliable undo/redo.
 - Exit: state persists and remains consistent across reload and editing.
 
