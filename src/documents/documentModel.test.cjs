@@ -25,6 +25,17 @@ assert.notEqual(checkedRotation,rotatedItem.rotation);
 for(const rotation of [null,[0,0],[0,0,0,0],[NaN,0,0],[0,Infinity,0],[0,0,'10'],[-361,0,0],Array(3)]){
  assert.throws(()=>validateDocument({...document,items:[{...item,rotation}]}),/Malformed document component/);
 }
+const oldPipeItem={...item,kind:'pipe',size:[6,5,6]};
+const oldPipeDocument={...document,items:[oldPipeItem]};
+assert.deepEqual(plain(parseDocument(serializeDocument(oldPipeDocument))).items,[oldPipeItem]);
+assert.ok(!Object.hasOwn(parseDocument(serializeDocument(oldPipeDocument)).items[0],'innerRadius'));
+const pipeWithBore={...oldPipeItem,innerRadius:2};
+assert.deepEqual(plain(parseDocument(serializeDocument({...document,items:[pipeWithBore]}))).items,[pipeWithBore]);
+for(const innerRadius of [0,-1,3,4,NaN,Infinity,'2',null,undefined]){
+ assert.throws(()=>validateDocument({...document,items:[{...oldPipeItem,innerRadius}]}),/Внутренний радиус/);
+}
+assert.throws(()=>validateDocument({...document,items:[{...item,innerRadius:0.25}]}),/Внутренний радиус/);
+assert.throws(()=>validateDocument({...document,items:[{...pipeWithBore,size:[3,5,3]}]}),/Внутренний радиус/);
 const sourceBody = {id:'assembly-source',name:'Assembly body',brep:'CASCADE Topology V1 test',color:'#456789',visible:true};
 const occurrence = {id:'occurrence',sourceBodyId:sourceBody.id,name:'Instance',position:[1,2,3],rotation:[0,0,45]};
 const assemblyDocument = {...document,exactModel:{...document.exactModel,bodies:[sourceBody]},assemblyInstances:[occurrence]};

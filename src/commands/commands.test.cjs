@@ -33,6 +33,8 @@ pipe.parameters.find(p => p.name === 'innerRadius').value = 0.5;
 assert.ok(v.validateCommandDraft(pipe).includes('innerRadius: must be smaller than outerRadius'));
 assert.throws(() => v.draftToSize(pipe));
 assert.deepEqual(plain(v.draftToSize(v.createCommandDraft('box'))), [1,1,1]);
+assert.deepEqual(plain(v.draftToDimensions(v.createCommandDraft('box'))), {size:[1,1,1]});
+assert.deepEqual(plain(v.draftToDimensions(v.createCommandDraft('pipe'))), {size:[1,1,1],innerRadius:0.25});
 const cylinder = v.createCommandDraft('cylinder'); cylinder.parameters[0].value=3;
 assert.deepEqual(plain(v.draftToSize(cylinder)), [6,1,6], 'radius converts to renderer diameter');
 for (const kind of ['cylinder', 'pipe']) {
