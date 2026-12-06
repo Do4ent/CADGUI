@@ -272,6 +272,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Prototype preview [PR #106](https://github.com/Do4ent/CADGUI/pull/106) head `884aece` passed production build and all three Playwright 1.65.3 cases. Integrating into #103 for a combined gate. P1-06 [PR #107](https://github.com/Do4ent/CADGUI/pull/107) head `ae8ffe6` adds adjacent independent reorder across disjoint inputs; production build and 93 OCCT checks passed, [full CI](https://github.com/Do4ent/CADGUI/actions/runs/47638186155) pending.
 - Final combined head `58625e9` includes the validated prototype preview and scoped P0-05 roadmap closure. Build and 85 suites passed. [Final CI](https://github.com/Do4ent/CADGUI/actions/runs/47638403762) passed all 258 Chromium cases; it merged as `5a62841`. P0-05 is verified complete (5 of 8 numbered packages closed). Native save is included in #103. Merge only that head after the full check is green.
 
+
+## Mixed-type adjacent feature history reorder
+
+- Main `d3135a9` includes [PR #107](https://github.com/Do4ent/CADGUI/pull/107), which allows adjacent safe reordering across independent inputs within one derived operation type. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47638186155) and [main CI](https://github.com/Do4ent/CADGUI/actions/runs/47640449547) passed.
+- Run independent implementation and Chromium acceptance for persisted cross-type adjacent order. Preserve legacy default, graph dependencies, suppression, deletion and Undo. Keep P1-06 open while broader order/topology remains.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
