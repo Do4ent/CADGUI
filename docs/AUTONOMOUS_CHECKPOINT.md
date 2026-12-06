@@ -266,6 +266,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Audit P0-03 document lifecycle and P1-06 feature history against the current tree. Keep shared entrypoint edits in distinct regions. Require full CI on each integrated head before marking a roadmap package closed.
 - P1-06 bounded sibling reorder Chromium acceptance passed on `a6c8d5b` (Cancel, rebuild order, Undo/Redo, reopen and analytic volume). General reorder and persistent topological naming remain open. P0-05 combined [draft PR #103](https://github.com/Do4ent/CADGUI/pull/103) includes edit, pipe and rotation; confirmed duplicate and delete are being integrated.
 
+
+- Hosted instrumentation [run 47612072695](https://github.com/Do4ent/CADGUI/actions/runs/47612072695) traced a trusted save click and actual detached anchor click, followed by no browser download event. [PR #105](https://github.com/Do4ent/CADGUI/pull/105) attaches the link to the DOM until cleanup. Tests keep the same download assertions.
+- Combined [PR #103](https://github.com/Do4ent/CADGUI/pull/103) head `256821b` includes the save fix and both confirmation commits; [full CI](https://github.com/Do4ent/CADGUI/actions/runs/47637854135) started. Initial combined CI passed 254 browser cases and failed only the native download. An isolated prototype dialog preview is being developed to cover the remaining preview workflow. Exact CAD previews remain a separate capability.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
