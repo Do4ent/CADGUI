@@ -249,7 +249,41 @@ def test_bom_position_coverage_counts_each_row_and_keeps_drawing_unchanged(page,
     expect(selected_balloons).to_be_focused()
     expect(second_table).to_have_attribute('aria-pressed', 'false')
     expect(undo).to_be_disabled()
-    assert save_document(page, tmp_path, 'bom-coverage-selected.json')['drawing'] == drawing
+    native_events = []
+    protocol = page.context.new_cdp_session(page)
+    protocol.send('Page.enable')
+    protocol.on('Page.downloadWillBegin', lambda event: native_events.append(
+        ('downloadWillBegin', event['suggestedFilename']),
+    ))
+    protocol.on('Page.downloadProgress', lambda event: native_events.append(
+        ('downloadProgress', event['state']),
+    ))
+    page.on('console', lambda message: native_events.append(
+        ('console', message.type, message.text),
+    ) if message.type in ['error', 'warning'] else None)
+    page.evaluate('''() => {
+        const events = window.qaDownloadEvents = [];
+        const clicked = new Map();
+        const clickAnchor = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+            clicked.set(this.href, performance.now());
+            events.push(['anchor', this.download, this.isConnected, navigator.userActivation.isActive]);
+            return clickAnchor.call(this);
+        };
+        const releaseUrl = URL.revokeObjectURL;
+        URL.revokeObjectURL = function (url) {
+            if (clicked.has(url)) events.push(['release', Math.round(performance.now() - clicked.get(url))]);
+            return releaseUrl.call(this, url);
+        };
+    }''')
+    try:
+        assert save_document(page, tmp_path, 'bom-coverage-selected.json')['drawing'] == drawing
+    finally:
+        print('BOM save protocol', native_events)
+        print('BOM save dispatch', page.evaluate('window.qaDownloadEvents'))
+        print('BOM save status', page.get_by_text('Сохранён JSON', exact=False).all_text_contents()[-1:])
+        protocol.detach()
+
 
     first_table.press('Space')
     coverage.click()
