@@ -21,20 +21,21 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Repair failing browser tests and rerun CI.
 - Exit: npm test, TypeScript/Vite build and browser tests pass on the same commit.
 
-### P0-02 — Shared dialog and technical icon system [IMPLEMENTED; ACCEPTANCE PARTIAL]
-- PR #6 implements reusable dialogs/fields/icons and primitive command integration; theme visual snapshots remain outstanding.
+### P0-02 — Shared dialog and technical icon system [VERIFIED COMPLETE]
+- PR #6 implements reusable dialogs, fields and technical icons for primitive commands. PR #96 verifies keyboard operation and captures reviewed normal and invalid dialog states in both themes. Browser assertions enforce a 4.5:1 minimum contrast ratio for normal and inline error text.
 - Add reusable typed dialog, parameter field, icon mapping and form validation components.
 - Apply square corners and consistent design tokens without disrupting existing docking/ribbon.
 - Exit: accessible keyboard behavior, unit tests and visual snapshots in both themes.
 
-### P0-03 — Document lifecycle [IMPLEMENTED; UNDER REVIEW]
-- PR #8 implements tabs, schema validation/migration, dirty guards and recovery. Six module/static suites, production build and 32 browser tests passed locally; current-head CI and review are required before integration.
+### P0-03 — Document lifecycle [VERIFIED COMPLETE]
+- [PR #8](https://github.com/Do4ent/CADGUI/pull/8) integrated tabs, schema validation and migration, dirty guards and recovery. Verified on main `e99e9a3` by [CI 47507884289](https://github.com/Do4ent/CADGUI/actions/runs/47507884289).
 - New/open/save/export document, multiple document tabs, dirty-state warnings, explicit JSON schema versioning and migration.
 - Exit: reopening preserves content; cancel protects unsaved changes; invalid files report errors.
 
-### P0-04 — Selection and visibility [IMPLEMENTED; ACCEPTANCE PARTIAL]
+### P0-04 — Selection and visibility [VERIFIED COMPLETE]
 - PR #7 integrates multiselection and undoable set actions. The viewport toolbar provides window and crossing box selection for visible prototype components using their projected bounds. Shift adds hits and Ctrl/Cmd toggles them. Browser coverage exercises viewport/tree synchronization and grouped visibility undo.
 - Exact BRep body/face selection remains a separate single-selection workflow.
+- [PR #98](https://github.com/Do4ent/CADGUI/pull/98) completed the prototype viewport acceptance. Focused geometry, production build, all 84 local suites and [full PR CI](https://github.com/Do4ent/CADGUI/actions/runs/47536261366) passed on `ca5c694` before merge.
 - Ctrl/Shift multi-select, 3D/tree synchronization, box selection, isolate/show/hide on sets.
 - Exit: deterministic selection and undoable visibility operations, including E2E tests.
 
