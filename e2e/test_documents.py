@@ -72,12 +72,15 @@ def test_invalid_property_edit_cannot_corrupt_document_recovery(page):
     page.locator('.environment-panel').wait_for()
     expect(page.locator('[role="treeitem"]')).to_have_count(9)
     assert items(page) == before
-    # Numeric inputs may sanitize overflow to an empty string or zero. Either
-    # behavior must leave a persistable scene with finite vectors after editing.
     created_id = before[-1]['id']
     page.locator(f'[role="treeitem"][data-tree-id="{created_id}"]').click()
-    numeric = page.locator('[data-property-editor] input[type="number"]').first
-    numeric.fill('1e309')
+    page.get_by_role('button', name='Изменить параметры компонента', exact=True).click()
+    editor = page.get_by_role('dialog', name='Параметры компонента', exact=True)
+    editor.get_by_label('Положение X', exact=True).fill('1e309')
+    expect(editor.get_by_role('button', name='ОК', exact=True)).to_be_disabled()
+    assert items(page) == before
+    editor.get_by_role('button', name='Отмена', exact=True).click()
+    expect(editor).not_to_be_visible()
     for item in items(page):
         assert all(isinstance(n, (int, float)) and math.isfinite(n) for n in item['pos'] + item['size'])
     persisted = items(page)
