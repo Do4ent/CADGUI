@@ -26,8 +26,8 @@ def test_reorder_mixed_operations_and_reject_adjacent_dependency(page, tmp_path)
     def history_order():
         return derived_rows.evaluate_all('(nodes) => nodes.map(node => node.dataset.historyId.split(":")[1])')
 
-    assert history_order() == current_order
     expect(derived_rows).to_have_count(2)
+    assert history_order() == current_order
     history_feature(page, 'body-boolean', intersection['id']).click()
     controls = page.get_by_role('region', name='Порядок перестроения', exact=True)
     earlier = controls.get_by_role('button', name='Переместить раньше', exact=True)
@@ -70,7 +70,10 @@ def test_reorder_mixed_operations_and_reject_adjacent_dependency(page, tmp_path)
     tab_count = tabs.count()
     page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(reordered_path))
     expect(tabs).to_have_count(tab_count + 1, timeout=120000)
+    expect(tabs.last).to_have_attribute('aria-selected', 'true')
     assert history_order() == reversed_order
+    reopened = save_document(page, tmp_path, 'mixed-order-reopened.json')
+    assert reopened['sketchModel'] == reordered['sketchModel']
     assert inspect(page, union['bodyId'])['volume'] == pytest.approx(12)
     assert inspect(page, intersection['bodyId'])['volume'] == pytest.approx(4)
 
