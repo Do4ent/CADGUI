@@ -7,7 +7,7 @@ function operands(node: SketchBodyFeature): string[] {
     : [node.feature.aBodyId, node.feature.bBodyId];
 }
 
-/** Swap adjacent siblings without changing any other position in rebuild order. */
+/** Swap adjacent independent operations without moving any other operation. */
 export function planSiblingFeatureMove(
   state: SketchModelState, featureId: string, direction: -1 | 1,
 ): SketchModelState | null {
@@ -20,7 +20,6 @@ export function planSiblingFeatureMove(
 
   const currentInputs = operands(current);
   const neighborInputs = operands(neighbor);
-  if (!currentInputs.some(id => neighborInputs.includes(id))) return null;
   if (currentInputs.includes(neighbor.feature.bodyId) ||
       neighborInputs.includes(current.feature.bodyId)) return null;
   if (state.suppressedFeatures?.some(record =>

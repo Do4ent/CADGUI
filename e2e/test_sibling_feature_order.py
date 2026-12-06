@@ -1,4 +1,4 @@
-"""Reorder adjacent sibling operations through the modeling history."""
+"""Reorder adjacent independent operations through the modeling history."""
 
 import pytest
 from playwright.sync_api import expect
@@ -10,11 +10,13 @@ from test_regression import browser, page
 from test_sketch import inspect
 
 
-def test_reorder_siblings_cancel_commit_undo_redo_and_reopen(page, tmp_path):
+@pytest.mark.parametrize('disjoint_inputs', [False, True], ids=['shared-inputs', 'disjoint-inputs'])
+def test_reorder_siblings_cancel_commit_undo_redo_and_reopen(page, tmp_path, disjoint_inputs):
     prepare(page)
     a, b = cube(page, tmp_path), cube(page, tmp_path, x=1)
     common = boolean(page, tmp_path, 'common', a, b)
-    cut = boolean(page, tmp_path, 'cut', a, b)
+    c, d = (cube(page, tmp_path, x=10), cube(page, tmp_path, x=11.5)) if disjoint_inputs else (a, b)
+    cut = boolean(page, tmp_path, 'cut', c, d)
     original = document(page, tmp_path, 'order-before.json')
 
     item = history_feature(page, 'body-boolean', cut['id'])
@@ -62,5 +64,5 @@ def test_reorder_siblings_cancel_commit_undo_redo_and_reopen(page, tmp_path):
     )
     expect(tabs).to_have_count(tab_count + 1, timeout=120000)
     assert history_order() == [cut['id'], common['id']]
-    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(4)
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(6 if disjoint_inputs else 4)
     assert inspect(page, common['bodyId'])['volume'] == pytest.approx(4)

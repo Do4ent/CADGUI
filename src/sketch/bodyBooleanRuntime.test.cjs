@@ -29,5 +29,28 @@ try{
   eq([body.name,body.color,body.visible],[previous.name,previous.color,previous.visible]);
   near(volume(reorderedModel,body.id),volume(initial,body.id));
  }
+ const disjointState={...state,bodyBooleans:[state.bodyBooleans[0],{...state.bodyBooleans[1],aBodyId:'c',bBodyId:'d'}]};
+ const disjointBase={...base,bodies:[
+  ...base.bodies,
+  {...base.bodies[0],id:'c',brep:far.brep},
+  {...base.bodies[1],id:'d',brep:run({op:'box',size:[2,2,2],origin:[11.5,0,0]}).brep},
+ ]};
+ const disjointPlan=planSiblingFeatureMove(disjointState,'cut',-1);
+ ok(disjointPlan);
+ eq(disjointPlan.bodyBooleans.map(operation=>operation.id),['cut','common']);
+ eq(planSiblingFeatureMove(disjointPlan,'cut',1),disjointState);
+ const disjointCalls=[];
+ const disjointModel=await rebuildSketchBodies(disjointPlan,disjointBase,async request=>{
+  disjointCalls.push(request.kind);
+  return run(request);
+ });
+ eq(disjointCalls,['cut','common']);
+ near(volume(disjointModel,'cut-result'),6);
+ near(volume(disjointModel,'common-result'),4);
+ const directDependency={...disjointState,bodyBooleans:[
+  state.bodyBooleans[0],{...disjointState.bodyBooleans[1],aBodyId:'common-result'},
+ ]};
+ eq(planSiblingFeatureMove(directDependency,'cut',-1),null);
+ eq(planSiblingFeatureMove(directDependency,'common',1),null);
  const shifted={...base,bodies:[base.bodies[0],{...base.bodies[1],brep:run({op:'box',size:[2,2,2],origin:[.5,0,0]}).brep}]},updated=await rebuildSketchBodies(chain,shifted,executor);near(volume(updated,'common-result'),6);near(volume(updated,'after-result'),2);eq(kernel.shapeCount,0);console.log(`PASS: ${checks} native body common/cut analytic volumes, strict no-op rejection, fresh DAG targets and atomic rebuild checks`);
 }finally{kernel[Symbol.dispose]();}})().catch(e=>{console.error(e);process.exitCode=1;});
