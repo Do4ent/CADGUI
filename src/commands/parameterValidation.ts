@@ -44,13 +44,17 @@ export function validateCommandDraft(draft: CommandDraft): string[] {
 export function createCommandDraft(kind: CommandKind): CommandDraft {
   return {kind, parameters: commandParameters[kind].map(name => ({name, value: name === 'innerRadius' ? 0.25 : name.includes('Radius') || name === 'radius' ? 0.5 : 1, unit: 'mm'}))};
 }
-/** Bounding dimensions for the prototype renderer, not exact CAD geometry.
- * Pipe wall thickness is validated but is not represented by the current scene Item size. */
-export function draftToSize(draft: CommandDraft): [number, number, number] {
+/** Bounding dimensions for the prototype renderer. Pipes store their bore separately. */
+export function draftToDimensions(draft: CommandDraft): {size: [number, number, number]; innerRadius?: number} {
   const errors = validateCommandDraft(draft);
   if (errors.length) throw new Error(errors.join('; '));
   const values = Object.fromEntries(draft.parameters.map(p => [p.name, p.value]));
-  if (draft.kind === 'box') return [values.width, values.height, values.depth];
+  if (draft.kind === 'box') return {size: [values.width, values.height, values.depth]};
   const radius = draft.kind === 'pipe' ? values.outerRadius : values.radius;
-  return [radius * 2, values.height, radius * 2];
+  const size: [number, number, number] = [radius * 2, values.height, radius * 2];
+  return draft.kind === 'pipe' ? {size, innerRadius: values.innerRadius} : {size};
+}
+
+export function draftToSize(draft: CommandDraft): [number, number, number] {
+  return draftToDimensions(draft).size;
 }
