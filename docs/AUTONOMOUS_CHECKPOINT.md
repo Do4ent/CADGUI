@@ -264,6 +264,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - P0-02, P0-03 and P0-04 are verified complete on main `a6c8d5b`; [PR #96](https://github.com/Do4ent/CADGUI/pull/96), [PR #100](https://github.com/Do4ent/CADGUI/pull/100), and [PR #101](https://github.com/Do4ent/CADGUI/pull/101) merged after successful exact-head CI. Four of eight numbered packages are closed including P0-01.
 - P0-05 continues in PRs #97 (edit/translation), #99 (pipe bore) and stacked draft #102 (XYZ rotation). Prior rotation CI passed. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/47573431690) and the last PR #99 CI both reported native JSON download timeout in the previously existing BOM coverage scenario. Investigate independently of P0-05 code, preserve the acceptance checks, and integrate only after green CI.
 - Audit P0-03 document lifecycle and P1-06 feature history against the current tree. Keep shared entrypoint edits in distinct regions. Require full CI on each integrated head before marking a roadmap package closed.
+- P1-06 bounded sibling reorder Chromium acceptance passed on `a6c8d5b` (Cancel, rebuild order, Undo/Redo, reopen and analytic volume). General reorder and persistent topological naming remain open. P0-05 combined [draft PR #103](https://github.com/Do4ent/CADGUI/pull/103) includes edit, pipe and rotation; confirmed duplicate and delete are being integrated.
 
 ## Resume
 
