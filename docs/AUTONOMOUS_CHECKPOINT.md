@@ -281,6 +281,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Native JSON stability experiment [PR #109](https://github.com/Do4ent/CADGUI/pull/109), head `286b76b`, bounds the handoff lifetime and pending URL count. Existing download assertions stay intact. [Candidate CI](https://github.com/Do4ent/CADGUI/actions/runs/47668913362) and [instrumented baseline](https://github.com/Do4ent/CADGUI/actions/runs/47668945194) run independently.
 - Chromium 1255 reproduced the built-in 10-download burst limit with attached links and a 60-second Blob lifetime. The scenario failed at download 21. [PR #110](https://github.com/Do4ent/CADGUI/pull/110) adds test pacing without changing assertions. Cherry-picked into #108 as `f329b18` with [full CI](https://github.com/Do4ent/CADGUI/actions/runs/47669380715) passed on the exact head. PR #108 merged as `6110662`. The 60-second product experiment is superseded.
 
+
+## Resetting custom derived operation order
+
+- Started from `6110662` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47672072962). PR #108 has merged and its revised browser test keeps the download assertions while respecting Chromium's burst rate.
+- Reset the mixed-type rebuild preference to the current standard topological schedule. Verify Cancel, actual rebuild, single undo, schema roundtrip and suppression guards.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
