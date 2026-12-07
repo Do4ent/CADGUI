@@ -287,6 +287,9 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Started from `6110662` with [green main CI](https://github.com/Do4ent/CADGUI/actions/runs/47672072962). PR #108 has merged and its revised browser test keeps the download assertions while respecting Chromium's burst rate.
 - Reset the mixed-type rebuild preference to the current standard topological schedule. Verify Cancel, actual rebuild, single undo, schema roundtrip and suppression guards.
 
+- [PR #111](https://github.com/Do4ent/CADGUI/pull/111) at `ca5f63c` includes the reset and Chromium coverage. Production build and 141 focused OCCT assertions passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/47752197929) gates the merge. P1-06 remains open for general reorder and persistent topological naming.
+
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
