@@ -42,3 +42,21 @@ export function planSiblingFeatureMove(
     ? candidate
     : null;
 }
+
+/** Restore the historical priority while keeping every suppressed feature in place. */
+export function planResetDerivedFeatureOrder(state: SketchModelState): SketchModelState | null {
+  const {derivedFeatureOrder, ...defaultState} = state;
+  if (!derivedFeatureOrder) return null;
+
+  const oldPositions = new Map(derivedFeatureOrder.map((id, index) => [id, index]));
+  const defaultOrder = orderedSketchBodyFeatures(defaultState).map(node => node.feature.id);
+  const defaultPositions = new Map(defaultOrder.map((id, index) => [id, index]));
+  for (const {featureId} of state.suppressedFeatures ?? []) {
+    const oldIndex = oldPositions.get(featureId);
+    if (oldIndex === undefined) continue;
+    const defaultIndex = defaultPositions.get(featureId)!;
+    const crossed = defaultOrder.some((id, index) => (oldPositions.get(id)! < oldIndex) !== (index < defaultIndex));
+    if (crossed) return null;
+  }
+  return defaultState;
+}
