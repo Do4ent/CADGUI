@@ -379,10 +379,11 @@ export function SketchPanel({
   const canResetOrder = useMemo(() => !!planResetDerivedFeatureOrder(state), [state]);
 
   const anchoredChange = pendingOrderChange?.kind === 'anchor' ? pendingOrderChange : null;
-  const anchorTargets = useMemo(() => history.nodes.filter(node =>
-    node.sourceId !== movableId && node.status === 'ready'
-    && ['cut', 'fusion', 'body-boolean'].includes(node.kind)
-  ), [history, movableId]);
+  const anchorTargets = useMemo(() => history.nodes
+    .filter(node => ['cut', 'fusion', 'body-boolean'].includes(node.kind))
+    .map((node, index) => ({node, rebuildPosition: index + 1}))
+    .filter(({node}) => node.sourceId !== movableId && node.status === 'ready'),
+  [history, movableId]);
   const anchoredOrder = useMemo(() => anchoredChange && anchoredChange.anchorId
     ? planAnchoredFeatureMove(
       anchoredChange.base.state, anchoredChange.featureId, anchoredChange.anchorId, anchoredChange.position
@@ -1350,7 +1351,9 @@ export function SketchPanel({
             ...anchoredChange,anchorId:event.target.value
           })}>
             <option value="">Выберите операцию</option>
-            {anchorTargets.map(node=><option key={node.id} value={node.sourceId}>{node.label}</option>)}
+            {anchorTargets.map(({node,rebuildPosition})=>(
+              <option key={node.id} value={node.sourceId}>{rebuildPosition}. {node.label}</option>
+            ))}
           </select>
         </label>
         <label className="sketch-field">
