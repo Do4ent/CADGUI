@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 29;
+export const DOCUMENT_SCHEMA_VERSION = 30;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -56,6 +56,9 @@ export function validateDocument(value: unknown): CadDocument {
   const items=validateItems(value.items);
   validateSceneAnnotationReferences(items,modelAnnotations);
   const exactModel=Number(value.schemaVersion)>=4?validateExactModelState(value.exactModel):createExactModelState();
+  if(value.schemaVersion<30 && record(value.sketchModel) && Object.hasOwn(value.sketchModel,'rootFeatureOrder')) {
+    throw new Error('Порядок корневых операций требует схему 30');
+  }
   const sketchModel=Number(value.schemaVersion)>=5?validateSketchModelState(value.sketchModel):createSketchModelState();
   if(Number(value.schemaVersion)<13 && sketchModel.suppressedFeatures!==undefined) throw new Error('Suppression requires document schema 13');
   if(Number(value.schemaVersion)<28 && sketchModel.derivedFeatureOrder!==undefined) throw new Error('Порядок перестроения требует схему 28');

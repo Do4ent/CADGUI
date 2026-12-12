@@ -37,7 +37,7 @@ async function main() {
   const {createDocument, parseDocument, serializeDocument} = load('../documents/documentModel.ts');
   const {createExactModelState} = load('../kernel/model.ts');
   const {createCircleSketch, createRectangleSketch} = load('model.ts');
-  const {planAnchoredFeatureMove, planSiblingFeatureMove} = load('featureOrder.ts');
+  const {planAnchoredFeatureMove, planResetRootFeatureOrder, planSiblingFeatureMove} = load('featureOrder.ts');
   const {rebuildSketchBodies} = load('rebuild.ts');
   const kernel = await occt.OcctKernel.init();
 
@@ -67,7 +67,10 @@ async function main() {
         id: 'revolve-' + index, sketchId: profile.id, bodyId: 'lathe-' + index, axis: 'v', offset: 0, angle,
       })),
       cuts: [{id: 'cut', sketchId: tool.id, bodyId: 'finished-prism', targetBodyId: 'prism-0', depth: -1}],
-      derivedFeatureOrder: ['cut'],
+      bodyBooleans: [{
+        id: 'common', operation: 'common', aBodyId: 'prism-0', bBodyId: 'lathe-2', bodyId: 'intersection',
+      }],
+      derivedFeatureOrder: ['cut', 'common'],
     };
     const sourceSnapshot = JSON.stringify(source);
     const requestLabel = request => {
@@ -82,7 +85,10 @@ async function main() {
         return run(request);
       });
       assert.deepEqual(dispatch.map(requestLabel), expectedDispatch);
-      assert.equal(dispatch.at(-1).target, output.bodies.find(body => body.id === 'prism-0').brep);
+      const brep = id => output.bodies.find(body => body.id === id).brep;
+      assert.equal(dispatch.at(-2).target, brep('prism-0'));
+      assert.equal(dispatch.at(-1).a, brep('prism-0'));
+      assert.equal(dispatch.at(-1).b, brep('lathe-2'));
       return output;
     };
     function verifyGeometry(output, absentBodies = []) {
@@ -90,6 +96,7 @@ async function main() {
         ...depths.map((depth, index) => ['prism-' + index, 6 * depth]),
         ...angles.map((angle, index) => ['lathe-' + index, 12 * Math.PI * angle / 360]),
         ['finished-prism', 12 - Math.PI / 4],
+        ['intersection', 3 * Math.PI],
       ]);
       for (const id of absentBodies) expectedVolumes.delete(id);
       assert.deepEqual(Array.from(output.bodies, body => body.id).sort(), [...expectedVolumes.keys()].sort());
@@ -100,9 +107,10 @@ async function main() {
       }
     }
 
-    const initial = await rebuild(source, createExactModelState(), [
-      'extrude:2', 'extrude:3', 'extrude:4', 'revolve:90', 'revolve:180', 'revolve:360', 'cut-region',
-    ]);
+    const defaultDispatch = [
+      'extrude:2', 'extrude:3', 'extrude:4', 'revolve:90', 'revolve:180', 'revolve:360', 'cut-region', 'body-boolean',
+    ];
+    const initial = await rebuild(source, createExactModelState(), defaultDispatch);
     const adjacentExtrusions = planSiblingFeatureMove(source, 'extrude-0', 1);
     assert.ok(adjacentExtrusions);
     assert.deepEqual(featureIds(adjacentExtrusions.extrusions), ['extrude-1', 'extrude-0', 'extrude-2']);
@@ -110,7 +118,7 @@ async function main() {
     assert.ok(adjacent);
     assert.deepEqual(featureIds(adjacent.revolutions), ['revolve-0', 'revolve-2', 'revolve-1']);
     const adjacentOutput = await rebuild(adjacent, initial, [
-      'extrude:3', 'extrude:2', 'extrude:4', 'revolve:90', 'revolve:360', 'revolve:180', 'cut-region',
+      'extrude:3', 'extrude:2', 'extrude:4', 'revolve:90', 'revolve:360', 'revolve:180', 'cut-region', 'body-boolean',
     ]);
     verifyGeometry(adjacentOutput);
 
@@ -120,23 +128,62 @@ async function main() {
     assert.ok(anchored);
     assert.deepEqual(featureIds(anchored.extrusions), ['extrude-2', 'extrude-0', 'extrude-1']);
     assert.deepEqual(featureIds(anchored.revolutions), ['revolve-1', 'revolve-2', 'revolve-0']);
-    assert.deepEqual(Array.from(anchored.derivedFeatureOrder), ['cut']);
+    assert.deepEqual(Array.from(anchored.derivedFeatureOrder), ['cut', 'common']);
     assert.equal(JSON.stringify(source), sourceSnapshot);
 
-    const document = {...createDocument('root-order', 'Root feature order'), sketchModel: anchored, exactModel: initial};
-    const reopened = parseDocument(serializeDocument(document));
-    assert.deepEqual(featureIds(reopened.sketchModel.extrusions), featureIds(anchored.extrusions));
-    assert.deepEqual(featureIds(reopened.sketchModel.revolutions), featureIds(anchored.revolutions));
-    const anchoredOutput = await rebuild(reopened.sketchModel, reopened.exactModel, [
-      'extrude:4', 'extrude:2', 'extrude:3', 'revolve:180', 'revolve:360', 'revolve:90', 'cut-region',
+    const anchoredOutput = await rebuild(anchored, initial, [
+      'extrude:4', 'extrude:2', 'extrude:3', 'revolve:180', 'revolve:360', 'revolve:90', 'cut-region', 'body-boolean',
     ]);
     verifyGeometry(anchoredOutput);
 
-    assert.equal(planSiblingFeatureMove(source, 'extrude-2', 1), null);
-    assert.equal(planSiblingFeatureMove(source, 'revolve-0', -1), null);
+    const crossFamilyAdjacent = planSiblingFeatureMove(source, 'extrude-2', 1);
+    assert.ok(crossFamilyAdjacent);
+    assert.deepEqual(Array.from(crossFamilyAdjacent.rootFeatureOrder), [
+      'extrude-0', 'extrude-1', 'revolve-0', 'extrude-2', 'revolve-1', 'revolve-2',
+    ]);
+    verifyGeometry(await rebuild(crossFamilyAdjacent, initial, [
+      'extrude:2', 'extrude:3', 'revolve:90', 'extrude:4', 'revolve:180', 'revolve:360', 'cut-region', 'body-boolean',
+    ]));
+    const mixed = planAnchoredFeatureMove(crossFamilyAdjacent, 'revolve-2', 'extrude-0', 'before');
+    assert.ok(mixed);
+    const mixedOrder = ['revolve-2', 'extrude-0', 'extrude-1', 'revolve-0', 'extrude-2', 'revolve-1'];
+    assert.deepEqual(Array.from(mixed.rootFeatureOrder), mixedOrder);
+    assert.deepEqual(featureIds(mixed.extrusions), featureIds(source.extrusions));
+    assert.deepEqual(featureIds(mixed.revolutions), featureIds(source.revolutions));
+    assert.deepEqual(Array.from(mixed.derivedFeatureOrder), ['cut', 'common']);
+    assert.equal(JSON.stringify(source), sourceSnapshot);
+
+    const document = {...createDocument('root-order', 'Root feature order'), sketchModel: mixed, exactModel: initial};
+    const reopened = parseDocument(serializeDocument(document));
+    assert.equal(reopened.schemaVersion, 30);
+    assert.deepEqual(Array.from(reopened.sketchModel.rootFeatureOrder), mixedOrder);
+    verifyGeometry(await rebuild(reopened.sketchModel, reopened.exactModel, [
+      'revolve:360', 'extrude:2', 'extrude:3', 'revolve:90', 'extrude:4', 'revolve:180', 'cut-region', 'body-boolean',
+    ]));
+
+    const reset = planResetRootFeatureOrder(reopened.sketchModel);
+    assert.ok(reset);
+    assert.equal(Object.hasOwn(reset, 'rootFeatureOrder'), false);
+    verifyGeometry(await rebuild(reset, reopened.exactModel, defaultDispatch));
+    assert.equal(planResetRootFeatureOrder(source), null);
+
+    const legacy = parseDocument(JSON.stringify({...document, schemaVersion: 29, sketchModel: source}));
+    assert.equal(Object.hasOwn(legacy.sketchModel, 'rootFeatureOrder'), false);
+    verifyGeometry(await rebuild(legacy.sketchModel, legacy.exactModel, defaultDispatch));
+    assert.throws(() => parseDocument(JSON.stringify({...document, schemaVersion: 29})));
+    for (const rootFeatureOrder of [
+      mixedOrder.slice(1),
+      [...mixedOrder.slice(1), mixedOrder.at(-1)],
+      ['cut', ...mixedOrder.slice(1)],
+      ['missing', ...mixedOrder.slice(1)],
+    ]) {
+      assert.throws(() => parseDocument(JSON.stringify({...document, sketchModel: {...mixed, rootFeatureOrder}})));
+    }
+
+    assert.equal(planSiblingFeatureMove(source, 'extrude-0', -1), null);
     assert.equal(planSiblingFeatureMove(source, 'revolve-2', 1), null);
-    assert.equal(planAnchoredFeatureMove(source, 'extrude-2', 'revolve-0', 'before'), null);
     assert.equal(planAnchoredFeatureMove(source, 'revolve-0', 'cut', 'after'), null);
+    assert.equal(planAnchoredFeatureMove(source, 'cut', 'revolve-0', 'before'), null);
     const suppressed = {
       ...source,
       suppressedFeatures: ['extrude-1', 'revolve-1'].map(featureId => ({
@@ -148,11 +195,18 @@ async function main() {
     assert.equal(planAnchoredFeatureMove(suppressed, 'extrude-2', 'extrude-0', 'before'), null);
     assert.equal(planAnchoredFeatureMove(suppressed, 'revolve-0', 'revolve-2', 'after'), null);
     const suppressedOutput = await rebuild(suppressed, initial, [
-      'extrude:2', 'extrude:4', 'revolve:90', 'revolve:360', 'cut-region',
+      'extrude:2', 'extrude:4', 'revolve:90', 'revolve:360', 'cut-region', 'body-boolean',
     ]);
     verifyGeometry(suppressedOutput, ['prism-1', 'lathe-1']);
+    const suppressedMixed = {...mixed, suppressedFeatures: suppressed.suppressedFeatures};
+    assert.equal(planSiblingFeatureMove(suppressedMixed, 'revolve-0', -1), null);
+    assert.equal(planAnchoredFeatureMove(suppressedMixed, 'extrude-2', 'extrude-0', 'before'), null);
+    assert.equal(planResetRootFeatureOrder(suppressedMixed), null);
+    verifyGeometry(await rebuild(suppressedMixed, initial, [
+      'revolve:360', 'extrude:2', 'revolve:90', 'extrude:4', 'cut-region', 'body-boolean',
+    ]), ['prism-1', 'lathe-1']);
     assert.equal(kernel.shapeCount, 0);
-    console.log('PASS: native root feature dispatch, geometry, suppression and persisted rebuild order');
+    console.log('PASS: native mixed root dispatch, geometry, dependent bodies, suppression, persistence and reset');
   } finally {
     kernel[Symbol.dispose]();
   }

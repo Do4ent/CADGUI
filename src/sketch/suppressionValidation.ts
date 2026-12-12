@@ -1,11 +1,11 @@
+import {orderedRootFeatures} from './rootFeatureOrder';
 import type {SketchModelState,SuppressedFeatureRecord} from './types';
 import {orderedSketchBodyFeatures} from './cutGraph';
 
 export type SuppressibleFeatureKind='extrusion'|'revolution'|'cut'|'fusion'|'body-boolean';
 type Feature={id:string;bodyId:string;kind:SuppressibleFeatureKind;inputs:string[]};
 export function suppressionFeatures(state:SketchModelState):Feature[]{return [
- ...state.extrusions.map(f=>({id:f.id,bodyId:f.bodyId,kind:'extrusion' as const,inputs:[]})),
- ...(state.revolutions??[]).map(f=>({id:f.id,bodyId:f.bodyId,kind:'revolution' as const,inputs:[]})),
+ ...orderedRootFeatures(state).map(({kind,feature})=>({id:feature.id,bodyId:feature.bodyId,kind,inputs:[]})),
  ...orderedSketchBodyFeatures(state).map(n=>({id:n.feature.id,bodyId:n.feature.bodyId,kind:n.kind,inputs:n.kind==='cut'?[n.feature.targetBodyId]:[n.feature.aBodyId,n.feature.bBodyId]})),
  ];}
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);

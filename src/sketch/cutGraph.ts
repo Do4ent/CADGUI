@@ -1,3 +1,4 @@
+import {updateRootFeatureOrder} from './rootFeatureOrder';
 import type {SketchCut,SketchFusion,SketchModelState,BodyBooleanFeature} from './types';
 export type SketchBodyFeature={kind:'cut';feature:SketchCut}|{kind:'fusion';feature:SketchFusion}|{kind:'body-boolean';feature:BodyBooleanFeature};
 /** Sort ready operations by the saved preference or historical category order. */
@@ -34,4 +35,14 @@ export function orderedSketchCuts(state:SketchModelState):SketchCut[]{return ord
 export function ownedSketchBodyIds(state:SketchModelState):string[]{return[...state.extrusions.map(e=>e.bodyId),...(state.revolutions??[]).map(e=>e.bodyId),...(state.cuts??[]).map(c=>c.bodyId),...(state.fusions??[]).map(f=>f.bodyId),...(state.bodyBooleans??[]).map(f=>f.bodyId)];}
 /** Deleting either operand invalidates its derived output and all descendants.
  * Operand records are retained when only a boolean feature is removed. */
-export function pruneDerivedCuts(state:SketchModelState,removedIds:readonly string[]):SketchModelState{const removed=new Set(removedIds);let cuts=(state.cuts??[]).map(c=>({...c})),fusions=(state.fusions??[]).map(f=>({...f})),bodyBooleans=(state.bodyBooleans??[]).map(f=>({...f})),changed=true;while(changed){changed=false;cuts=cuts.filter(c=>{if(removed.has(c.bodyId)||removed.has(c.targetBodyId)){removed.add(c.bodyId);changed=true;return false;}return true;});fusions=fusions.filter(f=>{if([f.bodyId,f.aBodyId,f.bBodyId].some(id=>removed.has(id))){removed.add(f.bodyId);changed=true;return false;}return true;});bodyBooleans=bodyBooleans.filter(f=>{if([f.bodyId,f.aBodyId,f.bBodyId].some(id=>removed.has(id))){removed.add(f.bodyId);changed=true;return false;}return true;});}const survivingFeatures=new Set([...state.extrusions,...(state.revolutions??[]),...cuts,...fusions,...bodyBooleans].filter(feature=>!removed.has(feature.bodyId)).map(feature=>feature.id));return updateDerivedFeatureOrder({...state,...(state.suppressedFeatures?{suppressedFeatures:state.suppressedFeatures.filter(item=>survivingFeatures.has(item.featureId))}:{}),extrusions:state.extrusions.filter(e=>!removed.has(e.bodyId)),...(state.revolutions!==undefined?{revolutions:state.revolutions.filter(e=>!removed.has(e.bodyId))}:{}),...(state.cuts!==undefined?{cuts}:{}),...(state.fusions!==undefined?{fusions}:{}),...(state.bodyBooleans!==undefined?{bodyBooleans}:{})});}
+export function pruneDerivedCuts(state:SketchModelState,removedIds:readonly string[]):SketchModelState{const removed=new Set(removedIds);let cuts=(state.cuts??[]).map(c=>({...c})),fusions=(state.fusions??[]).map(f=>({...f})),bodyBooleans=(state.bodyBooleans??[]).map(f=>({...f})),changed=true;while(changed){changed=false;cuts=cuts.filter(c=>{if(removed.has(c.bodyId)||removed.has(c.targetBodyId)){removed.add(c.bodyId);changed=true;return false;}return true;});fusions=fusions.filter(f=>{if([f.bodyId,f.aBodyId,f.bBodyId].some(id=>removed.has(id))){removed.add(f.bodyId);changed=true;return false;}return true;});bodyBooleans=bodyBooleans.filter(f=>{if([f.bodyId,f.aBodyId,f.bBodyId].some(id=>removed.has(id))){removed.add(f.bodyId);changed=true;return false;}return true;});}const survivingFeatures=new Set([...state.extrusions,...(state.revolutions??[]),...cuts,...fusions,...bodyBooleans].filter(feature=>!removed.has(feature.bodyId)).map(feature=>feature.id));const pruned={
+  ...state,
+  ...(state.suppressedFeatures?{suppressedFeatures:state.suppressedFeatures.filter(item=>survivingFeatures.has(item.featureId))}:{}),
+  extrusions:state.extrusions.filter(e=>!removed.has(e.bodyId)),
+  ...(state.revolutions!==undefined?{revolutions:state.revolutions.filter(e=>!removed.has(e.bodyId))}:{}),
+  ...(state.cuts!==undefined?{cuts}:{}),
+  ...(state.fusions!==undefined?{fusions}:{}),
+  ...(state.bodyBooleans!==undefined?{bodyBooleans}:{}),
+ };
+ return updateRootFeatureOrder(updateDerivedFeatureOrder(pruned));
+}
