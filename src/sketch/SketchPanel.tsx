@@ -1,6 +1,6 @@
 import {ExtrusionCapInspector} from './ExtrusionCapInspector';
 import {FeatureSuppressionControls} from './FeatureSuppressionControls';
-import {planSiblingFeatureMove} from './featureOrder';
+import {planAnchoredFeatureMove,planResetDerivedFeatureOrder,planSiblingFeatureMove} from './featureOrder';
 import {updateDerivedFeatureOrder} from './cutGraph';
 import {describeSuppressionBranch,planBranchSuppression,planBranchResume} from './suppressionBranch';
 import {getFeatureSuppressionEligibility,planFeatureSuppression,planFeatureResume} from './featureSuppression';
@@ -313,7 +313,12 @@ export function SketchPanel({
 }: SketchPanelProps) {
   const history = useMemo(()=>buildFeatureHistory(state,exactModel),[state,exactModel]);
   const [historyId,setHistoryId]=useState<string|null>(null);
-  const [pendingMove,setPendingMove]=useState<{base:Baseline;featureId:string;direction:-1|1}|null>(null);
+  const [pendingOrderChange,setPendingOrderChange]=useState<
+    {kind:'move';base:Baseline;featureId:string;direction:-1|1}
+    | {kind:'anchor';base:Baseline;featureId:string;anchorId:string;position:'before'|'after'}
+    | {kind:'reset';base:Baseline}
+    | null
+  >(null);
   const [historyOnly,setHistoryOnly]=useState(false);
   const [selected, setSelected] = useState<string | null>(null),
     [featureId, setFeatureId] = useState<string | null>(null),
@@ -347,7 +352,7 @@ export function SketchPanel({
     setBusy(false);
     setError("");
     setSelected(null);
-    setHistoryId(null);setHistoryOnly(false);setPendingMove(null);
+    setHistoryId(null);setHistoryOnly(false);setPendingOrderChange(null);
     setBodyBooleanId(null);
     setFeatureId(null);
     setCutId(null);
@@ -371,12 +376,31 @@ export function SketchPanel({
   const moveUp = useMemo(() => !!movableId && !!planSiblingFeatureMove(state, movableId, -1), [state, movableId]);
   const moveDown = useMemo(() => !!movableId && !!planSiblingFeatureMove(state, movableId, 1), [state, movableId]);
 
-  async function confirmMove() {
-    if (!pendingMove || busy || session) return;
-    const {base, featureId, direction} = pendingMove;
-    setPendingMove(null);
+  const hasCustomOrder = state.derivedFeatureOrder !== undefined;
+  const canResetOrder = useMemo(() => !!planResetDerivedFeatureOrder(state), [state]);
+
+  const anchoredChange = pendingOrderChange?.kind === 'anchor' ? pendingOrderChange : null;
+  const anchorTargets = useMemo(() => history.nodes
+    .filter(node => ['cut', 'fusion', 'body-boolean'].includes(node.kind))
+    .map((node, index) => ({node, rebuildPosition: index + 1}))
+    .filter(({node}) => node.sourceId !== movableId && node.status === 'ready'),
+  [history, movableId]);
+  const anchoredOrder = useMemo(() => anchoredChange && anchoredChange.anchorId
+    ? planAnchoredFeatureMove(
+      anchoredChange.base.state, anchoredChange.featureId, anchoredChange.anchorId, anchoredChange.position
+    )
+    : null, [anchoredChange]);
+
+  async function confirmOrderChange() {
+    if (!pendingOrderChange || busy || session) return;
+    const {base} = pendingOrderChange;
+    setPendingOrderChange(null);
     if (!sketchBaselineMatches(base, current.current)) return;
-    const next = planSiblingFeatureMove(base.state, featureId, direction);
+    const next = pendingOrderChange.kind==='reset'
+      ? planResetDerivedFeatureOrder(base.state)
+      : pendingOrderChange.kind==='anchor'
+        ? anchoredOrder
+        : planSiblingFeatureMove(base.state,pendingOrderChange.featureId,pendingOrderChange.direction);
     if (!next) return;
     const token = ++generation.current;
     setBusy(true);
@@ -1332,15 +1356,53 @@ export function SketchPanel({
         else if(node.kind==='body-boolean')setBodyBooleanId(node.sourceId);
         if(bodyId&&exactModel.bodies.some(body=>body.id===bodyId))onSelectBody(bodyId);
       }}/>
-      {movableFeature&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
-        <p>Можно поменять местами соседние независимые вырезы, объединения и булевы операции.</p>
-        <button type="button" disabled={!moveUp||busy||!!session} onClick={()=>setPendingMove({base:current.current,featureId:movableFeature.sourceId,direction:-1})}>Переместить раньше</button>
-        <button type="button" disabled={!moveDown||busy||!!session} onClick={()=>setPendingMove({base:current.current,featureId:movableFeature.sourceId,direction:1})}>Переместить позже</button>
+      {(movableFeature||hasCustomOrder)&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
+        {movableFeature&&<>
+          <p>Измените порядок перестроения независимых вырезов, объединений и булевых операций.</p>
+          <button type="button" disabled={!moveUp||busy||!!session} onClick={()=>setPendingOrderChange({kind:'move',base:current.current,featureId:movableFeature.sourceId,direction:-1})}>Переместить раньше</button>
+          <button type="button" disabled={!moveDown||busy||!!session} onClick={()=>setPendingOrderChange({kind:'move',base:current.current,featureId:movableFeature.sourceId,direction:1})}>Переместить позже</button>
+          <button type="button" disabled={!anchorTargets.length||busy||!!session}
+            onClick={()=>setPendingOrderChange({
+              kind:'anchor',base:current.current,featureId:movableFeature.sourceId,anchorId:'',position:'before'
+            })}>Переместить к операции…</button>
+        </>}
+        {hasCustomOrder&&<>
+          <button type="button" disabled={!canResetOrder||busy||!!session} onClick={()=>setPendingOrderChange({kind:'reset',base:current.current})}>Сбросить порядок</button>
+          {!canResetOrder&&<p>Возобновите подавленные операции, чтобы изменить их положение в порядке перестроения.</p>}
+        </>}
       </section>}
-      {pendingMove&&<Dialog open title="Изменение порядка перестроения" confirmLabel="Перестроить"
-        confirmDisabled={busy||!!session||!sketchBaselineMatches(pendingMove.base,current.current)}
-        onConfirm={()=>void confirmMove()} onCancel={()=>setPendingMove(null)}>
-        <p>Соседние операции поменяются местами. Исходные тела и связи сохранятся.</p>
+      {anchoredChange&&<Dialog open title="Перемещение операции" confirmLabel="Перестроить"
+        confirmDisabled={busy||!!session||!anchoredOrder||!sketchBaselineMatches(anchoredChange.base,current.current)}
+        onConfirm={()=>void confirmOrderChange()} onCancel={()=>setPendingOrderChange(null)}>
+        <label className="sketch-field">
+          <span><i aria-hidden="true"><TechnicalIcon kind="profile" /></i>Целевая операция</span>
+          <select aria-label="Целевая операция" value={anchoredChange.anchorId} onChange={event=>setPendingOrderChange({
+            ...anchoredChange,anchorId:event.target.value
+          })}>
+            <option value="">Выберите операцию</option>
+            {anchorTargets.map(({node,rebuildPosition})=>(
+              <option key={node.id} value={node.sourceId}>{rebuildPosition}. {node.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="sketch-field">
+          <span><i aria-hidden="true"><TechnicalIcon kind="direction" /></i>Положение</span>
+          <select aria-label="Положение" value={anchoredChange.position} onChange={event=>setPendingOrderChange({
+            ...anchoredChange,position:event.target.value==='after'?'after':'before'
+          })}>
+            <option value="before">Перед</option>
+            <option value="after">После</option>
+          </select>
+        </label>
+        {anchoredChange.anchorId&&!anchoredOrder&&
+          <p role="status">Эта позиция совпадает с текущей или недоступна из-за зависимостей либо подавления. Выберите другую позицию.</p>}
+      </Dialog>}
+      {pendingOrderChange&&pendingOrderChange.kind!=='anchor'&&<Dialog open title={pendingOrderChange.kind==='reset'?"Сброс порядка перестроения":"Изменение порядка перестроения"} confirmLabel="Перестроить"
+        confirmDisabled={busy||!!session||!sketchBaselineMatches(pendingOrderChange.base,current.current)}
+        onConfirm={()=>void confirmOrderChange()} onCancel={()=>setPendingOrderChange(null)}>
+        <p>{pendingOrderChange.kind==='reset'
+          ? "Будет восстановлен порядок по типам и зависимостям операций. Исходные тела и связи сохранятся."
+          : "Соседние операции поменяются местами. Исходные тела и связи сохранятся."}</p>
       </Dialog>}
       {historyFeature&&suppression&&<FeatureSuppressionControls
         featureId={historyFeature.id}
