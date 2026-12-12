@@ -327,6 +327,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #117](https://github.com/Do4ent/CADGUI/pull/117) at `e6e9e1a` references the integrated #116 tree. Adds adjacent and anchored same-family moves for linked extrusions and revolutions, stored in the existing native feature arrays. Suppressed positions are protected, and derived ordering remains separate. Native OCCT acceptance passed, including downstream cut volumes and JSON roundtrip. Initial hosted CI exposed an ambiguous single-type-parameter arrow in the SketchPanel SSR loader. Fixed on `fe36a78`. Production build, all 88 local suites, and both anchored move Chromium cases passed. The two production builds are byte-identical across the syntax fix. [Exact hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/48999229695) is in progress.
 - Merge #115 and #116 after their exact runs pass, then confirm that the prospective #117 merge tree equals the tested tree before merging #117. Main at the start of this stage was `c90f0c2`. P1-06 remains open. Five of eight packages are verified complete.
 
+## Mixed extrusion and revolution rebuild order
+
+- PR #115, #116, and #117 merged as `4ec6802`, `1940300`, and `7b7e966` after exact-head CI success. The current delivery starts from `7b7e966`.
+- [PR #118](https://github.com/Do4ent/CADGUI/pull/118) at `1106c10` enables cross-kind root ordering with a native schema 30 optional permutation. Documents without the key keep their previous order. Root operations still precede derived operations. Includes stored order normalization on new or deleted roots, user reset, and suppression guards.
+- Integrated OCCT and schema validation passed, including volume, downstream inputs, native roundtrip, legacy loading and malformed permutation rejection. [Full hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/49003324556) started. P1-06 remains open for root/derived interleaving and general persistent topological naming. Five of eight packages are verified complete.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
