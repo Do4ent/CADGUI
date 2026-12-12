@@ -51,7 +51,7 @@ def test_assembly_hidden_edges_dashed_export_mode_switch_and_reopen(page, tmp_pa
     expect(hidden).to_have_attribute('stroke-dasharray', '2 1')
 
     saved = save_document(page, tmp_path, 'dashed-native.json')
-    assert saved['schemaVersion'] == 28
+    assert saved['schemaVersion'] == 29
     view = saved_assembly_view(saved)
     # The back edge at Y=0 appears at paper Y=5. Its centre is behind the cover.
     assert covers_horizontal_x(view, 1, 5)

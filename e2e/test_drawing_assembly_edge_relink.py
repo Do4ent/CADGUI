@@ -64,7 +64,7 @@ def test_relink_stale_assembly_edge_keeps_style_and_supports_undo(page, tmp_path
     expect(graphic).to_have_count(1)
     expect(graphic).to_have_attribute('data-dimension-value', '2')
     saved = save_document(page, tmp_path, 'assembly-edge-dimension.json')
-    assert saved['schemaVersion'] == 28
+    assert saved['schemaVersion'] == 29
     (dimension,) = [
         entity for current_sheet in saved['drawing']['sheets'] for entity in current_sheet['entities']
         if entity.get('dimension', {}).get('assemblyEdge')
