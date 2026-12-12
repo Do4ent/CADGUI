@@ -1,4 +1,5 @@
 import {assertAssemblyPlanarFaceSource,captureAssemblyPlanarFaceReference,resolveAssemblyPlanarFaceReference,type InspectPlanarFaces} from '../documents/assemblyFaceReferences';
+import {verifyImportedPlanarMates} from '../documents/assemblyPlanarMateImport';
 import {planarMateTransform} from '../documents/planarMateTransform';
 import {angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from '../documents/assemblyInstances';
@@ -8,7 +9,7 @@ import {createSketchModelState,validateSketchModelState,validateSketchReferences
 import type {SketchModelState} from '../sketch/types';
 import {createExactModelState,validateExactModelState,type ExactModelState} from '../kernel/model';
 import {useEffect,useState,useRef,type Dispatch,type SetStateAction} from 'react';
-import {createDocument,parseDocument,serializeDocument,validateItems,validateSceneAnnotationReferences,type CadDocument,type CadItem} from '../documents/documentModel';
+import {createDocument,parseDocument,serializeDocument,validateDocument,validateItems,validateSceneAnnotationReferences,type CadDocument,type CadItem} from '../documents/documentModel';
 import {validateModelAnnotationState,type ModelAnnotationState} from '../modelAnnotations/model';
 import {validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
@@ -16,9 +17,30 @@ import {type SelectionState} from '../selection/selectionModel';
 
 type SceneSnapshot=Pick<CadDocument,'assemblyGroups'|'assemblyFixedMates'|'assemblyInstances'|'items'|'modelAnnotations'|'exactModel'|'sketchModel'>;
 type EditorTab={document:CadDocument;saved:string|null;history:SceneSnapshot[];future:SceneSnapshot[];selection:SelectionState;drawingHistory:DrawingDocument[];drawingFuture:DrawingDocument[];drawingSelection:string[]};
-type Workspace={tabs:EditorTab[];activeId:string;recoveryError:string|null;recoveryCanResume:boolean};
+type Workspace={tabs:EditorTab[];activeId:string;recoveryError:string|null;recoveryCanResume:boolean;recoveryPending:boolean};
 const fingerprint=(doc:CadDocument)=>JSON.stringify([doc.name,doc.items,doc.drawing,doc.modelAnnotations,doc.exactModel,doc.sketchModel,...(doc.assemblyInstances===undefined?[]:[doc.assemblyInstances]),...(doc.assemblyFixedMates===undefined?[]:[{assemblyFixedMates:doc.assemblyFixedMates}]),...(doc.assemblyGroups===undefined?[]:[{assemblyGroups:doc.assemblyGroups}])]);
 const makeTab=(document:CadDocument,saved:string|null=null):EditorTab=>({document,saved,history:[],future:[],drawingHistory:[],drawingFuture:[],drawingSelection:[],selection:{selectedIds:[],anchorId:null}});
+const isDirty=(tab:EditorTab)=>tab.saved!==fingerprint(tab.document);
+
+function needsCapCutRebuild({document}:EditorTab):boolean{
+ const {cuts,suppressedFeatures}=document.sketchModel;
+ return cuts?.some(cut=>cut.targetCap!==undefined&&!suppressedFeatures?.some(record=>record.featureId===cut.id))??false;
+}
+
+/** Rebuild a detached snapshot before making any restored geometry current. */
+async function rebuildRecoveredTabs(source:Workspace):Promise<EditorTab[]>{
+ const {rebuildSketchBodies}=await import('../sketch/rebuild');
+ const {kernelClient}=await import('../kernel/client');
+ const tabs:EditorTab[]=[];
+ for(const tab of source.tabs){
+  if(!needsCapCutRebuild(tab)){tabs.push(tab);continue;}
+  const exactModel=await rebuildSketchBodies(tab.document.sketchModel,tab.document.exactModel);
+  const document=validateDocument({...tab.document,exactModel});
+  await verifyImportedPlanarMates(document,brep=>kernelClient.inspectPlanarFaces(brep));
+  tabs.push({...tab,document,saved:isDirty(tab)?tab.saved:fingerprint(document)});
+ }
+ return tabs;
+}
 
 /** Upgrade old clean fingerprints while leaving old dirty tabs dirty. */
 function restoreTab(raw:unknown,saved:unknown):EditorTab{
@@ -35,19 +57,21 @@ function decodeWorkspace(raw:string):Workspace{
  if(data.version!==1||!Array.isArray(data.tabs)||!data.tabs.length)throw Error('Unsupported workspace');
  const tabs:EditorTab[]=data.tabs.map((tab:{document:unknown;saved:unknown})=>restoreTab(tab.document,tab.saved));
  if(new Set(tabs.map(t=>t.document.id)).size!==tabs.length)throw Error('Duplicate document identifiers');
- return {tabs,activeId:tabs.some(t=>t.document.id===data.activeId)?data.activeId:tabs[0].document.id,recoveryError:null,recoveryCanResume:false};
+ return {tabs,activeId:tabs.some(t=>t.document.id===data.activeId)?data.activeId:tabs[0].document.id,recoveryError:null,recoveryCanResume:false,recoveryPending:false};
 }
 function loadWorkspace(initial:()=>CadItem[]):Workspace{
  const recovered=(()=>{try{return readWorkspaceRecovery(localStorage,decodeWorkspace)}catch{return {status:'unrecoverable' as const,value:null}}})();
- if(recovered.status==='primary')return recovered.value;
- if(recovered.status==='backup')return {...recovered.value,recoveryCanResume:true,recoveryError:'Вкладки восстановлены из резервной записи. Автоматическое сохранение отключено, чтобы не перезаписать исходные данные. Экспортируйте восстановленные документы в JSON.'};
+ if(recovered.status==='primary'||recovered.status==='backup'){
+  const workspace={...recovered.value,recoveryPending:recovered.value.tabs.some(needsCapCutRebuild)};
+  return recovered.status==='primary'?workspace:{...workspace,recoveryCanResume:true,recoveryError:'Вкладки восстановлены из резервной записи. Автоматическое сохранение отключено, чтобы не перезаписать исходные данные. Экспортируйте восстановленные документы в JSON.'};
+ }
  if(recovered.status==='unrecoverable'){
   const document={...createDocument(crypto.randomUUID(),'Восстановленный документ'),items:initial()};
-  return {tabs:[makeTab(document)],activeId:document.id,recoveryError:'Не удалось открыть сохранённые вкладки. Исходные данные сохранены в хранилище; автоматическое сохранение вкладок отключено.',recoveryCanResume:false};
+  return {tabs:[makeTab(document)],activeId:document.id,recoveryError:'Не удалось открыть сохранённые вкладки. Исходные данные сохранены в хранилище; автоматическое сохранение вкладок отключено.',recoveryCanResume:false,recoveryPending:false};
  }
  const document={...createDocument(crypto.randomUUID(),'Редуктор.asm'),items:initial()};
  const tab=makeTab(document);tab.selection={selectedIds:document.items.some(i=>i.id==='gear2')?['gear2']:[],anchorId:document.items.some(i=>i.id==='gear2')?'gear2':null};
- return {tabs:[tab],activeId:document.id,recoveryError:null,recoveryCanResume:false};
+ return {tabs:[tab],activeId:document.id,recoveryError:null,recoveryCanResume:false,recoveryPending:false};
 }
 /** Each tab retains its own scene, selection and undo stacks during the session. */
 export function useEditorDocuments(initial:()=>CadItem[]){
@@ -250,7 +274,7 @@ export function useEditorDocuments(initial:()=>CadItem[]){
   return {...tab,document:{...tab.document,drawing,modifiedAt:new Date().toISOString()},drawingHistory:[...tab.drawingHistory,tab.document.drawing],drawingFuture:tab.drawingFuture.slice(0,-1),drawingSelection:[]};
  });
  const resumeRecovery=()=>{
-  const source=currentWorkspace.current;if(!source.recoveryCanResume||!source.recoveryError)return;
+  const source=currentWorkspace.current;if(source.recoveryPending||!source.recoveryCanResume||!source.recoveryError)return;
   try{
    resumeWorkspaceRecovery(localStorage,JSON.stringify({version:1,activeId:source.activeId,tabs:source.tabs.map(t=>({document:t.document,saved:t.saved}))}),decodeWorkspace);
    setWorkspace(current=>current===source?{...current,recoveryError:null,recoveryCanResume:false}:current);
@@ -259,9 +283,20 @@ export function useEditorDocuments(initial:()=>CadItem[]){
    setWorkspace(current=>current===source?{...current,recoveryError:'Автосохранение не возобновлено. '+detail}:current);
   }
  };
- const isDirty=(tab:EditorTab)=>tab.saved!==fingerprint(tab.document);
  const dirty=workspace.tabs.some(isDirty);
  useEffect(()=>{
+  if(workspace.recoveryPending){
+   let cancelled=false;
+   void rebuildRecoveredTabs(workspace).then(tabs=>{
+    if(!cancelled)setWorkspace(current=>current===workspace?{...current,tabs,recoveryPending:false}:current);
+   },error=>{
+    if(cancelled)return;
+    const detail=error instanceof Error?error.message:'Неизвестная ошибка геометрического ядра.';
+    const message='Не удалось перестроить вырезания с опорой на грань выдавливания. Доступны сохранённые снимки; исходные записи сохранены, автосохранение отключено. '+detail;
+    setWorkspace(current=>current===workspace?{...current,recoveryPending:false,recoveryCanResume:false,recoveryError:message}:current);
+   });
+   return ()=>{cancelled=true};
+  }
   if(workspace.recoveryError)return;
   try{saveWorkspaceRecovery(localStorage,JSON.stringify({version:1,activeId:workspace.activeId,tabs:workspace.tabs.map(t=>({document:t.document,saved:t.saved}))}),decodeWorkspace);}catch{setWorkspace(w=>({...w,recoveryError:'Автоматическое сохранение недоступно. Экспортируйте документы в JSON.'}))}
  },[workspace]);
@@ -281,5 +316,5 @@ export function useEditorDocuments(initial:()=>CadItem[]){
  });
  const exportDocument=()=>({id:active.document.id,json:serializeDocument(active.document),fingerprint:fingerprint(active.document)});
  const markSaved=(snapshot:{id:string;fingerprint:string})=>setWorkspace(w=>({...w,tabs:w.tabs.map(t=>t.document.id===snapshot.id?{...t,saved:snapshot.fingerprint}:t)}));
- return {assemblyGroups:active.document.assemblyGroups,setAssemblyGroups,assemblyInstances:active.document.assemblyInstances,assemblyFixedMates:active.document.assemblyFixedMates,attachAssemblyMate,attachAssemblyPlanarMate,setAssemblyMateParameter,detachAssemblyMate,setAssemblyInstances,sketchModel:active.document.sketchModel,setSketchModel,exactModel:active.document.exactModel,setExactModel,modelAnnotations:active.document.modelAnnotations,setModelAnnotations,changeScene,modelUndo,modelRedo,modelHistoryCount:active.history.length,modelFutureCount:active.future.length,drawing:active.document.drawing,setDrawing,drawingUndo,drawingRedo,drawingHistoryCount:active.drawingHistory.length,drawingFutureCount:active.drawingFuture.length,drawingSelection:active.drawingSelection,setDrawingSelection:setter('drawingSelection'),items:active.document.items,setItems,history:active.history.map(snapshot=>snapshot.items),setHistory:legacyHistorySetter('history'),future:active.future.map(snapshot=>snapshot.items),setFuture:legacyHistorySetter('future'),selection:active.selection,setSelection:setter('selection'),tabs:workspace.tabs.map(t=>({id:t.document.id,name:t.document.name,dirty:isDirty(t)})),activeId:workspace.activeId,document:active.document,recoveryError:workspace.recoveryError,recoveryCanResume:workspace.recoveryCanResume,resumeRecovery,activate,open,newDocument,close,exportDocument,markSaved};
+ return {assemblyGroups:active.document.assemblyGroups,setAssemblyGroups,assemblyInstances:active.document.assemblyInstances,assemblyFixedMates:active.document.assemblyFixedMates,attachAssemblyMate,attachAssemblyPlanarMate,setAssemblyMateParameter,detachAssemblyMate,setAssemblyInstances,sketchModel:active.document.sketchModel,setSketchModel,exactModel:active.document.exactModel,setExactModel,modelAnnotations:active.document.modelAnnotations,setModelAnnotations,changeScene,modelUndo,modelRedo,modelHistoryCount:active.history.length,modelFutureCount:active.future.length,drawing:active.document.drawing,setDrawing,drawingUndo,drawingRedo,drawingHistoryCount:active.drawingHistory.length,drawingFutureCount:active.drawingFuture.length,drawingSelection:active.drawingSelection,setDrawingSelection:setter('drawingSelection'),items:active.document.items,setItems,history:active.history.map(snapshot=>snapshot.items),setHistory:legacyHistorySetter('history'),future:active.future.map(snapshot=>snapshot.items),setFuture:legacyHistorySetter('future'),selection:active.selection,setSelection:setter('selection'),tabs:workspace.tabs.map(t=>({id:t.document.id,name:t.document.name,dirty:isDirty(t)})),activeId:workspace.activeId,document:active.document,recoveryError:workspace.recoveryError,recoveryPending:workspace.recoveryPending,recoveryCanResume:!workspace.recoveryPending&&workspace.recoveryCanResume,resumeRecovery,activate,open,newDocument,close,exportDocument,markSaved};
 }
