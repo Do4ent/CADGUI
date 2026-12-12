@@ -87,10 +87,9 @@ def test_move_revolution_before_extrusion_and_reset_after_reopen(page, tmp_path)
     expect_history_order(revolution_row, extrusion_row, added_row)
     page.evaluate('window.rootRebuildRequests.length = 0')
 
-    reset_name = 'Сбросить порядок выдавливаний и вращений'
-    reset = controls.get_by_role('button', name=reset_name, exact=True)
+    reset = controls.get_by_role('button', name='Сбросить порядок выдавливаний и вращений', exact=True)
     reset.click()
-    reset_dialog = page.get_by_role('dialog', name=reset_name, exact=True)
+    reset_dialog = page.get_by_role('dialog', name='Сброс порядка выдавливаний и вращений', exact=True)
     reset_dialog.get_by_role('button', name='Перестроить', exact=True).click()
     expect_history_order(extrusion_row, added_row, revolution_row)
     expect(reset).to_have_count(0)
