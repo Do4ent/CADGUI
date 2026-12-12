@@ -324,7 +324,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## Reordering root feature families
 
-- [PR #117](https://github.com/Do4ent/CADGUI/pull/117) at `e6e9e1a` references the integrated #116 tree. Adds adjacent and anchored same-family moves for linked extrusions and revolutions, stored in the existing native feature arrays. Suppressed positions are protected, and derived ordering remains separate. Native OCCT acceptance passed, including downstream cut volumes and JSON roundtrip. The initial local production preview passed the new Chromium case. [Exact hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/48998957751) is in progress.
+- [PR #117](https://github.com/Do4ent/CADGUI/pull/117) at `e6e9e1a` references the integrated #116 tree. Adds adjacent and anchored same-family moves for linked extrusions and revolutions, stored in the existing native feature arrays. Suppressed positions are protected, and derived ordering remains separate. Native OCCT acceptance passed, including downstream cut volumes and JSON roundtrip. Initial hosted CI exposed an ambiguous single-type-parameter arrow in the SketchPanel SSR loader. Fixed on `fe36a78`. Production build, all 88 local suites, and both anchored move Chromium cases passed. The two production builds are byte-identical across the syntax fix. [Exact hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/48999229695) is in progress.
 - Merge #115 and #116 after their exact runs pass, then confirm that the prospective #117 merge tree equals the tested tree before merging #117. Main at the start of this stage was `c90f0c2`. P1-06 remains open. Five of eight packages are verified complete.
 
 ## Resume
