@@ -85,7 +85,7 @@ def test_planar_face_mate_align_move_reopen_and_detach(page, tmp_path):
 
     file_name = 'planar-mate.json'
     saved = save_document(page, tmp_path, file_name)
-    assert saved['schemaVersion'] == 28
+    assert saved['schemaVersion'] == 29
     assert saved['exactModel'] == source
     (mate,) = saved['assemblyFixedMates']
     assert (mate['leaderId'], mate['followerId']) == (leader, follower)

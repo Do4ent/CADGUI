@@ -64,7 +64,7 @@ def test_projected_assembly_edge_dimension_scale_reopen_and_stale_refresh(page, 
     expect(graphic).to_have_count(1)
     expect(graphic).to_have_attribute('data-dimension-value', '2')
     saved = save_document(page, tmp_path, 'assembly-edge-dimension.json')
-    assert saved['schemaVersion'] == 28
+    assert saved['schemaVersion'] == 29
     (dimension,) = [
         entity for current_sheet in saved['drawing']['sheets'] for entity in current_sheet['entities']
         if entity.get('dimension', {}).get('assemblyEdge')
