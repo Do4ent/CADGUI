@@ -1,6 +1,7 @@
+import {updateRootFeatureOrder} from './rootFeatureOrder';
 import {ExtrusionCapInspector} from './ExtrusionCapInspector';
 import {FeatureSuppressionControls} from './FeatureSuppressionControls';
-import {planAnchoredFeatureMove,planResetDerivedFeatureOrder,planSiblingFeatureMove} from './featureOrder';
+import {planAnchoredFeatureMove,planResetDerivedFeatureOrder,planResetRootFeatureOrder,planSiblingFeatureMove} from './featureOrder';
 import {updateDerivedFeatureOrder} from './cutGraph';
 import {describeSuppressionBranch,planBranchSuppression,planBranchResume} from './suppressionBranch';
 import {getFeatureSuppressionEligibility,planFeatureSuppression,planFeatureResume} from './featureSuppression';
@@ -243,7 +244,7 @@ export function stageRevolutionDraft(
   const index = next.revolutions.findIndex((r) => r.id === draft.id);
   if (index < 0) next.revolutions.push(structuredClone(draft));
   else next.revolutions[index] = structuredClone(draft);
-  const validated = validateSketchModelState(next);
+  const validated = validateSketchModelState(updateRootFeatureOrder(next));
   revolutionAxis(
     sketchRegion(validated, draft.sketchId),
     draft.axis,
@@ -317,6 +318,7 @@ export function SketchPanel({
     {kind:'move';base:Baseline;featureId:string;direction:-1|1}
     | {kind:'anchor';base:Baseline;featureId:string;anchorId:string;position:'before'|'after'}
     | {kind:'reset';base:Baseline}
+    | {kind:'resetRoot';base:Baseline}
     | null
   >(null);
   const [historyOnly,setHistoryOnly]=useState(false);
@@ -372,23 +374,24 @@ export function SketchPanel({
 
   const movableFeature = historyFeature?.status === 'ready' ? historyFeature : null;
   const movableId = movableFeature?.sourceId;
-  const rootOrderKind = movableFeature?.kind === 'extrusion' || movableFeature?.kind === 'revolution'
-    ? movableFeature.kind : null;
+  const movingRoot = movableFeature?.kind === 'extrusion' || movableFeature?.kind === 'revolution';
   const moveUp = useMemo(() => !!movableId && !!planSiblingFeatureMove(state, movableId, -1), [state, movableId]);
   const moveDown = useMemo(() => !!movableId && !!planSiblingFeatureMove(state, movableId, 1), [state, movableId]);
 
   const hasCustomOrder = state.derivedFeatureOrder !== undefined;
+  const hasCustomRootOrder = state.rootFeatureOrder !== undefined;
+  const canResetRootOrder = useMemo(() => !!planResetRootFeatureOrder(state), [state]);
   const canResetOrder = useMemo(() => !!planResetDerivedFeatureOrder(state), [state]);
 
   const anchoredChange = pendingOrderChange?.kind === 'anchor' ? pendingOrderChange : null;
   const anchorTargets = useMemo(() => history.nodes
-    .filter(node => rootOrderKind
-      ? node.kind === rootOrderKind
+    .filter(node => movingRoot
+      ? node.kind === 'extrusion' || node.kind === 'revolution'
       : ['cut', 'fusion', 'body-boolean'].includes(node.kind))
     .map((node, index) => ({node, rebuildPosition: index + 1}))
     .filter(({node}) => node.sourceId !== movableId && node.status === 'ready'),
-  [history, movableId, rootOrderKind]);
-  const showMoveControls = !!movableFeature && (!rootOrderKind || anchorTargets.length > 0);
+  [history, movableId, movingRoot]);
+  const showMoveControls = !!movableFeature && (!movingRoot || anchorTargets.length > 0);
   const anchoredOrder = useMemo(() => anchoredChange && anchoredChange.anchorId
     ? planAnchoredFeatureMove(
       anchoredChange.base.state, anchoredChange.featureId, anchoredChange.anchorId, anchoredChange.position
@@ -402,9 +405,11 @@ export function SketchPanel({
     if (!sketchBaselineMatches(base, current.current)) return;
     const next = pendingOrderChange.kind==='reset'
       ? planResetDerivedFeatureOrder(base.state)
-      : pendingOrderChange.kind==='anchor'
-        ? anchoredOrder
-        : planSiblingFeatureMove(base.state,pendingOrderChange.featureId,pendingOrderChange.direction);
+      : pendingOrderChange.kind==='resetRoot'
+        ? planResetRootFeatureOrder(base.state)
+        : pendingOrderChange.kind==='anchor'
+          ? anchoredOrder
+          : planSiblingFeatureMove(base.state,pendingOrderChange.featureId,pendingOrderChange.direction);
     if (!next) return;
     const token = ++generation.current;
     setBusy(true);
@@ -1193,6 +1198,7 @@ export function SketchPanel({
         );
         if (index < 0) next.extrusions.push(captured.draft);
         else next.extrusions[index] = captured.draft;
+        next = updateRootFeatureOrder(next);
       } else throw Error("Неизвестная операция эскиза");
       let baseExact = deletion?.exactModel ?? captured.base.exactModel;
       if (captured.kind === "cut")
@@ -1360,10 +1366,10 @@ export function SketchPanel({
         else if(node.kind==='body-boolean')setBodyBooleanId(node.sourceId);
         if(bodyId&&exactModel.bodies.some(body=>body.id===bodyId))onSelectBody(bodyId);
       }}/>
-      {(showMoveControls||hasCustomOrder)&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
+      {(showMoveControls||hasCustomOrder||hasCustomRootOrder)&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
         {showMoveControls&&movableFeature&&<>
-          <p>{rootOrderKind
-            ? "Измените порядок перестроения внутри группы выдавливаний или вращений."
+          <p>{movingRoot
+            ? "Измените порядок перестроения выдавливаний и вращений."
             : "Измените порядок перестроения независимых вырезов, объединений и булевых операций."}</p>
           <button type="button" disabled={!moveUp||busy||!!session} onClick={()=>setPendingOrderChange({kind:'move',base:current.current,featureId:movableFeature.sourceId,direction:-1})}>Переместить раньше</button>
           <button type="button" disabled={!moveDown||busy||!!session} onClick={()=>setPendingOrderChange({kind:'move',base:current.current,featureId:movableFeature.sourceId,direction:1})}>Переместить позже</button>
@@ -1375,6 +1381,11 @@ export function SketchPanel({
         {hasCustomOrder&&<>
           <button type="button" disabled={!canResetOrder||busy||!!session} onClick={()=>setPendingOrderChange({kind:'reset',base:current.current})}>Сбросить порядок</button>
           {!canResetOrder&&<p>Возобновите подавленные операции, чтобы изменить их положение в порядке перестроения.</p>}
+        </>}
+        {hasCustomRootOrder&&<>
+          <button type="button" disabled={!canResetRootOrder||busy||!!session}
+            onClick={()=>setPendingOrderChange({kind:'resetRoot',base:current.current})}>Сбросить порядок выдавливаний и вращений</button>
+          {!canResetRootOrder&&<p>Возобновите подавленные выдавливания или вращения, чтобы сбросить их порядок.</p>}
         </>}
       </section>}
       {anchoredChange&&<Dialog open title="Перемещение операции" confirmLabel="Перестроить"
@@ -1403,12 +1414,15 @@ export function SketchPanel({
         {anchoredChange.anchorId&&!anchoredOrder&&
           <p role="status">Эта позиция совпадает с текущей или недоступна из-за зависимостей либо подавления. Выберите другую позицию.</p>}
       </Dialog>}
-      {pendingOrderChange&&pendingOrderChange.kind!=='anchor'&&<Dialog open title={pendingOrderChange.kind==='reset'?"Сброс порядка перестроения":"Изменение порядка перестроения"} confirmLabel="Перестроить"
+      {pendingOrderChange&&pendingOrderChange.kind!=='anchor'&&<Dialog open title={pendingOrderChange.kind==='resetRoot'?"Сброс порядка выдавливаний и вращений"
+          :pendingOrderChange.kind==='reset'?"Сброс порядка перестроения":"Изменение порядка перестроения"} confirmLabel="Перестроить"
         confirmDisabled={busy||!!session||!sketchBaselineMatches(pendingOrderChange.base,current.current)}
         onConfirm={()=>void confirmOrderChange()} onCancel={()=>setPendingOrderChange(null)}>
         <p>{pendingOrderChange.kind==='reset'
           ? "Будет восстановлен порядок по типам и зависимостям операций. Исходные тела и связи сохранятся."
-          : "Соседние операции поменяются местами. Исходные тела и связи сохранятся."}</p>
+          : pendingOrderChange.kind==='resetRoot'
+            ? "Выдавливания снова будут перестраиваться перед вращениями. Исходные тела и связи сохранятся."
+            : "Соседние операции поменяются местами. Исходные тела и связи сохранятся."}</p>
       </Dialog>}
       {historyFeature&&suppression&&<FeatureSuppressionControls
         featureId={historyFeature.id}
