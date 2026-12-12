@@ -117,6 +117,9 @@ def test_drawing_report_navigates_to_lost_edge_dimension_and_relinks(page, tmp_p
     fix.click()
     expect(sheet(page)).to_have_attribute('data-sheet-id', target_sheet)
     expect(glyph).to_have_attribute('aria-pressed', 'true')
+    # The sheet change renders before the relink effect enables paper clicks
+    # and inserts the placement prompt above the sheet.
+    expect(page.get_by_text('Укажите новое видимое ребро', exact=False)).to_be_visible()
     click_paper(view['x'] + 3, view['y'])
     expect(error).to_have_count(0)
     expect(glyph.locator('[data-dimension-kind="aligned"]')).to_have_attribute(
