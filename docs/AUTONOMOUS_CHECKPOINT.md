@@ -322,6 +322,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - PR #115 now targets main at `c63c977`, with [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48997999444). PR #116 targets main at `fcd59b0` and includes that head, with [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48998027158). The tested product and E2E files match prior reviewed branches.
 - Recovery verification passed: 87 local suites, production build and both targeted Chromium cases, including exact byte preservation of primary and backup on kernel failure. Production build and 11 combined Chromium cases (cap cuts, stale cache rebuild, workspace recovery and resume) passed on exact head `fcd59b0`. [Previous stacked CI](https://github.com/Do4ent/CADGUI/actions/runs/48979066410) passed. Merge #115 and then #116 only after green checks on these exact heads and confirmation that the prospective #116 merge tree matches the tested tree.
 
+## Reordering root feature families
+
+- [PR #117](https://github.com/Do4ent/CADGUI/pull/117) at `e6e9e1a` references the integrated #116 tree. Adds adjacent and anchored same-family moves for linked extrusions and revolutions, stored in the existing native feature arrays. Suppressed positions are protected, and derived ordering remains separate. Native OCCT acceptance passed, including downstream cut volumes and JSON roundtrip. The initial local production preview passed the new Chromium case. [Exact hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/48998957751) is in progress.
+- Merge #115 and #116 after their exact runs pass, then confirm that the prospective #117 merge tree equals the tested tree before merging #117. Main at the start of this stage was `c90f0c2`. P1-06 remains open. Five of eight packages are verified complete.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
