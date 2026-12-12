@@ -298,7 +298,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## Stable extrusion cap references
 
-- [PR #113](https://github.com/Do4ent/CADGUI/pull/113) at `1c97d6e` adds an inspector and stable initial/terminal cap keys for linked sketch extrusions. Native OCCT and exact Playwright 1.65.3/Chromium 1255 acceptance passed. The browser check rebuilt signed depth from 4 to −7 mm, reopened native JSON, resolved both roles, and checked a volume of 42 mm³. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/48968192965) is pending.
+- [PR #113](https://github.com/Do4ent/CADGUI/pull/113) at `1c97d6e` adds an inspector and stable initial/terminal cap keys for linked sketch extrusions. Native OCCT and exact Playwright 1.65.3/Chromium 1255 acceptance passed. The browser check rebuilt signed depth from 4 to −7 mm, reopened native JSON, resolved both roles, and checked a volume of 42 mm³. Initial CI failed because the SSR harness imported the browser worker module. Head `38e63e8` adds the SSR worker stub, with 86 local check suites passing. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/48968358316) is pending.
 - General persistent naming and downstream feature consumers remain open. The cap resolver derives identity from the operation ID and the pair of oriented supports. Exact body schema has no independent provenance for same-ID replacements with coincident supports. After #111 and #112, update the cap branch against current main and require green CI.
 
 ## Resume
