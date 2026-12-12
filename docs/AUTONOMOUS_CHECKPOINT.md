@@ -319,7 +319,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Handoff on integrated main
 
 - PR #113 merged as `c90f0c2` after [green CI](https://github.com/Do4ent/CADGUI/actions/runs/48978800555). [Main check](https://github.com/Do4ent/CADGUI/actions/runs/48997961958) started.
-- PR #115 now targets main at `c63c977`, with [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48997999444). PR #116 targets main at `fcd59b0` and includes that head, with [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48998027158). The tested product and E2E files match prior reviewed branches.
+- PR #115 now targets main at `c63c977`, with [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48997999444). PR #116 targets main at `fcd59b0` and includes that head. Its [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48998027158) passed all 266 Chromium scenarios and it awaits #115. The tested product and E2E files match prior reviewed branches.
 - Recovery verification passed: 87 local suites, production build and both targeted Chromium cases, including exact byte preservation of primary and backup on kernel failure. Production build and 11 combined Chromium cases (cap cuts, stale cache rebuild, workspace recovery and resume) passed on exact head `fcd59b0`. [Previous stacked CI](https://github.com/Do4ent/CADGUI/actions/runs/48979066410) passed. Merge #115 and then #116 only after green checks on these exact heads and confirmation that the prospective #116 merge tree matches the tested tree.
 
 ## Reordering root feature families
