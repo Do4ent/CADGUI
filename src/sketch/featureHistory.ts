@@ -1,3 +1,4 @@
+import {orderedRootFeatures} from './rootFeatureOrder';
 import {orderedSketchBodyFeatures} from './cutGraph';
 import type {SketchModelState} from './types';
 import type {ExactModelState} from '../kernel/types';
@@ -15,8 +16,9 @@ export function buildFeatureHistory(state:SketchModelState,exactModel?:ExactMode
  const pending:Pending[]=[],diagnostics:FeatureHistoryDiagnostic[]=[],bad=new Set<string>();
  const add=(kind:FeatureHistoryKind,id:string,label:string,sketchInputs:string[]=[],bodyInputs:string[]=[],bodyId?:string,sketchId?:string)=>pending.push({node:{id:key(kind,id),sourceId:id,kind,label,...(bodyId?{bodyId}:{}),...(sketchId?{sketchId}:{})},sketchInputs:[...sketchInputs],bodyInputs:[...bodyInputs]});
  for(const s of state.sketches)add('sketch',s.id,s.name,s.holes??[]);
- for(const f of state.extrusions)add('extrusion',f.id,'Выдавливание',[f.sketchId],[],f.bodyId,f.sketchId);
- for(const f of state.revolutions??[])add('revolution',f.id,'Вращение',[f.sketchId],[],f.bodyId,f.sketchId);
+ for (const {kind,feature} of orderedRootFeatures(state)) {
+  add(kind,feature.id,kind==='extrusion'?'Выдавливание':'Вращение',[feature.sketchId],[],feature.bodyId,feature.sketchId);
+ }
  let derived;try{derived=orderedSketchBodyFeatures(state)}catch{diagnostics.push({code:'cycle',message:'Циклические зависимости операций'});derived=[...(state.cuts??[]).map(feature=>({kind:'cut' as const,feature})),...(state.fusions??[]).map(feature=>({kind:'fusion' as const,feature})),...(state.bodyBooleans??[]).map(feature=>({kind:'body-boolean' as const,feature}))];for(const n of derived)bad.add(key(n.kind,n.feature.id));}
  for(const n of derived){const f=n.feature;if(n.kind==='cut')add(n.kind,f.id,'Вырезание',[n.feature.sketchId],[n.feature.targetBodyId],f.bodyId,n.feature.sketchId);else add(n.kind,f.id,n.kind==='fusion'?'Объединение':n.feature.operation==='common'?'Пересечение':'Вычитание',[],[n.feature.aBodyId,n.feature.bBodyId],f.bodyId);}
  const outputs=new Map<string,string>(),sketches=new Map<string,string>(),identities=new Set<string>();

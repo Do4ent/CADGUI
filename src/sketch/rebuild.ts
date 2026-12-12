@@ -1,9 +1,10 @@
+import {orderedRootFeatures} from './rootFeatureOrder';
 import {resolveExtrusionCapReference} from './extrusionCapReferences';
 import {suppressedOutputIds} from './suppressionValidation';
 import {sketchRegion} from './region';
 import {kernelClient} from '../kernel/client';
 import {validateExactModelState,upsertExactBody} from '../kernel/model';
-import type {ExactModelState,KernelBodyResult,KernelRequest,KernelOutput,PlanarFaceInspection,Vec3} from '../kernel/types';
+import type {ExactModelState,KernelRequest,KernelOutput,PlanarFaceInspection,Vec3} from '../kernel/types';
 import {mixedProfile,curvedProfile,profilePoints,validateSketchModelState,orderedSketchBodyFeatures,ownedSketchBodyIds,sketchNormal} from './model';
 import type {Sketch,SketchCut,SketchModelState} from './types';
 function derivedBodyName(name:string,operation:string){const suffix=` · ${operation}`;const prefix=name.trim().slice(0,200-suffix.length).replace(/[\uD800-\uDBFF]$/,'').trimEnd();return prefix+suffix;}
@@ -55,22 +56,38 @@ export async function rebuildSketchBodies(
  const owned=new Set(ownedSketchBodyIds(state)),available=new Set(exact.bodies.map(b=>b.id));
  for(const feature of state.cuts??[])if(!owned.has(feature.targetBodyId)&&!available.has(feature.targetBodyId))throw Error('Исходное тело вырезания отсутствует');
  for(const feature of [...(state.fusions??[]),...(state.bodyBooleans??[])])for(const operand of [feature.aBodyId,feature.bBodyId])if(!owned.has(operand)&&!available.has(operand))throw Error('Исходное тело объединения отсутствует');
- for(const feature of state.extrusions){
-  if(suppressed.has(feature.bodyId))continue;
-  const sketch=state.sketches.find(sketch=>sketch.id===feature.sketchId)!;
-  const mixed=mixedProfile(sketch),curve=curvedProfile(sketch);
-  const result=await execute(sketch.holes?.length?{op:'extrude-region',region:sketchRegion(state,sketch.id),plane:sketch.plane,origin:sketch.origin,depth:feature.depth}:mixed?{op:'extrude-mixed',edges:mixed,plane:sketch.plane,origin:sketch.origin,depth:feature.depth}:curve?{op:'extrude-curve',profile:curve,plane:sketch.plane,origin:sketch.origin,depth:feature.depth}:{op:'extrude-sketch',points:profilePoints(sketch),plane:sketch.plane,origin:sketch.origin,depth:feature.depth});
-  if(typeof result==='string'||!result.brep||result.topology.solids!==1||!Number.isFinite(result.volume)||result.volume<=0)throw Error('Ядро не вернуло корректное тело выдавливания');
-  const previous=exact.bodies.find(body=>body.id===feature.bodyId);
-  exact=upsertExactBody(exact,{id:feature.bodyId,name:previous?.name??derivedBodyName(sketch.name,'выдавливание'),color:previous?.color??'#2378e8',visible:previous?.visible??true,brep:(result as KernelBodyResult).brep});
- }
- for(const feature of state.revolutions??[]){
-  if(suppressed.has(feature.bodyId))continue;
-  const sketch=state.sketches.find(s=>s.id===feature.sketchId)!;
-  const result=await execute({op:'revolve-region',region:sketchRegion(state,sketch.id),plane:sketch.plane,origin:sketch.origin,axis:feature.axis,offset:feature.offset,angle:feature.angle});
-  if(typeof result==='string'||!result.brep||result.topology.solids!==1||!Number.isFinite(result.volume)||result.volume<=0)throw Error('Ядро не вернуло корректное тело вращения');
-  const previous=exact.bodies.find(b=>b.id===feature.bodyId);
-  exact=upsertExactBody(exact,{id:feature.bodyId,name:previous?.name??derivedBodyName(sketch.name,'вращение'),color:previous?.color??'#2378e8',visible:previous?.visible??true,brep:result.brep});
+ for (const node of orderedRootFeatures(state)) {
+  const {feature} = node;
+  if (suppressed.has(feature.bodyId)) continue;
+  const sketch = state.sketches.find(item => item.id === feature.sketchId)!;
+  let request: KernelRequest;
+  if (node.kind === 'extrusion') {
+   const mixed = mixedProfile(sketch), curve = curvedProfile(sketch);
+   const {depth} = node.feature;
+   const placement = {plane: sketch.plane, origin: sketch.origin, depth};
+   request = sketch.holes?.length
+    ? {op: 'extrude-region', region: sketchRegion(state, sketch.id), ...placement}
+    : mixed ? {op: 'extrude-mixed', edges: mixed, ...placement}
+    : curve ? {op: 'extrude-curve', profile: curve, ...placement}
+    : {op: 'extrude-sketch', points: profilePoints(sketch), ...placement};
+  } else {
+   const {axis, offset, angle} = node.feature;
+   request = {op: 'revolve-region', region: sketchRegion(state, sketch.id),
+    plane: sketch.plane, origin: sketch.origin, axis, offset, angle};
+  }
+  const result = await execute(request);
+  const operation = node.kind === 'extrusion' ? 'выдавливание' : 'вращение';
+  if (typeof result === 'string' || !result.brep || result.topology.solids !== 1 ||
+      !Number.isFinite(result.volume) || result.volume <= 0) {
+   throw Error(node.kind === 'extrusion'
+    ? 'Ядро не вернуло корректное тело выдавливания'
+    : 'Ядро не вернуло корректное тело вращения');
+  }
+  const previous = exact.bodies.find(body => body.id === feature.bodyId);
+  exact = upsertExactBody(exact, {
+   id: feature.bodyId, name: previous?.name ?? derivedBodyName(sketch.name, operation),
+   color: previous?.color ?? '#2378e8', visible: previous?.visible ?? true, brep: result.brep,
+  });
  }
  for (const node of orderedSketchBodyFeatures(state)) {
   if (suppressed.has(node.feature.bodyId)) continue;
