@@ -330,8 +330,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Mixed extrusion and revolution rebuild order
 
 - PR #115, #116, and #117 merged as `4ec6802`, `1940300`, and `7b7e966` after exact-head CI success. The current delivery starts from `7b7e966`.
-- [PR #118](https://github.com/Do4ent/CADGUI/pull/118) at `1106c10` enables cross-kind root ordering with a native schema 30 optional permutation. Documents without the key keep their previous order. Root operations still precede derived operations. Includes stored order normalization on new or deleted roots, user reset, and suppression guards.
-- Integrated OCCT and schema validation passed, including volume, downstream inputs, native roundtrip, legacy loading and malformed permutation rejection. [Full hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/49003324556) started. P1-06 remains open for root/derived interleaving and general persistent topological naming. Five of eight packages are verified complete.
+- [PR #118](https://github.com/Do4ent/CADGUI/pull/118) at `703c518` enables cross-kind root ordering with a native schema 30 optional permutation. Documents without the key keep their previous order. Root operations still precede derived operations. Includes stored order normalization on new or deleted roots, user reset, and suppression guards.
+- Integrated OCCT and schema validation passed, including volume, downstream inputs, native roundtrip, legacy loading and malformed permutation rejection. Chromium passed mixed moves, save/reopen, append and reset. The first hosted runs exposed incomplete imports in isolated VM test loaders. Both cut graph and suppression modules now receive the real root-order helper in those loaders. [Replacement hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/49003745276) started. P1-06 remains open for root/derived interleaving and general persistent topological naming. Five of eight packages are verified complete.
 
 ## Resume
 
