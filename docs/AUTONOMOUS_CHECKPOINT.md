@@ -309,6 +309,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #115](https://github.com/Do4ent/CADGUI/pull/115) at `d86c100` stacks on #113 and implements schema 29 named sketch cut supports. The cap is resolved on fresh extrusion geometry, with tangential position retained and positive depth directed inward. Real OCCT verified cavity floors at +8, +12 and −12 mm. Production build and all 87 local suites passed. Chromium verified named end-cap cuts through a signed depth reversal and native reopen. [Hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/48976518870) is pending.
 - Resume using `git fetch origin main feat/anchored-derived-order feat/named-extrusion-caps feat/cap-supported-cut docs/cadgui-engineering-skill`. Verify live branch and PR states because temporary worktrees and watchers may disappear after environment restart. Five of eight roadmap packages are complete.
 
+## Cold workspace recovery for named cap cuts
+
+- PR #112 merged at `37295dc` after [green exact-head CI](https://github.com/Do4ent/CADGUI/actions/runs/48976183084). The chief engineer skill PR #114 merged at `24bda94` after [green exact-head CI](https://github.com/Do4ent/CADGUI/actions/runs/48976557547).
+- PR #113 merges the `main` revisions, preserving the anchored order and cap descriptions in the roadmap. Current head `7bec6cc`; [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48978800555) gates its merge. [PR #115 stacked CI](https://github.com/Do4ent/CADGUI/actions/runs/48976518870) passed. Update the cap cut branch to main after #113 merges and rerun the gate.
+- [PR #116](https://github.com/Do4ent/CADGUI/pull/116) at `45bbeef` stacks on #115 and rebuilds named cap cuts during local workspace recovery. Initial reproduction showed a stale OCCT volume of 393.7168 mm³ where the authoritative sketch required 693.7168 mm³. The corrected production preview regenerated the geometry and persisted it. A rebuild failure keeps both storage generations intact and pauses autosave. [Hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/48979066410) is pending.
+- Resume by fetching `main`, `feat/named-extrusion-caps`, `feat/cap-supported-cut`, and `feat/cap-cut-workspace-recovery`. Verify live PR heads and CI runs before using local watchers. Five of eight roadmap packages remain verified complete.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
