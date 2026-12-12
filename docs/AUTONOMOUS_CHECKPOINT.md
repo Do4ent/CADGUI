@@ -290,6 +290,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #111](https://github.com/Do4ent/CADGUI/pull/111) at `ca5f63c` includes the reset and Chromium coverage. Production build and 141 focused OCCT assertions passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/47752197929) gates the merge. P1-06 remains open for general reorder and persistent topological naming.
 
 
+## Anchored derived operation moves
+
+- [Reset PR #111](https://github.com/Do4ent/CADGUI/pull/111) initial [CI](https://github.com/Do4ent/CADGUI/actions/runs/47752197929) passed 260 browser tests, with one failure in drawing report dimension relink. QA isolated the wait for the user-visible paper placement prompt. A green check is required before merge.
+- [Anchored move draft #112](https://github.com/Do4ent/CADGUI/pull/112) at `920c6af` stacks on #111. It restores the local work lost during environment restart and introduces moves immediately before or after a selected operation. The native suite passed 170 checks. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/48967275512) and local integrated acceptance have been started.
+- After #111 merges, update #112 to main and rerun full CI against the resulting head. Resume via `git fetch origin feat/reset-derived-order feat/anchored-derived-order`. Five of eight roadmap packages are verified complete. P1-06 remains open for other feature families and persistent topological naming.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
