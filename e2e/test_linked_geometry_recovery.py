@@ -14,7 +14,8 @@ from test_sketch import create_sketch, extrude, inspect, panel
 from test_workspace_recovery import PRIMARY, reload_workspace, replace_slots, slots
 
 
-def test_recovery_rebuilds_stale_named_cap_cut(page, tmp_path):
+@pytest.fixture
+def end_cap_cut(page, tmp_path):
     prepare(page)
     create_sketch(page, width=10, height=10)
     extrude(page, depth=4)
@@ -33,11 +34,18 @@ def test_recovery_rebuilds_stale_named_cap_cut(page, tmp_path):
     expect(dialog).not_to_be_visible(timeout=120000)
 
     created = save_document(page, tmp_path, 'recovery-created.json')
+    assert created['schemaVersion'] == 29
     cut, = created['sketchModel']['cuts']
-    body_id = cut['bodyId']
     assert cut['targetCap'] == {'featureId': extrusion['id'], 'role': 'end-cap'}
+    return created
+
+
+def test_recovery_rebuilds_stale_named_cap_cut(page, tmp_path, end_cap_cut):
+    extrusion, = end_cap_cut['sketchModel']['extrusions']
+    cut, = end_cap_cut['sketchModel']['cuts']
+    body_id = cut['bodyId']
     assert inspect(page, body_id)['volume'] == pytest.approx(400 - 2 * math.pi, rel=1e-7)
-    stale_brep = next(body['brep'] for body in created['exactModel']['bodies'] if body['id'] == body_id)
+    stale_brep = next(body['brep'] for body in end_cap_cut['exactModel']['bodies'] if body['id'] == body_id)
 
     history = page.get_by_role('tree', name='Объекты истории построения', exact=True)
     history.locator(f'[data-history-id="extrusion:{extrusion["id"]}"]').click()
@@ -77,3 +85,27 @@ def test_recovery_rebuilds_stale_named_cap_cut(page, tmp_path):
     exported = save_document(page, tmp_path, 'recovery-rebuilt.json')
     assert exported['schemaVersion'] == 29
     assert exported['sketchModel']['cuts'] == [cut]
+
+
+def test_failed_linked_geometry_rebuild_preserves_workspace_generations(page, end_cap_cut):
+    cut, = end_cap_cut['sketchModel']['cuts']
+    page.wait_for_function('''({key, cutId}) => {
+        const workspace = JSON.parse(localStorage.getItem(key) || 'null');
+        const document = workspace?.tabs.find(tab => tab.document.id === workspace.activeId)?.document;
+        return document?.sketchModel.cuts.some(cut => cut.id === cutId);
+    }''', arg={'key': PRIMARY, 'cutId': cut['id']})
+    backup, _ = slots(page)
+    workspace = json.loads(backup)
+    tab = next(tab for tab in workspace['tabs'] if tab['document']['id'] == workspace['activeId'])
+    cutter = next(sketch for sketch in tab['document']['sketchModel']['sketches'] if sketch['id'] == cut['sketchId'])
+    # This sketch is still valid, but the cutter can no longer intersect the target.
+    cutter['origin'][0] = 100
+    primary = json.dumps(workspace)
+    replace_slots(page, primary, backup)
+    page.reload(wait_until='domcontentloaded')
+
+    expect(page.get_by_role('alert').filter(
+        has_text='Не удалось перестроить вырезания с опорой на грань выдавливания',
+    )).to_be_visible(timeout=120000)
+    expect(page.get_by_role('button', name='Возобновить автосохранение', exact=True)).to_have_count(0)
+    assert slots(page) == [primary, backup]
