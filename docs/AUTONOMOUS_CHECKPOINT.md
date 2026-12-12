@@ -293,7 +293,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## Anchored derived operation moves
 
 - [Reset PR #111](https://github.com/Do4ent/CADGUI/pull/111) initial [CI](https://github.com/Do4ent/CADGUI/actions/runs/47752197929) passed 260 browser tests, with one failure in drawing report dimension relink. QA isolated the wait for the user-visible paper placement prompt. PR #111 head `33a94df` adds the wait. [New full CI](https://github.com/Do4ent/CADGUI/actions/runs/48967345888) gates the merge.
-- [Anchored move draft #112](https://github.com/Do4ent/CADGUI/pull/112) at `920c6af` stacks on #111. It restores the local work lost during environment restart and introduces moves immediately before or after a selected operation. The native suite passed 170 checks. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/48967275512) and local integrated acceptance have been started.
+- [Anchored move PR #112](https://github.com/Do4ent/CADGUI/pull/112) at `a3852d7` stacks on #111. Numbered target positions distinguish same-kind operations. Production build, 85 local suites, 170 focused OCCT checks, and 2 targeted Chromium scenarios passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/48967551084) is pending. Local delivery shell monitors PR #111 and retargets #112 once the exact reviewed CI runs pass. If the machine restarts, verify both PRs and their checks directly before resuming the gate.
 - After #111 merges, update #112 to main and rerun full CI against the resulting head. Resume via `git fetch origin feat/reset-derived-order feat/anchored-derived-order`. Five of eight roadmap packages are verified complete. P1-06 remains open for other feature families and persistent topological naming.
 
 ## Resume
