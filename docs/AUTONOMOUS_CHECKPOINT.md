@@ -316,6 +316,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #116](https://github.com/Do4ent/CADGUI/pull/116) at `45bbeef` stacks on #115 and rebuilds named cap cuts during local workspace recovery. Initial reproduction showed a stale OCCT volume of 393.7168 mm³ where the authoritative sketch required 693.7168 mm³. The corrected production preview regenerated the geometry and persisted it. A rebuild failure keeps both storage generations intact and pauses autosave. [Hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/48979066410) is pending.
 - Resume by fetching `main`, `feat/named-extrusion-caps`, `feat/cap-supported-cut`, and `feat/cap-cut-workspace-recovery`. Verify live PR heads and CI runs before using local watchers. Five of eight roadmap packages remain verified complete.
 
+## Handoff on integrated main
+
+- PR #113 merged as `c90f0c2` after [green CI](https://github.com/Do4ent/CADGUI/actions/runs/48978800555). [Main check](https://github.com/Do4ent/CADGUI/actions/runs/48997961958) started.
+- PR #115 now targets main at `c63c977`, with [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48997999444). PR #116 targets main at `fcd59b0` and includes that head, with [full CI](https://github.com/Do4ent/CADGUI/actions/runs/48998027158). The tested product and E2E files match prior reviewed branches.
+- Recovery verification passed: 87 local suites, production build and both targeted Chromium cases, including exact byte preservation of primary and backup on kernel failure. [Previous stacked CI](https://github.com/Do4ent/CADGUI/actions/runs/48979066410) passed. Merge #115 and then #116 only after green checks on these exact heads and confirmation that the prospective #116 merge tree matches the tested tree.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
