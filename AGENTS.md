@@ -24,6 +24,7 @@ Repository: Do4ent/CADGUI. This is a React/TypeScript/Three.js/Vite CAD UI proto
 
 ## Model and context budget
 
+- For lead engineering and parallel specialist work, apply the [CADGUI engineering skill](.agents/skills/cadgui-engineering/SKILL.md).
 - Announce the function before starting each new task. Give workers the base SHA, expected deliverable, owned paths, relevant instructions, interface and acceptance commands. Inherit the conversation only when its history is needed.
 - When model selection is authorized, prefer a fast model for bounded edits and targeted tests. Reserve deeper reasoning for geometry invariants, atomic updates, migrations and hard failures. Use Git and GitHub CLI for routine status checks.
 - Agree on shared interfaces before parallel implementation. Use a single integration build for browser acceptance. Start failure analysis with the first failing assertion and a focused reproduction.
