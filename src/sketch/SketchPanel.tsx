@@ -1,3 +1,4 @@
+import {ExtrusionCapInspector} from './ExtrusionCapInspector';
 import {FeatureSuppressionControls} from './FeatureSuppressionControls';
 import {planSiblingFeatureMove} from './featureOrder';
 import {updateDerivedFeatureOrder} from './cutGraph';
@@ -1323,6 +1324,12 @@ export function SketchPanel({
         busy={busy}
         onSuppress={()=>void changeSuppression(false)}
         onResume={()=>void changeSuppression(true)}
+      />}
+      {historyFeature?.kind === 'extrusion' && <ExtrusionCapInspector
+        key={historyFeature.sourceId}
+        featureId={historyFeature.sourceId}
+        state={state}
+        exact={exactModel}
       />}
       <p>Параметрические профили · мм · выдавливание Open CASCADE</p>
       <p className="sketch-scope">
