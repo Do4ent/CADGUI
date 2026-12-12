@@ -296,6 +296,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [Anchored move PR #112](https://github.com/Do4ent/CADGUI/pull/112) at `a3852d7` stacks on #111. Numbered target positions distinguish same-kind operations. Production build, 85 local suites, 170 focused OCCT checks, and 2 targeted Chromium scenarios passed. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/48967551084) is pending. Local delivery shell monitors PR #111 and retargets #112 once the exact reviewed CI runs pass. If the machine restarts, verify both PRs and their checks directly before resuming the gate.
 - After #111 merges, update #112 to main and rerun full CI against the resulting head. Resume via `git fetch origin feat/reset-derived-order feat/anchored-derived-order`. Five of eight roadmap packages are verified complete. P1-06 remains open for other feature families and persistent topological naming.
 
+## Stable extrusion cap references
+
+- [PR #113](https://github.com/Do4ent/CADGUI/pull/113) at `1c97d6e` adds an inspector and stable initial/terminal cap keys for linked sketch extrusions. Native OCCT and exact Playwright 1.65.3/Chromium 1255 acceptance passed. The browser check rebuilt signed depth from 4 to −7 mm, reopened native JSON, resolved both roles, and checked a volume of 42 mm³. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/48968192965) is pending.
+- General persistent naming and downstream feature consumers remain open. The cap resolver derives identity from the operation ID and the pair of oriented supports. Exact body schema has no independent provenance for same-ID replacements with coincident supports. After #111 and #112, update the cap branch against current main and require green CI.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
