@@ -1,6 +1,49 @@
 import {orderedSketchBodyFeatures, type SketchBodyFeature} from './cutGraph';
 import type {SketchModelState} from './types';
 
+function rootFeatureFamily(state: SketchModelState, featureId: string): 'extrusions' | 'revolutions' | undefined {
+  if (state.extrusions.some(feature => feature.id === featureId)) return 'extrusions';
+  if (state.revolutions?.some(feature => feature.id === featureId)) return 'revolutions';
+}
+
+function anchoredPosition(from: number, anchor: number, position: 'before' | 'after'): number {
+  if (from < 0 || anchor < 0 || from === anchor) return -1;
+  const insertion = anchor + (position === 'after' ? 1 : 0);
+  return insertion - (from < insertion ? 1 : 0);
+}
+
+function crossesSuppressedFeature(
+  state: SketchModelState, order: readonly string[], from: number, through: number,
+): boolean {
+  const affected = order.slice(Math.min(from, through), Math.max(from, through) + 1);
+  return state.suppressedFeatures?.some(record => affected.includes(record.featureId)) ?? false;
+}
+
+/** Root features have only sketch inputs. Moving within a family keeps roots
+ * ahead of all body consumers and preserves the existing document format. */
+function moveRootFeature(
+  state: SketchModelState, family: 'extrusions' | 'revolutions', featureId: string,
+  move: {direction: -1 | 1} | {anchorId: string; position: 'before' | 'after'},
+): SketchModelState | null {
+  const order = state[family]?.map(feature => feature.id) ?? [];
+  const from = order.indexOf(featureId);
+  const anchor = 'direction' in move ? from + move.direction : order.indexOf(move.anchorId);
+  const to = 'direction' in move ? anchor : anchoredPosition(from, anchor, move.position);
+  if (to < 0 || to >= order.length || from === to || crossesSuppressedFeature(state, order, from, anchor)) {
+    return null;
+  }
+
+  const reorder = <T>(features: readonly T[]): T[] => {
+    const reordered = [...features];
+    const [feature] = reordered.splice(from, 1);
+    reordered.splice(to, 0, feature);
+    return reordered;
+  };
+  return family === 'extrusions'
+    ? {...state, extrusions: reorder(state.extrusions)}
+    : {...state, revolutions: reorder(state.revolutions ?? [])};
+}
+
 function operands(node: SketchBodyFeature): string[] {
   return node.kind === 'cut'
     ? [node.feature.targetBodyId]
@@ -11,6 +54,9 @@ function operands(node: SketchBodyFeature): string[] {
 export function planSiblingFeatureMove(
   state: SketchModelState, featureId: string, direction: -1 | 1,
 ): SketchModelState | null {
+  const family = rootFeatureFamily(state, featureId);
+  if (family) return moveRootFeature(state, family, featureId, {direction});
+
   const order = orderedSketchBodyFeatures(state);
   const index = order.findIndex(node => node.feature.id === featureId);
   const neighborIndex = index + direction;
@@ -43,22 +89,18 @@ export function planSiblingFeatureMove(
     : null;
 }
 
-/** Move one derived operation relative to another in the same rebuild transaction. */
+/** Move one operation relative to another in the same rebuild transaction. */
 export function planAnchoredFeatureMove(
   state: SketchModelState, featureId: string, anchorId: string, position: 'before' | 'after',
 ): SketchModelState | null {
+  const family = rootFeatureFamily(state, featureId);
+  if (family) return moveRootFeature(state, family, featureId, {anchorId, position});
+
   const order = orderedSketchBodyFeatures(state).map(node => node.feature.id);
   const from = order.indexOf(featureId);
   const anchor = order.indexOf(anchorId);
-  if (from < 0 || anchor < 0 || from === anchor) return null;
-
-  const insertion = anchor + (position === 'after' ? 1 : 0);
-  const to = insertion - (from < insertion ? 1 : 0);
-  if (from === to) return null;
-
-  const blocked = new Set(state.suppressedFeatures?.map(record => record.featureId));
-  const affected = order.slice(Math.min(from, to), Math.max(from, to) + 1);
-  if (blocked.has(anchorId) || affected.some(id => blocked.has(id))) return null;
+  const to = anchoredPosition(from, anchor, position);
+  if (to < 0 || from === to || crossesSuppressedFeature(state, order, from, anchor)) return null;
 
   order.splice(from, 1);
   order.splice(to, 0, featureId);
