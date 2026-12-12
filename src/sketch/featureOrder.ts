@@ -43,6 +43,31 @@ export function planSiblingFeatureMove(
     : null;
 }
 
+/** Move one derived operation relative to another in the same rebuild transaction. */
+export function planAnchoredFeatureMove(
+  state: SketchModelState, featureId: string, anchorId: string, position: 'before' | 'after',
+): SketchModelState | null {
+  const order = orderedSketchBodyFeatures(state).map(node => node.feature.id);
+  const from = order.indexOf(featureId);
+  const anchor = order.indexOf(anchorId);
+  if (from < 0 || anchor < 0 || from === anchor) return null;
+
+  const insertion = anchor + (position === 'after' ? 1 : 0);
+  const to = insertion - (from < insertion ? 1 : 0);
+  if (from === to) return null;
+
+  const blocked = new Set(state.suppressedFeatures?.map(record => record.featureId));
+  const affected = order.slice(Math.min(from, to), Math.max(from, to) + 1);
+  if (blocked.has(anchorId) || affected.some(id => blocked.has(id))) return null;
+
+  order.splice(from, 1);
+  order.splice(to, 0, featureId);
+  const candidate = {...state, derivedFeatureOrder: order};
+  return orderedSketchBodyFeatures(candidate).every((node, index) => node.feature.id === order[index])
+    ? candidate
+    : null;
+}
+
 /** Restore the historical priority while keeping every suppressed feature in place. */
 export function planResetDerivedFeatureOrder(state: SketchModelState): SketchModelState | null {
   const {derivedFeatureOrder, ...defaultState} = state;
