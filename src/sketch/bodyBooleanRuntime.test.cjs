@@ -8,7 +8,7 @@ try{
  const touch=run({op:'box',size:[2,2,2],origin:[2,0,0]});checks++;assert.throws(()=>run({op:'body-boolean',kind:'cut',a:a.brep,b:touch.brep}));near(run({op:'body-boolean',kind:'common',a:a.brep,b:a.brep}).volume,8);
  const chain={...state,bodyBooleans:[{id:'after',bodyId:'after-result',aBodyId:'a',bBodyId:'common-result',operation:'cut'},state.bodyBooleans[0]]},calls=[],rebuilt=await rebuildSketchBodies(chain,{...initial,bodies:initial.bodies.map(body=>body.id==='common-result'?{...body,name:'Saved',visible:false,color:'#aabbcc',brep:far.brep}:body)},async r=>{calls.push(r);return run(r);});near(volume(rebuilt,'after-result'),4);eq(rebuilt.bodies.find(b=>b.id==='common-result').name,'Saved');eq(rebuilt.bodies.find(b=>b.id==='common-result').color,'#aabbcc');eq(calls.map(r=>r.kind),['common','cut']);const snapshot=JSON.stringify(base),source=JSON.stringify(state);let count=0;checks++;await assert.rejects(()=>rebuildSketchBodies(state,base,async r=>{if(++count===2)throw Error('Second failed');return run(r);}));eq(JSON.stringify(base),snapshot);eq(JSON.stringify(state),source);
  let attempted=0;checks++;await assert.rejects(()=>rebuildSketchBodies(state,{...base,bodies:[base.bodies[0]]},async r=>{attempted++;return run(r);}));eq(attempted,0);
- const {planSiblingFeatureMove}=load('featureOrder.ts');
+ const {planAnchoredFeatureMove,planSiblingFeatureMove,planResetDerivedFeatureOrder}=load('featureOrder.ts');
  const reordered=planSiblingFeatureMove(state,'cut',-1);
  ok(reordered);
  eq(state.bodyBooleans.map(operation=>operation.id),['common','cut']);
@@ -87,5 +87,60 @@ try{
  const reorderedBooleans=planSiblingFeatureMove(adjacentBooleans,'cut',-1);
  eq(reorderedBooleans.bodyBooleans.map(operation=>operation.id),['cut','common']);
  eq(reorderedBooleans.derivedFeatureOrder,['union','cut','common']);
+ const mixedBeforeReset=JSON.stringify(mixedPlan);
+ const reset=planResetDerivedFeatureOrder(mixedPlan);
+ ok(reset);
+ eq(JSON.stringify(mixedPlan),mixedBeforeReset);
+ eq(Object.hasOwn(reset,'derivedFeatureOrder'),false);
+ eq(reset,mixed);
+ eq(planResetDerivedFeatureOrder(mixed),null);
+ const resetBooleans=planResetDerivedFeatureOrder(reorderedBooleans);
+ ok(resetBooleans);
+ eq(order(resetBooleans),['union','cut','common']);
+ eq(resetBooleans.bodyBooleans,reorderedBooleans.bodyBooleans);
+ const record=featureId=>({featureId,output:{name:'Suppressed result',color:'#123456',visible:true}});
+ eq(planResetDerivedFeatureOrder({...mixedPlan,suppressedFeatures:[record('union')]}),null);
+ eq(planResetDerivedFeatureOrder({...mixedPlan,derivedFeatureOrder:['cut','common','union'],suppressedFeatures:[record('common')]}),null);
+ const resetWithSuppression=planResetDerivedFeatureOrder({...mixedPlan,suppressedFeatures:[record('cut')]});
+ ok(resetWithSuppression);
+ eq(resetWithSuppression.suppressedFeatures,[record('cut')]);
+ const resetCalls=[];
+ const resetModel=await rebuildSketchBodies(reset,mixedModel,async request=>{
+  resetCalls.push(request.kind);
+  return run(request);
+ });
+ eq(resetCalls,['fuse','common','cut']);
+ for (const id of ['union-result','common-result','cut-result']) near(volume(resetModel,id),volume(mixedModel,id));
+
+ const anchoredPlan=planAnchoredFeatureMove(mixed,'cut','union','before');
+ ok(anchoredPlan);
+ eq(order(anchoredPlan),['cut','union','common']);
+ ok(anchoredPlan.bodyBooleans===mixed.bodyBooleans);
+ ok(anchoredPlan.fusions===mixed.fusions);
+ eq(order(mixed),['union','common','cut']);
+ const anchoredAfter=planAnchoredFeatureMove(mixed,'union','cut','after');
+ ok(anchoredAfter);
+ eq(order(anchoredAfter),['common','cut','union']);
+ eq(planAnchoredFeatureMove(mixed,'union','common','before'),null);
+ eq(planAnchoredFeatureMove(mixed,'union','union','after'),null);
+ eq(planAnchoredFeatureMove(mixed,'missing','union','after'),null);
+ eq(planAnchoredFeatureMove(mixed,'union','missing','before'),null);
+ eq(planAnchoredFeatureMove({...mixed,suppressedFeatures:[record('common')]},'cut','union','before'),null);
+ eq(planAnchoredFeatureMove({...mixed,suppressedFeatures:[record('cut')]},'cut','union','before'),null);
+ eq(planAnchoredFeatureMove({...mixed,suppressedFeatures:[record('union')]},'cut','union','before'),null);
+ const transitive={...mixed,bodyBooleans:[
+  {...mixed.bodyBooleans[0],aBodyId:'union-result'},
+  {...mixed.bodyBooleans[1],aBodyId:'common-result'},
+ ]};
+ eq(planAnchoredFeatureMove(transitive,'cut','union','before'),null);
+ eq(planAnchoredFeatureMove(transitive,'union','cut','after'),null);
+ const anchoredCalls=[];
+ const anchoredModel=await rebuildSketchBodies(anchoredPlan,mixedModel,async request=>{
+  anchoredCalls.push(request.kind);
+  return run(request);
+ });
+ eq(anchoredCalls,['cut','fuse','common']);
+ for(const id of ['cut-result','union-result','common-result']) near(volume(anchoredModel,id),volume(mixedModel,id));
+
  const shifted={...base,bodies:[base.bodies[0],{...base.bodies[1],brep:run({op:'box',size:[2,2,2],origin:[.5,0,0]}).brep}]},updated=await rebuildSketchBodies(chain,shifted,executor);near(volume(updated,'common-result'),6);near(volume(updated,'after-result'),2);eq(kernel.shapeCount,0);console.log(`PASS: ${checks} native body common/cut analytic volumes, strict no-op rejection, fresh DAG targets and atomic rebuild checks`);
 }finally{kernel[Symbol.dispose]();}})().catch(e=>{console.error(e);process.exitCode=1;});
