@@ -388,6 +388,7 @@ export function SketchPanel({
     .map((node, index) => ({node, rebuildPosition: index + 1}))
     .filter(({node}) => node.sourceId !== movableId && node.status === 'ready'),
   [history, movableId, rootOrderKind]);
+  const showMoveControls = !!movableFeature && (!rootOrderKind || anchorTargets.length > 0);
   const anchoredOrder = useMemo(() => anchoredChange && anchoredChange.anchorId
     ? planAnchoredFeatureMove(
       anchoredChange.base.state, anchoredChange.featureId, anchoredChange.anchorId, anchoredChange.position
@@ -1331,8 +1332,8 @@ export function SketchPanel({
         else if(node.kind==='body-boolean')setBodyBooleanId(node.sourceId);
         if(bodyId&&exactModel.bodies.some(body=>body.id===bodyId))onSelectBody(bodyId);
       }}/>
-      {(movableFeature||hasCustomOrder)&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
-        {movableFeature&&<>
+      {(showMoveControls||hasCustomOrder)&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
+        {showMoveControls&&movableFeature&&<>
           <p>{rootOrderKind
             ? "Измените порядок перестроения внутри группы выдавливаний или вращений."
             : "Измените порядок перестроения независимых вырезов, объединений и булевых операций."}</p>
