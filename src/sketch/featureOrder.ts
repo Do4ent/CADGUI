@@ -33,7 +33,7 @@ function moveRootFeature(
     return null;
   }
 
-  const reorder = <T>(features: readonly T[]): T[] => {
+  const reorder = <T,>(features: readonly T[]): T[] => {
     const reordered = [...features];
     const [feature] = reordered.splice(from, 1);
     reordered.splice(to, 0, feature);
