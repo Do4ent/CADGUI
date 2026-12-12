@@ -28,7 +28,7 @@ def create_mixed(page, **kwargs):
 
 
 def model(document):
-    assert document['schemaVersion'] == 28
+    assert document['schemaVersion'] == 29
     return document['sketchModel']
 
 

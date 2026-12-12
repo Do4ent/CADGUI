@@ -963,6 +963,13 @@ export function SketchPanel({
       session.base.exactModel,
       session.base.state.cuts?.find((c) => c.id === session.draft.id),
     );
+    const {state: baseState} = session.base;
+    const sourcePlane = baseState.sketches.find(item => item.id === session.draft.sketchId)?.plane;
+    const targetExtrusion = baseState.extrusions.find(item => item.bodyId === session.draft.targetBodyId);
+    const hasCapSupport = targetExtrusion && sourcePlane
+      && baseState.sketches.some(item => item.id === targetExtrusion.sketchId && item.plane === sourcePlane)
+      && !baseState.suppressedFeatures?.some(item => item.featureId === targetExtrusion.id);
+    const usesCap = session.draft.targetCap !== undefined;
     content = (
       <>
         <label className="sketch-field">
@@ -977,9 +984,10 @@ export function SketchPanel({
             value={session.draft.targetBodyId}
             onChange={(e) => {
               setError("");
+              const {targetCap, ...draft} = session.draft;
               setSession({
                 ...session,
-                draft: { ...session.draft, targetBodyId: e.target.value },
+                draft: {...draft, targetBodyId: e.target.value},
               });
             }}
           >
@@ -990,22 +998,42 @@ export function SketchPanel({
             ))}
           </select>
         </label>
+        {hasCapSupport && <label className="sketch-field">
+          <span><i aria-hidden="true"><TechnicalIcon kind="direction" /></i>Опора вырезания</span>
+          <select aria-label="Опора вырезания" value={session.draft.targetCap?.role ?? ""}
+            onChange={event => {
+              setError("");
+              const {targetCap, ...draft} = session.draft;
+              const role = event.target.value;
+              setSession({...session, draft: role === "start-cap" || role === "end-cap"
+                ? {...draft, targetCap: {featureId: targetExtrusion.id, role}}
+                : draft});
+            }}>
+            <option value="">Плоскость эскиза</option>
+            <option value="start-cap">Начальная грань выдавливания</option>
+            <option value="end-cap">Конечная грань выдавливания</option>
+          </select>
+        </label>}
         {number("cutDepth", "Глубина вырезания", session.draft.depth, (depth) =>
           setSession({ ...session, draft: { ...session.draft, depth } }),
+          usesCap,
         )}
-        <p>
-          Конечное вырезание на заданную глубину по нормали плоскости эскиза.
-          Отрицательное значение меняет направление; сквозное вырезание
-          автоматически не определяется. Исходное тело сохраняется, отдельное
-          тело инструмента не создаётся.
-        </p>
+        {usesCap
+          ? <p>Глубина отсчитывается от выбранной грани внутрь тела. При перестроении вырез следует за гранью.</p>
+          : <p>
+            Конечное вырезание на заданную глубину по нормали плоскости эскиза.
+            Отрицательное значение меняет направление; сквозное вырезание
+            автоматически не определяется. Исходное тело сохраняется, отдельное
+            тело инструмента не создаётся.
+          </p>}
       </>
     );
     if (!targets.some((b) => b.id === session.draft.targetBodyId))
       errors.push(
         "Выберите существующее исходное тело без циклической зависимости",
       );
-    if (Math.abs(Number(raw.cutDepth)) < 1e-5)
+    if (usesCap && !hasCapSupport) errors.push("Выберите доступную грань выдавливания");
+    if (!usesCap && Math.abs(Number(raw.cutDepth)) < 1e-5)
       errors.push(
         "Глубина вырезания должна быть ненулевой, модуль от 0,00001 мм",
       );
