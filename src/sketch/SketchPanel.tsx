@@ -370,9 +370,10 @@ export function SketchPanel({
   const canSuppress=!!suppression?.eligible||!!suppressionRecord?.groupId||
     (branch.length>1&&!branch.some(member=>member.alreadySuppressed));
 
-  const movableFeature = historyFeature?.status === 'ready' && ['cut','fusion','body-boolean'].includes(historyFeature.kind)
-    ? historyFeature : null;
+  const movableFeature = historyFeature?.status === 'ready' ? historyFeature : null;
   const movableId = movableFeature?.sourceId;
+  const rootOrderKind = movableFeature?.kind === 'extrusion' || movableFeature?.kind === 'revolution'
+    ? movableFeature.kind : null;
   const moveUp = useMemo(() => !!movableId && !!planSiblingFeatureMove(state, movableId, -1), [state, movableId]);
   const moveDown = useMemo(() => !!movableId && !!planSiblingFeatureMove(state, movableId, 1), [state, movableId]);
 
@@ -381,10 +382,12 @@ export function SketchPanel({
 
   const anchoredChange = pendingOrderChange?.kind === 'anchor' ? pendingOrderChange : null;
   const anchorTargets = useMemo(() => history.nodes
-    .filter(node => ['cut', 'fusion', 'body-boolean'].includes(node.kind))
+    .filter(node => rootOrderKind
+      ? node.kind === rootOrderKind
+      : ['cut', 'fusion', 'body-boolean'].includes(node.kind))
     .map((node, index) => ({node, rebuildPosition: index + 1}))
     .filter(({node}) => node.sourceId !== movableId && node.status === 'ready'),
-  [history, movableId]);
+  [history, movableId, rootOrderKind]);
   const anchoredOrder = useMemo(() => anchoredChange && anchoredChange.anchorId
     ? planAnchoredFeatureMove(
       anchoredChange.base.state, anchoredChange.featureId, anchoredChange.anchorId, anchoredChange.position
@@ -1330,7 +1333,9 @@ export function SketchPanel({
       }}/>
       {(movableFeature||hasCustomOrder)&&<section className="feature-suppression-controls" aria-label="Порядок перестроения">
         {movableFeature&&<>
-          <p>Измените порядок перестроения независимых вырезов, объединений и булевых операций.</p>
+          <p>{rootOrderKind
+            ? "Измените порядок перестроения внутри группы выдавливаний или вращений."
+            : "Измените порядок перестроения независимых вырезов, объединений и булевых операций."}</p>
           <button type="button" disabled={!moveUp||busy||!!session} onClick={()=>setPendingOrderChange({kind:'move',base:current.current,featureId:movableFeature.sourceId,direction:-1})}>Переместить раньше</button>
           <button type="button" disabled={!moveDown||busy||!!session} onClick={()=>setPendingOrderChange({kind:'move',base:current.current,featureId:movableFeature.sourceId,direction:1})}>Переместить позже</button>
           <button type="button" disabled={!anchorTargets.length||busy||!!session}
