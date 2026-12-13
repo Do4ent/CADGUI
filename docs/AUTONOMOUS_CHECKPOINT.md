@@ -368,6 +368,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - The production build and 90 locally discovered suites passed. The added malformed-history suite passed separately. Both Chromium cases in test_boolean_topology.py passed. Native OCCT checks include merged origins, split results, deleted and unchanged elements, replay mismatch and handle cleanup.
 - P1-06 milestone 02 is partial. Inspection covers a single fusion, intersection or body subtraction. Extrusion walls use point pairs and uniquely named adjacent faces identify edges. No automatic downstream rebinding. Remaining work includes carrying keys along multi-step histories and diagnosing ambiguous or lost continuations. Five of eight packages and one of ten milestones verified.
 
+## December 13 — Multi-step Boolean inspection
+
+- Main 4729976 passed CI 49102388091. Branch `feat/boolean-chain` at 079f718ff42e381794723ae85506ce7089c56d9a, [PR #126](https://github.com/Do4ent/CADGUI/pull/126), [CI 49108658114](https://github.com/Do4ent/CADGUI/actions/runs/49108658114). Check with `gh run view 49108658114` and `gh pr view 126` before merging.
+- Production build, all 92 local suites and three focused Chromium cases passed. Two cuts split a named wall and edge into three targets each, with stable source keys after native reopen. Native tests cover dimensional rebuilds, partial history and stale intermediate geometry.
+- P1-06 milestone 02 remains partial. Read-only tracing covers named extrusions through linked body Booleans. Next, check downstream planar mate references across rebuilds. Require a unique verified planar continuation and explicit selection for ambiguous splits. Five of eight packages and one of ten reuse milestones verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
