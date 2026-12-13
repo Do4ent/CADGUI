@@ -98,7 +98,9 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
         <p>{statusLabels[selected.status]}.</p>
         <p>{selected.targets.length > 0
           ? `${selected.kind === 'face' ? 'Грани' : 'Рёбра'} результата: ${selected.targets.map(target => `№${target}`).join(', ')}.`
-          : 'Связанные элементы результата отсутствуют.'}</p>
+          : selected.status === 'unknown'
+            ? 'Связь с результатом не подтверждена.'
+            : 'Связанные элементы результата отсутствуют.'}</p>
       </div>}
     </>}
   </section>;
