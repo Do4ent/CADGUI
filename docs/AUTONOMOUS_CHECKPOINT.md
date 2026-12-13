@@ -345,6 +345,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #121](https://github.com/Do4ent/CADGUI/pull/121), `docs/cad-reuse-assessment` at `e36106d` against `aee1697`. Four isolated probes passed (ordering, DXF, modifiers, lineage). No production dependencies changed. Verify `gh run view 49071055216` before merge.
 - Chief engineer rule [PR #120](https://github.com/Do4ent/CADGUI/pull/120) at `6d665af` has a separate CI run 49070222985. Check head and base independently. Next engineering item is stable history scheduling across all operation families. Five of eight packages remain verified.
 
+## December 13 — Reuse-first sequence and P1-06
+
+- #120 merged at e2460db and #121 at cfa3e4b after the exact PR checks above passed.
+- #122 `docs/reuse-first-plan` at 74f337c records ten ordered milestones in the current eight packages and the reuse-first rule. Check CI 49071951731.
+- #123 `feat/unified-history` at 8b0960d schedules independent roots and consumers in schema 31. npm test (89 suites), npm run build and three Chromium cases passed locally. Check CI 49072216373.
+- #124 `feat/indexed-occt-faces` at d9f7120 starts milestone 02 with indexed planar picking and compatible OCCT 5.15 to 5.27 recovery. npm test (90 suites), npm run build and five Chromium cases passed locally. CI 49072961340 targets the feature branch. Retarget to main after #123, verify the new base and check CI before merging. General persistent edge and Boolean lineage remain open.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
