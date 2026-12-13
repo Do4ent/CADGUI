@@ -340,6 +340,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Local npm test passed all 88 suites, npm run build passed, and both test_named_extrusion_caps.py and test_extrusion_cap_cut.py passed (3 Chromium cases). Native OCCT checks include both depth signs on all three sketch planes, constraint edits, reordered points, reopen and ambiguous matches.
 - [CI 49067253358](https://github.com/Do4ent/CADGUI/actions/runs/49067253358) passed on the verified head targeting c2eb8b9. Merged as aee1697. Check the post-merge run with `gh run view 49069454891`. P1-06 remains open for general topology references and interleaving independent root and derived features. Five of eight packages are verified complete.
 
+## Component reuse assessment
+
+- [PR #121](https://github.com/Do4ent/CADGUI/pull/121), `docs/cad-reuse-assessment` at `e36106d` against `aee1697`. Four isolated probes passed (ordering, DXF, modifiers, lineage). No production dependencies changed. Verify `gh run view 49071055216` before merge.
+- Chief engineer rule [PR #120](https://github.com/Do4ent/CADGUI/pull/120) at `6d665af` has a separate CI run 49070222985. Check head and base independently. Next engineering item is stable history scheduling across all operation families. Five of eight packages remain verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
