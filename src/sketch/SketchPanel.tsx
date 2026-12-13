@@ -52,7 +52,7 @@ export interface SketchPanelProps {
   exactModel: ExactModelState;
   documentId: string;
   revision: object;
-  onChange: (nextSketch: SketchModelState, nextExact: ExactModelState) => void;
+  onChange: (nextSketch: SketchModelState, nextExact: ExactModelState, current: () => boolean) => void | Promise<void>;
   onSelectBody: (bodyId: string) => void;
   revolutionCreateRequest?: number;
   onRevolutionRequestHandled?: () => void;
@@ -431,7 +431,7 @@ export function SketchPanel({
     try {
       const exact = await rebuildSketchBodies(next, base.exactModel);
       if (live.current && generation.current === token && sketchBaselineMatches(base, current.current)) {
-        onChange(next, exact);
+        await onChange(next, exact, () => live.current && generation.current === token);
       }
     } catch (cause) {
       if (live.current && generation.current === token) setError(cause instanceof Error ? cause.message : String(cause));
@@ -462,7 +462,8 @@ export function SketchPanel({
           exact={...rebuilt,bodies:rebuilt.bodies.map(body=>({...body,...resumeBranch.restored.get(body.id)}))};
         }
         if(!live.current||generation.current!==token||!sketchBaselineMatches(base,current.current))return;
-        onChange(plan.state,exact);
+        await onChange(plan.state,exact, () => live.current && generation.current === token);
+        if (!live.current || generation.current !== token) return;
         if(resume&&historyFeature.bodyId)onSelectBody(historyFeature.bodyId);
         return;
       }
@@ -478,7 +479,8 @@ export function SketchPanel({
         exact={...rebuilt,bodies:rebuilt.bodies.map(body=>body.id===bodyId?{...body,...metadata}:body)};
       }
       if(!live.current||generation.current!==token||!sketchBaselineMatches(base,current.current))return;
-      onChange(next,exact);
+      await onChange(next,exact, () => live.current && generation.current === token);
+      if (!live.current || generation.current !== token) return;
       if(resume&&historyFeature.bodyId)onSelectBody(historyFeature.bodyId);
     }catch(cause){
       if(live.current&&generation.current===token)setError(cause instanceof Error?cause.message:String(cause));
@@ -1236,7 +1238,8 @@ export function SketchPanel({
         !sketchBaselineMatches(captured.base, current.current)
       )
         return;
-      change(next, exact);
+      await change(next, exact, () => live.current && generation.current === token);
+      if (!live.current || generation.current !== token) return;
       setHistoryId(null);
       setHistoryOnly(captured.kind==='fusion'||captured.kind==='bodyBoolean');
       if(captured.kind==='sketch'||captured.kind==='ring'){

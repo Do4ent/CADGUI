@@ -208,12 +208,34 @@ export function useEditorDocuments(initial:()=>CadItem[]){
  const setModelAnnotations=(next:ModelAnnotationState,_label?:string)=>{
   const annotations=validateModelAnnotationState(next);validateSceneAnnotationReferences(active.document.items,annotations);commitScene(active.document.items,annotations);
  };
- const setSketchModel=(next:SketchModelState,nextExact:ExactModelState,_label?:string)=>{
+ const setSketchModel=(next:SketchModelState,nextExact:ExactModelState,_label?:string,current=()=>true)=>{
   const sketch=validateSketchModelState(next),exact=validateExactModelState(nextExact);
   const oldOwned=new Set(ownedSketchBodyIds(active.document.sketchModel));
   const existing=new Set(active.document.exactModel.bodies.map(body=>body.id));
   for(const bodyId of ownedSketchBodyIds(sketch))if(existing.has(bodyId)&&!oldOwned.has(bodyId))throw Error('Идентификатор результата занят независимым телом');
-  validateSketchReferences(sketch,exact);commitScene(active.document.items,active.document.modelAnnotations,exact,sketch);
+  validateSketchReferences(sketch,exact);
+  const doc=active.document;
+  const {assemblyInstances:instances=[],assemblyFixedMates:mates=[],assemblyGroups:groups=[]}=doc;
+  const bodies=new Map(exact.bodies.map(body=>[body.id,body.brep]));
+  const changed=new Set(doc.exactModel.bodies.filter(body=>bodies.get(body.id)!==body.brep).map(body=>body.id));
+  if(!mates.some(mate=>'leaderFace' in mate &&
+    (changed.has(mate.leaderFace.sourceBodyId)||changed.has(mate.followerFace.sourceBodyId)))){
+   return commitScene(doc.items,doc.modelAnnotations,exact,sketch);
+  }
+  const sources=assemblySources(exact,sketch);
+  const kept=pruneAssemblyMates(instances,instances.filter(i=>sources.has(i.sourceBodyId)),groups,mates);
+  return (async()=>{
+   const [{rebuildPlanarMates},{kernelClient}]=await Promise.all([
+    import('../documents/rebuildPlanarMates'),import('../kernel/client'),
+   ]);
+   const updated=await rebuildPlanarMates(doc,sketch,exact,kept.mates,kernelClient);
+   if(!current())return;
+   const workspace=currentWorkspace.current;
+   if(workspace.activeId!==doc.id||workspace.tabs.find(tab=>tab.document.id===doc.id)?.document!==doc){
+    throw Error('Документ изменился. Повторите перестроение.');
+   }
+   commitScene(doc.items,doc.modelAnnotations,exact,sketch,kept.placements,updated);
+  })();
  };
  const bodyDependencies=(state:SketchModelState)=>[
   ...(state.cuts??[]).map(feature=>({id:feature.id,inputs:[feature.targetBodyId]})),
