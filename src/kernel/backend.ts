@@ -24,26 +24,16 @@ export class ExactKernelBackend{
  }
  private read(data:string):ShapeHandle{return this.kernel.fromBREP(brep(data));}
 
- /** Join mesh groups to exact faces on the same live shape. OCCT WASM 5.15
-  * generates group hashes in meshShape with the same modulus as hashCode. */
- private planarMeshFaceIndices(shape:ShapeHandle,groups:Int32Array):Int32Array{
-  const result=new Int32Array(groups.length/3).fill(-1);
-  const k=this.kernel;
-  if(!groups.length||k.subShapeCount(shape,'face')>MAX_TRIANGLES)return result;
-  const faces=k.getSubShapes(shape,'face');
-  const byHash=new Map<number,number>();
-  for(const [index,face] of faces.entries()){
-   const hash=k.hashCode(face,2147483647);
-   byHash.set(hash,byHash.has(hash)?-1:index);
-  }
-  const groupByHash=new Map<number,number>();
-  for(let index=0;index<result.length;index++){
-   const hash=groups[index*3+2];
-   groupByHash.set(hash,groupByHash.has(hash)?-1:index);
-  }
-  for(const [hash,index] of groupByHash){
-   const face=byHash.get(hash);
-   if(index>=0&&face!==undefined&&face>=0&&k.surfaceType(faces[face])==='plane')result[index]=face;
+ /** Each group carries its exact face position on the live render shape.
+  * A shared face may occur in multiple groups. Never infer identity from
+  * the group order, a hash or a previous BREP snapshot. */
+ private planarMeshFaceIndices(shape: ShapeHandle, count: number, indices?: Int32Array): Int32Array {
+  const result = new Int32Array(count).fill(-1);
+  const k = this.kernel;
+  if (!count || indices?.length !== count || k.subShapeCount(shape, 'face') > MAX_TRIANGLES) return result;
+  const faces = k.getSubShapes(shape, 'face');
+  for (const [group, index] of indices.entries()) {
+   if (index >= 0 && index < faces.length && k.surfaceType(faces[index]) === 'plane') result[group] = index;
   }
   return result;
  }
@@ -151,7 +141,7 @@ export class ExactKernelBackend{
    const groups=mesh.faceGroups??new Int32Array();
    if(groups.length%3)throw Error('Некорректные группы граней');
    for(let i=0;i<groups.length;i+=3)if(groups[i]<0||groups[i+1]<=0||groups[i]+groups[i+1]>mesh.indices.length||groups[i]%3||groups[i+1]%3)throw Error('Некорректные диапазоны граней');
-   const planarFaceIndices=this.planarMeshFaceIndices(renderShape,groups);
+   const planarFaceIndices=this.planarMeshFaceIndices(renderShape,groups.length/3,mesh.faceGroupsIndexed);
    const outline=k.wireframe(renderShape,{source:'triangulation',deflection:.05}),lines:number[]=[];
    for(let i=0;i<outline.edgeGroups.length;i+=3){const start=outline.edgeGroups[i],end=start+outline.edgeGroups[i+1];for(let j=start;j+5<end;j+=3){lines.push(...outline.points.slice(j,j+3),...outline.points.slice(j+3,j+6));if(lines.length>3_000_000)throw Error('Слишком много рёбер отображения');}}
    if(!lines.every(Number.isFinite))throw Error('Некорректные рёбра отображения');
