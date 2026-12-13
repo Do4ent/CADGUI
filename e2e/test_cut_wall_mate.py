@@ -1,4 +1,4 @@
-"""A planar mate and a named pocket edge follow a rectangular cutter edit."""
+"""A planar mate and named pocket edges follow a rectangular cutter edit."""
 
 import re
 from hashlib import sha256
@@ -21,14 +21,24 @@ def inspect_wall_floor_edge(page, cut_id, wall_index):
     assert_cut_face_trace(page, cut_id, wall_label, wall_index)
     trace = page.get_by_role('region', name='Цепочка связей', exact=True)
     source = trace.get_by_role('combobox', name='Исходный элемент вырезания', exact=True)
-    edge = source.locator('option[value^="edge:"]').filter(
-        has_text='Дно вырезания',
-    ).filter(has_text=wall_label)
-    expect(edge).to_have_count(1)
-    key = edge.get_attribute('value')
-    source.select_option(value=key)
-    expect(trace.get_by_role('status')).to_contain_text(re.compile(r'Рёбра результата: №\d+\.'))
-    return key
+    status = trace.get_by_role('status')
+    target_label = re.compile(r'Рёбра результата: №(\d+)\.')
+    edges = {}
+    for support_label in ('Дно вырезания', 'Конечная грань'):
+        edge = source.locator('option[value^="edge:"]').filter(
+            has_text=support_label,
+        ).filter(has_text=wall_label)
+        expect(edge).to_have_count(1)
+        key = edge.get_attribute('value')
+        source.select_option(value=key)
+        expect(status).to_contain_text(target_label)
+        edges[support_label] = key, int(target_label.search(status.inner_text()).group(1))
+
+    floor_key, floor_index = edges['Дно вырезания']
+    opening_key, opening_index = edges['Конечная грань']
+    assert floor_key != opening_key
+    assert floor_index != opening_index
+    return edges
 
 
 def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, tmp_path):
@@ -101,7 +111,7 @@ def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, t
     assert original_mate['leaderFace']['faceIndex'] == wall_index
 
     model_button.click()
-    edge_key = inspect_wall_floor_edge(page, cut['id'], wall_index)
+    original_edges = inspect_wall_floor_edge(page, cut['id'], wall_index)
     edit_width(page, cutter['id'], 4)
 
     rebuilt_filename = 'cut-wall-rebuilt.json'
@@ -122,7 +132,9 @@ def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, t
     assembly_button.click()
     assert_world_pose(page, follower, [7, 3, 2], 0)
     model_button.click()
-    assert inspect_wall_floor_edge(page, cut['id'], rebuilt_face['faceIndex']) == edge_key
+    rebuilt_edges = inspect_wall_floor_edge(page, cut['id'], rebuilt_face['faceIndex'])
+    for support_label, (original_key, _) in original_edges.items():
+        assert rebuilt_edges[support_label][0] == original_key
 
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+z')
@@ -143,4 +155,4 @@ def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, t
     reopened = save_document(page, tmp_path, 'cut-wall-reopened.json')
     assert reopened['assemblyFixedMates'] == [rebuilt_mate]
     model_button.click()
-    assert inspect_wall_floor_edge(page, cut['id'], rebuilt_face['faceIndex']) == edge_key
+    assert inspect_wall_floor_edge(page, cut['id'], rebuilt_face['faceIndex']) == rebuilt_edges
