@@ -418,10 +418,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 13 — Linked edge modifiers
 
-- [PR #135](https://github.com/Do4ent/CADGUI/pull/135) on `feat/linked-main` at `89b990846ba98896fe6bf8f2fd7de9e8b1d959eb` against `7b08674`. [CI](https://github.com/Do4ent/CADGUI/actions/runs/49161746976) in progress.
+- [PR #135](https://github.com/Do4ent/CADGUI/pull/135) on `feat/linked-main` at `89b990846ba98896fe6bf8f2fd7de9e8b1d959eb` against `7b08674`. [CI](https://github.com/Do4ent/CADGUI/actions/runs/49161746976) passed 94 suites, production build and 280 Chromium tests. Squash commit `a3c5b21` on main has the identical tree. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/49164190936) launched.
 - Schema 32 adds terminal fillet and chamfer features, parameter edits and deletion. OCCT rollback and both Chromium edit/reopen scenarios passed. Older independent outputs stay independent.
 - P1-06 milestones 02 and 03 remain partial. Five of eight packages and one of ten reuse milestones verified. Remaining work includes shell, draft and chained modifiers.
 
+- All five focused Chromium cases passed on the final build. An earlier concurrent rebuild replaced a lazy chunk during the mate test. Keep preview output stable during browser runs.
+- Installed occt-wasm 5.27 shell probe passed for a 20 × 12 × 8 mm box opened at +Z. Intersection joins and +1 mm inward yielded 660 mm³, −1 mm outward yielded 852 mm³. Both survived BREP round trips. This was an API probe only.
+
 ## Resume
 
-Run `gh pr view 135 --json state,headRefOid,statusCheckRollup` and verify the current main SHA before integration. Check shell support using the installed occt-wasm kernel.
+Run `git fetch origin main`, `git log -1 --oneline origin/main` and `gh run view 49164190936`. Continue P1-06 milestone 03 with single-face shell, thickness validation and atomic rollback.
