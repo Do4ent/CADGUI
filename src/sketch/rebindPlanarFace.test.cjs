@@ -209,12 +209,87 @@ async function testRebind(backend) {
     rebindPlanarFace(source, oldExact, edited, newExact, 'tool', 0, client), /не поддерживается/);
 }
 
+async function testSketchCutLineage(backend) {
+  const {traceBooleanChain} = load('booleanChain.ts');
+  const {rebindPlanarFace} = load('rebindPlanarFace.ts');
+  const {createCircleSketch, createRectangleSketch} = load('model.ts');
+  const {createExactModelState, upsertExactBody} = load('../kernel/model.ts');
+  const {rebuildSketchBodies} = load('rebuild.ts');
+
+  const profile = createRectangleSketch('plate-profile', 10, 10);
+  const extrusion = {id: 'plate-extrusion', sketchId: profile.id, bodyId: 'plate', depth: 10};
+  const cut = {id: 'pocket-cut', sketchId: 'pocket-profile', bodyId: 'pocket', targetBodyId: 'plate', depth: 2};
+  const trim = {id: 'trim-cut', bodyId: 'trimmed-pocket', aBodyId: 'pocket', bBodyId: 'tool', operation: 'cut'};
+  const client = {
+    async inspectBooleanTopology(request) { return backend.inspectBooleanTopology(request); },
+    async inspectPlanarFaces(brep) { return backend.inspectPlanarFaces(brep); },
+  };
+  const rebuild = (state, base) => rebuildSketchBodies(
+    state, base, async request => backend.execute(request), client.inspectPlanarFaces);
+  const base = upsertExactBody(createExactModelState(), {
+    id: 'tool', name: 'Tool', color: '#2378e8', visible: true,
+    brep: backend.execute({op: 'box', size: [3, 12, 20], origin: [8, -1, -1]}).brep,
+  });
+  const body = (exact, id) => exact.bodies.find(item => item.id === id);
+  const upwardFace = async (exact, id, z) => {
+    const {faces} = await client.inspectPlanarFaces(body(exact, id).brep);
+    const matches = faces.filter(face => Math.abs(face.origin[2] - z) < 1e-6 && face.normal[2] === 1);
+    assert.equal(matches.length, 1, `Expected one upward face at Z=${z} on ${id}`);
+    return matches[0].faceIndex;
+  };
+  const endCapKey = 'face:' + JSON.stringify([extrusion.id, profile.id, 'end-cap']);
+
+  for (const anchored of [false, true]) {
+    const pocket = {...createCircleSketch(cut.sketchId, 1), origin: [3, 4, 10]};
+    const feature = anchored
+      ? {...cut, targetCap: {featureId: extrusion.id, role: 'end-cap'}}
+      : {...cut, depth: -2};
+    const source = {
+      version: 1, units: 'mm', sketches: [profile, pocket], extrusions: [extrusion],
+      cuts: [feature], bodyBooleans: [trim],
+    };
+    // The free cut's sketch moves explicitly. The cap-supported cut must follow the rebuilt cap.
+    const edited = {
+      ...source, extrusions: [{...extrusion, depth: 15}],
+      sketches: anchored ? source.sketches : [profile, {...pocket, origin: [3, 4, 15]}],
+    };
+    const oldExact = await rebuild(source, base);
+    const newExact = await rebuild(edited, oldExact);
+    const oldCutCap = await upwardFace(oldExact, cut.bodyId, 10);
+    const newCutCap = await upwardFace(newExact, cut.bodyId, 15);
+    assert.equal(await rebindPlanarFace(source, oldExact, edited, newExact, cut.bodyId, oldCutCap, client), newCutCap);
+    const oldFloor = await upwardFace(oldExact, cut.bodyId, 8);
+    await assert.rejects(
+      rebindPlanarFace(source, oldExact, edited, newExact, cut.bodyId, oldFloor, client), /устойчивое имя/);
+
+    const oldTrimCap = await upwardFace(oldExact, trim.bodyId, 10);
+    const newTrimCap = await upwardFace(newExact, trim.bodyId, 15);
+    assert.equal(await rebindPlanarFace(source, oldExact, edited, newExact, trim.bodyId, oldTrimCap, client), newTrimCap);
+    for (const [id, target, steps] of [[cut.id, newCutCap, 1], [trim.id, newTrimCap, 2]]) {
+      const rows = await traceBooleanChain(edited, newExact, id, client);
+      const cap = rows.find(row => row.key === endCapKey);
+      assert.ok(cap, `Expected the extrusion end cap in the chain for ${id}`);
+      assert.equal(cap.steps, steps);
+      assert.equal(cap.partial, false);
+      assert.deepEqual([...cap.targets], [target]);
+    }
+
+    const stale = upsertExactBody(newExact, body(oldExact, cut.bodyId));
+    await assert.rejects(traceBooleanChain(edited, stale, trim.id, client), /Результат операции изменился/);
+    await assert.rejects(
+      rebindPlanarFace(source, oldExact, edited, stale, trim.bodyId, oldTrimCap, client),
+      /подтвердить историю/);
+  }
+}
+
 (async () => {
   occt = await import('occt-wasm');
   const kernel = await occt.OcctKernel.init();
   try {
     const {ExactKernelBackend} = load('../kernel/backend.ts');
-    await testRebind(new ExactKernelBackend(kernel));
+    const backend = new ExactKernelBackend(kernel);
+    await testRebind(backend);
+    await testSketchCutLineage(backend);
     assert.equal(kernel.shapeCount, 0);
     console.log('PASS planar face rebinding through extrusion names and OCCT Boolean lineage');
   } finally {
