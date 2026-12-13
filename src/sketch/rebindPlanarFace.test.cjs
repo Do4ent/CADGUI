@@ -81,6 +81,38 @@ async function testRebind(backend) {
   const split = await rebuild(edited, withTool(newExact, 4));
   await assert.rejects(
     rebindPlanarFace(source, oldExact, edited, split, 'trimmed', oldTrimmedTop, client), /разделилась/);
+  const {faces: splitFaces} = await client.inspectPlanarFaces(body(split, 'trimmed').brep);
+  const fragments = splitFaces.filter(face => face.normal[2] === 1 && face.origin[2] === 15);
+  assert.equal(fragments.length, 2);
+  const fragmentIndices = fragments.map(face => face.faceIndex);
+  const unrelatedIndex = splitFaces.find(face => !fragmentIndices.includes(face.faceIndex)).faceIndex;
+  const chooseSplit = choose => rebindPlanarFace(source, oldExact, edited, split, 'trimmed', oldTrimmedTop, client, choose);
+  assert.equal(await chooseSplit(async faces => {
+    assert.deepEqual([...faces.map(face => face.faceIndex)], [...fragmentIndices]);
+    return fragmentIndices[1];
+  }), fragmentIndices[1]);
+  await assert.rejects(chooseSplit(async () => unrelatedIndex), /не продолжает исходную/);
+  const cancel = new Error('User cancelled');
+  await assert.rejects(chooseSplit(async () => { throw cancel; }), error => error === cancel);
+  await assert.rejects(
+    rebindPlanarFace(edited, split, edited, newExact, 'trimmed', fragmentIndices[1], client), /разделилась/);
+  assert.equal(await rebindPlanarFace(edited, split, edited, newExact, 'trimmed', fragmentIndices[1], client,
+    async faces => {
+      assert.deepEqual([...faces.map(face => face.faceIndex)], [newTrimmedTop]);
+      return faces[0].faceIndex;
+    }), newTrimmedTop);
+
+  const {advanceChain} = load('booleanChain.ts');
+  const splitRow = {kind: 'face', key: 'face:cap', label: 'cap', steps: 1, status: 'split',
+    targets: [0, 1], partial: false};
+  const entry = (index, status, targets) => ({kind: 'face', operand: 'a', index, status, targets});
+  const [mixed] = advanceChain([splitRow], [entry(0, 'merged', [2]), entry(1, 'modified', [3])]);
+  assert.equal(mixed.status, 'split');
+  assert.equal(mixed.hasMerge, true);
+  const [advanced] = advanceChain([mixed], [entry(2, 'modified', [4]), entry(3, 'modified', [5])]);
+  assert.equal(advanced.status, 'split');
+  assert.equal(advanced.hasMerge, true);
+
   const {captureAssemblyPlanarFaceReference} = load('../documents/assemblyFaceReferences.ts');
   const {rebuildPlanarMates} = load('../documents/rebuildPlanarMates.ts');
   const instances = ['plate', 'fixed', 'trimmed', 'fixed'].map((sourceBodyId, i) => ({id: 'i'+i, sourceBodyId}));
@@ -103,6 +135,23 @@ async function testRebind(backend) {
   // A split in the second pair must leave the entire original assembly intact.
   await assert.rejects(rebuildPlanarMates(doc, edited, split, mates, client), /разделилась/);
   assert.equal(JSON.stringify(mates), previous);
+  // Two attachments on the same cap can use different fragments.
+  const attachments = [await pair('i2','i1',oldTrimmedTop), mates[1]];
+  const saved = JSON.stringify(attachments);
+  const partners = [];
+  const staged = await rebuildPlanarMates(doc, edited, split, attachments, client, async request => {
+    assert.equal(request.occurrence, 'i2');
+    assert.equal(request.originalIndex, oldTrimmedTop);
+    partners.push(request.partner);
+    return request.faces[partners.length - 1].faceIndex;
+  });
+  assert.deepEqual(partners, ['i1', 'i3']);
+  assert.deepEqual([...staged.map(mate => mate.leaderFace.faceIndex)], [...fragmentIndices]);
+  await assert.rejects(rebuildPlanarMates(doc, edited, split, attachments, client, async request => {
+    if (request.partner === 'i3') throw Error('cancel second');
+    return request.faces[0].faceIndex;
+  }), /cancel second/);
+  assert.equal(JSON.stringify(attachments), saved);
   const deletedWall = await findFace(oldExact, 'trimmed', 0, 0, -1);
   const lost = await rebuild(edited, withTool(newExact, -1));
   await assert.rejects(
@@ -119,13 +168,36 @@ async function testRebind(backend) {
         ? {...entry, status, targets}
         : entry)};
   }});
+  const unexpectedChoice = async () => assert.fail('Unexpected face chooser');
   await assert.rejects(
-    rebindPlanarFace(source, oldExact, edited, newExact, 'trimmed', oldTrimmedTop, changeHistory('unknown', [])),
+    rebindPlanarFace(source, oldExact, edited, newExact, 'trimmed', oldTrimmedTop,
+      changeHistory('unknown', []), unexpectedChoice),
     /подтвердить историю/);
   await assert.rejects(
     rebindPlanarFace(source, oldExact, edited, newExact, 'trimmed', oldTrimmedTop,
-      changeHistory('merged', [newTrimmedTop])),
+      changeHistory('merged', [newTrimmedTop]), unexpectedChoice),
     /слилась/);
+  const sharedFragment = {...client, async inspectBooleanTopology(request) {
+    const history = await client.inspectBooleanTopology(request);
+    if (request.result !== body(split, 'trimmed').brep) return history;
+    const wallEntry = history.entries.find(item => item.kind === 'face' && item.operand === 'a' && item.index === wall);
+    return {...history, entries: history.entries.map(item => item === wallEntry
+      ? {...item, status: 'modified', targets: [fragmentIndices[0]]}
+      : item)};
+  }};
+  await assert.rejects(
+    rebindPlanarFace(source, oldExact, edited, split, 'trimmed', oldTrimmedTop, sharedFragment, unexpectedChoice),
+    /слилась/);
+  const onePlanarFragment = {...client, async inspectPlanarFaces(brep) {
+    const catalog = await client.inspectPlanarFaces(brep);
+    if (brep !== body(split, 'trimmed').brep) return catalog;
+    return {...catalog, faces: catalog.faces.filter(face => face.faceIndex !== fragmentIndices[0])};
+  }};
+  assert.equal(await rebindPlanarFace(source, oldExact, edited, split, 'trimmed', oldTrimmedTop, onePlanarFragment,
+    async faces => {
+      assert.deepEqual([...faces.map(face => face.faceIndex)], [fragmentIndices[1]]);
+      return faces[0].faceIndex;
+    }), fragmentIndices[1]);
   const nonPlanar = {...client, async inspectPlanarFaces(brep) {
     const catalog = await client.inspectPlanarFaces(brep);
     if (brep !== body(newExact, 'trimmed').brep) return catalog;

@@ -1,5 +1,5 @@
 import type {KernelClient} from '../kernel/client';
-import type {ExactModelState, PlanarFaceInspection} from '../kernel/types';
+import type {ExactModelState, PlanarFaceInspection, PlanarFaceDescriptor} from '../kernel/types';
 import type {SketchModelState} from '../sketch/types';
 import {rebindPlanarFace} from '../sketch/rebindPlanarFace';
 import {assertAssemblyPlanarFaceSource, captureAssemblyPlanarFaceReference,
@@ -8,11 +8,21 @@ import type {AssemblyMate} from './assemblyMates';
 import type {CadDocument} from './documentModel';
 import {planarMateTransform, planarMateTransformMatches} from './planarMateTransform';
 
+export interface SplitFaceRequest {
+  occurrence: string;
+  partner: string;
+  body: string;
+  originalIndex: number;
+  faces: readonly PlanarFaceDescriptor[];
+}
+export type ChooseSplitFace = (request: SplitFaceRequest) => Promise<number>;
+
 type Client = Pick<KernelClient, 'inspectPlanarFaces' | 'inspectBooleanTopology'>;
 
 /** Stage every affected pair before publishing any part of the new scene. */
 export async function rebuildPlanarMates(
   doc: CadDocument, sketch: SketchModelState, exact: ExactModelState, mates: AssemblyMate[], kernel: Client,
+  choose?: ChooseSplitFace,
 ): Promise<AssemblyMate[]> {
   const instances = doc.assemblyInstances ?? [];
   const old = {instances, bodies: doc.exactModel.bodies};
@@ -32,16 +42,26 @@ export async function rebuildPlanarMates(
   const indices = new Map<string, number>();
   const changed = (ref: AssemblyPlanarFaceReference) =>
     old.bodies.find(b => b.id === ref.sourceBodyId)?.brep !== next.bodies.find(b => b.id === ref.sourceBodyId)?.brep;
-  async function plane(ref: AssemblyPlanarFaceReference) {
+  async function plane(ref: AssemblyPlanarFaceReference, partnerId: string) {
     assertAssemblyPlanarFaceSource(old, ref);
     let reference = ref;
     if (changed(ref)) {
+      // Cache only automatic matches. Each mate may need a different fragment.
       const key = JSON.stringify([ref.sourceBodyId, ref.faceIndex]);
       let index = indices.get(key);
       if (index === undefined) {
+        let manual = false;
         index = await rebindPlanarFace(doc.sketchModel, doc.exactModel, sketch, exact,
-          ref.sourceBodyId, ref.faceIndex, client);
-        indices.set(key, index);
+          ref.sourceBodyId, ref.faceIndex, client, choose && (faces => {
+            manual = true;
+            return choose({
+              partner: instances.find(i => i.id === partnerId)?.name ?? partnerId,
+              occurrence: instances.find(i => i.id === ref.occurrenceId)?.name ?? ref.occurrenceId,
+              body: next.bodies.find(b => b.id === ref.sourceBodyId)?.name ?? ref.sourceBodyId,
+              originalIndex: ref.faceIndex, faces,
+            });
+          }));
+        if (!manual) indices.set(key, index);
       }
       reference = await captureAssemblyPlanarFaceReference(next, ref.occurrenceId, index, client.inspectPlanarFaces);
     }
@@ -56,8 +76,8 @@ export async function rebuildPlanarMates(
       result.push(mate);
       continue;
     }
-    const leader = await plane(mate.leaderFace);
-    const follower = await plane(mate.followerFace);
+    const leader = await plane(mate.leaderFace, mate.followerId);
+    const follower = await plane(mate.followerFace, mate.leaderId);
     // The saved pose is already relative to the leader, even across subassemblies.
     const pose = planarMateTransform({position: [0,0,0], quaternion: [0,0,0,1]},
       {position: mate.translation, quaternion: mate.quaternion}, leader.face, follower.face);

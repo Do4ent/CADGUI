@@ -1,3 +1,4 @@
+import type {ChooseSplitFace} from '../documents/rebuildPlanarMates';
 import {assertAssemblyPlanarFaceSource,captureAssemblyPlanarFaceReference,resolveAssemblyPlanarFaceReference,type InspectPlanarFaces} from '../documents/assemblyFaceReferences';
 import {verifyImportedPlanarMates} from '../documents/assemblyPlanarMateImport';
 import {planarMateTransform} from '../documents/planarMateTransform';
@@ -208,7 +209,7 @@ export function useEditorDocuments(initial:()=>CadItem[]){
  const setModelAnnotations=(next:ModelAnnotationState,_label?:string)=>{
   const annotations=validateModelAnnotationState(next);validateSceneAnnotationReferences(active.document.items,annotations);commitScene(active.document.items,annotations);
  };
- const setSketchModel=(next:SketchModelState,nextExact:ExactModelState,_label?:string,current=()=>true)=>{
+ const setSketchModel=(next:SketchModelState,nextExact:ExactModelState,_label?:string,current=()=>true,choose?:ChooseSplitFace)=>{
   const sketch=validateSketchModelState(next),exact=validateExactModelState(nextExact);
   const oldOwned=new Set(ownedSketchBodyIds(active.document.sketchModel));
   const existing=new Set(active.document.exactModel.bodies.map(body=>body.id));
@@ -228,7 +229,7 @@ export function useEditorDocuments(initial:()=>CadItem[]){
    const [{rebuildPlanarMates},{kernelClient}]=await Promise.all([
     import('../documents/rebuildPlanarMates'),import('../kernel/client'),
    ]);
-   const updated=await rebuildPlanarMates(doc,sketch,exact,kept.mates,kernelClient);
+   const updated=await rebuildPlanarMates(doc,sketch,exact,kept.mates,kernelClient,choose);
    if(!current())return;
    const workspace=currentWorkspace.current;
    if(workspace.activeId!==doc.id||workspace.tabs.find(tab=>tab.document.id===doc.id)?.document!==doc){

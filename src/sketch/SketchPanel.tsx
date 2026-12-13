@@ -1,3 +1,5 @@
+import type {ChooseSplitFace, SplitFaceRequest} from '../documents/rebuildPlanarMates';
+import {SplitFaceDialog} from './SplitFaceDialog';
 import {BooleanTopologyInspector} from './BooleanTopologyInspector';
 import {updateRootFeatureOrder} from './rootFeatureOrder';
 import {ExtrusionCapInspector} from './ExtrusionCapInspector';
@@ -52,7 +54,7 @@ export interface SketchPanelProps {
   exactModel: ExactModelState;
   documentId: string;
   revision: object;
-  onChange: (nextSketch: SketchModelState, nextExact: ExactModelState, current: () => boolean) => void | Promise<void>;
+  onChange: (nextSketch: SketchModelState, nextExact: ExactModelState, current: () => boolean, choose: ChooseSplitFace) => void | Promise<void>;
   onSelectBody: (bodyId: string) => void;
   revolutionCreateRequest?: number;
   onRevolutionRequestHandled?: () => void;
@@ -363,6 +365,24 @@ export function SketchPanel({
     setRevolutionId(null);
     setFusionId(null);
   }, [documentId]);
+  type Prompt = {id: number; request: SplitFaceRequest; choose: (index: number) => void; cancel: () => void};
+  const [prompt, setPrompt] = useState<Prompt | null>(null);
+  const promptId = useRef(0);
+  useEffect(() => {
+    if (!prompt) return;
+    return () => prompt.cancel();
+  }, [prompt]);
+  useEffect(() => setPrompt(null), [documentId, revision]);
+  function chooser(token: number): ChooseSplitFace {
+    return request => new Promise<number>((resolve, reject) => {
+      const cancel = () => reject(Error('Выбор грани отменён. Изменения не сохранены.'));
+      if (!live.current || generation.current !== token || current.current.revision !== revision) {
+        cancel();
+        return;
+      }
+      setPrompt({id: ++promptId.current, request, choose: resolve, cancel});
+    });
+  }
   const historyFeature=history.nodes.find(node=>node.id===historyId&&node.kind!=='body'&&node.kind!=='sketch');
   const suppression=useMemo(()=>historyFeature?getFeatureSuppressionEligibility(state,historyFeature.sourceId):null,[state,historyFeature]);
   const suppressionRecord=state.suppressedFeatures?.find(record=>record.featureId===historyFeature?.sourceId);
@@ -431,7 +451,7 @@ export function SketchPanel({
     try {
       const exact = await rebuildSketchBodies(next, base.exactModel);
       if (live.current && generation.current === token && sketchBaselineMatches(base, current.current)) {
-        await onChange(next, exact, () => live.current && generation.current === token);
+        await onChange(next, exact, () => live.current && generation.current === token, chooser(token));
       }
     } catch (cause) {
       if (live.current && generation.current === token) setError(cause instanceof Error ? cause.message : String(cause));
@@ -462,7 +482,7 @@ export function SketchPanel({
           exact={...rebuilt,bodies:rebuilt.bodies.map(body=>({...body,...resumeBranch.restored.get(body.id)}))};
         }
         if(!live.current||generation.current!==token||!sketchBaselineMatches(base,current.current))return;
-        await onChange(plan.state,exact, () => live.current && generation.current === token);
+        await onChange(plan.state,exact, () => live.current && generation.current === token, chooser(token));
         if (!live.current || generation.current !== token) return;
         if(resume&&historyFeature.bodyId)onSelectBody(historyFeature.bodyId);
         return;
@@ -479,7 +499,7 @@ export function SketchPanel({
         exact={...rebuilt,bodies:rebuilt.bodies.map(body=>body.id===bodyId?{...body,...metadata}:body)};
       }
       if(!live.current||generation.current!==token||!sketchBaselineMatches(base,current.current))return;
-      await onChange(next,exact, () => live.current && generation.current === token);
+      await onChange(next,exact, () => live.current && generation.current === token, chooser(token));
       if (!live.current || generation.current !== token) return;
       if(resume&&historyFeature.bodyId)onSelectBody(historyFeature.bodyId);
     }catch(cause){
@@ -1238,7 +1258,7 @@ export function SketchPanel({
         !sketchBaselineMatches(captured.base, current.current)
       )
         return;
-      await change(next, exact, () => live.current && generation.current === token);
+      await change(next, exact, () => live.current && generation.current === token, chooser(token));
       if (!live.current || generation.current !== token) return;
       setHistoryId(null);
       setHistoryOnly(captured.kind==='fusion'||captured.kind==='bodyBoolean');
@@ -1750,6 +1770,9 @@ export function SketchPanel({
           </div>
         </Dialog>
       )}
+      {prompt && <SplitFaceDialog key={prompt.id} {...prompt.request}
+        onChoose={index => { setPrompt(null); prompt.choose(index); }}
+        onCancel={() => { setPrompt(null); prompt.cancel(); }} />}
     </section>
   );
 }
