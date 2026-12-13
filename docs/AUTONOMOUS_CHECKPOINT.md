@@ -410,6 +410,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Production build, all 93 local suites and six Chromium cases passed. The inspector distinguishes the opening and floor edges of a named wall through cutter edits and native reopen. The native suite checks all twelve edge names on blind and through rectangular cuts and follows surviving names through another body subtraction.
 - P1-06 milestone 02 remains partial. Next, connect verified edge references to an explicit downstream edge selection. Five of eight packages and one of ten reuse milestones verified.
 
+## December 13 — Engineering skill and edge modifier commands
+
+- [PR #133](https://github.com/Do4ent/CADGUI/pull/133) on `docs/astra-sol-orchestration` at 6f6c43a4d059733a9453a5dabf05091f1b0ec198 updates the existing skill. Metadata, model routing and AGENTS link verified. Check `gh run view 49138837449` before merging. Astra coordinated two Sol reviews of the command integration.
+- Branch `feat/bevel-main` at 5d2751131e00bd8a7698b1c4a4098f058c7f30ad on b32d615 passed production build, 93 check suites and five Chromium cases. Both OCCT modifiers use an unambiguous edge of a single solid. Verified cancel, edit invalidation, volume, source preservation, undo and native reopen. Move the feature branch onto main after the skill merge.
+- P1-06 milestones 02 and 03 remain partial. Outputs are independent bodies. Next, add linked history, editable parameters and rebuild handling. Five of eight packages and one of ten reuse milestones verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
