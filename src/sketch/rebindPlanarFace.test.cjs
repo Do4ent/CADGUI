@@ -259,12 +259,37 @@ async function testSketchCutLineage(backend) {
     const newCutCap = await upwardFace(newExact, cut.bodyId, 15);
     assert.equal(await rebindPlanarFace(source, oldExact, edited, newExact, cut.bodyId, oldCutCap, client), newCutCap);
     const oldFloor = await upwardFace(oldExact, cut.bodyId, 8);
-    await assert.rejects(
-      rebindPlanarFace(source, oldExact, edited, newExact, cut.bodyId, oldFloor, client), /устойчивое имя/);
+    const newFloor = await upwardFace(newExact, cut.bodyId, 13);
+    assert.equal(await rebindPlanarFace(source, oldExact, edited, newExact, cut.bodyId, oldFloor, client), newFloor);
 
     const oldTrimCap = await upwardFace(oldExact, trim.bodyId, 10);
     const newTrimCap = await upwardFace(newExact, trim.bodyId, 15);
     assert.equal(await rebindPlanarFace(source, oldExact, edited, newExact, trim.bodyId, oldTrimCap, client), newTrimCap);
+    const oldTrimFloor = await upwardFace(oldExact, trim.bodyId, 8);
+    const newTrimFloor = await upwardFace(newExact, trim.bodyId, 13);
+    assert.equal(await rebindPlanarFace(source, oldExact, edited, newExact, trim.bodyId, oldTrimFloor, client),
+      newTrimFloor);
+
+    const deeper = {...edited, cuts: [{...feature, depth: anchored ? 4 : -4}]};
+    const deeperExact = await rebuild(deeper, newExact);
+    const deeperFloor = await upwardFace(deeperExact, cut.bodyId, 11);
+    assert.equal(await rebindPlanarFace(edited, newExact, deeper, deeperExact, cut.bodyId, newFloor, client),
+      deeperFloor);
+
+    const through = {...edited, cuts: [{...feature, depth: anchored ? 16 : -16}]};
+    const throughExact = await rebuild(through, newExact);
+    await assert.rejects(
+      rebindPlanarFace(edited, newExact, through, throughExact, cut.bodyId, newFloor, client), /утрачено|исчезла/);
+
+    const replacementSketch = {...edited.sketches[1], id: 'replacement-pocket-profile'};
+    const replacement = {
+      ...edited, sketches: [profile, replacementSketch], cuts: [{...feature, sketchId: replacementSketch.id}],
+    };
+    const replacementExact = await rebuild(replacement, newExact);
+    await upwardFace(replacementExact, cut.bodyId, 13);
+    await assert.rejects(
+      rebindPlanarFace(edited, newExact, replacement, replacementExact, cut.bodyId, newFloor, client), /утрачено/);
+
     for (const [id, target, steps] of [[cut.id, newCutCap, 1], [trim.id, newTrimCap, 2]]) {
       const rows = await traceBooleanChain(edited, newExact, id, client);
       const cap = rows.find(row => row.key === endCapKey);
