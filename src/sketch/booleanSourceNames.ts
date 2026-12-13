@@ -41,7 +41,15 @@ export async function booleanSourceNames(
     }
   }
 
-  const edges = new Map<string, BooleanTopologyEntry | null>();
+  return namedTopologyEntries(entries, operand, faces);
+}
+
+/** A face pair identifies an edge only if it occurs once on this operand. */
+export function namedTopologyEntries(
+  entries: BooleanTopologyEntry[], operand: 'a' | 'b', faces: ReadonlyMap<number, Name | null>,
+): Map<BooleanTopologyEntry, Name> {
+  const names = new Map<BooleanTopologyEntry, Name>();
+  const addEdge = uniqueEdgeNamer(names);
   for (const entry of entries) {
     if (entry.operand !== operand) continue;
     if (entry.kind === 'face') {
@@ -49,17 +57,25 @@ export async function booleanSourceNames(
       if (name) names.set(entry, name);
     } else if (entry.adjacentFaces?.length === 2) {
       const [a, b] = entry.adjacentFaces.map(index => faces.get(index));
-      if (!a || !b || a.key === b.key) continue;
-      const key = JSON.stringify([a.key, b.key].sort());
-      const previous = edges.get(key);
-      if (previous !== undefined) {
-        if (previous) names.delete(previous);
-        edges.set(key, null);
-      } else {
-        edges.set(key, entry);
-        names.set(entry, {key, label: a.label + ' / ' + b.label});
-      }
+      if (a && b) addEdge(entry, a, b);
     }
   }
   return names;
+}
+
+/** Keep a pair ambiguous even when a third edge shares both faces. */
+export function uniqueEdgeNamer<T extends number | BooleanTopologyEntry>(names: Map<T, Name>) {
+  const edges = new Map<string, T | null>();
+  return (entry: T, a: Name, b: Name) => {
+    if (a.key === b.key) return;
+    const key = JSON.stringify([a.key, b.key].sort());
+    const previous = edges.get(key);
+    if (previous !== undefined) {
+      if (previous !== null) names.delete(previous);
+      edges.set(key, null);
+    } else {
+      edges.set(key, entry);
+      names.set(entry, {key, label: a.label + ' / ' + b.label});
+    }
+  };
 }

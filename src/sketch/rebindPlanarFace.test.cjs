@@ -307,7 +307,7 @@ async function testSketchCutLineage(backend) {
   }
 }
 
-async function testSketchCutWallRebind(backend) {
+async function testSketchCutWallRebind(backend, kernel) {
   const {rebindPlanarFace} = load('rebindPlanarFace.ts');
   const {createRectangleSketch} = load('model.ts');
   const {createExactModelState, upsertExactBody} = load('../kernel/model.ts');
@@ -350,11 +350,30 @@ async function testSketchCutWallRebind(backend) {
       extrusions: [extrusion], cuts: [cut]};
     const exact = await rebuild(state, base);
     const rows = await traceBooleanChain(state, exact, cut.id, client);
-    const walls = rows.filter(row => row.key.includes('"cut-wall"'));
+    const walls = rows.filter(row => row.kind === 'face' && row.key.includes('"cut-wall"'));
     assert.equal(walls.length, expected, cutter.id);
     assert.equal(new Set(walls.map(row => row.targets[0])).size, expected);
     if (cutter === ring) assert.equal(walls.filter(row => row.key.includes('"island"')).length, 4);
   }
+
+  const edgeKey = (first, second) => 'edge:' + JSON.stringify([first, second].sort());
+  const capKey = role => 'face:' + JSON.stringify([extrusion.id, profile.id, role]);
+  const wallKeys = cut => [['p1', 'p2'], ['p2', 'p3'], ['p3', 'p4'], ['p4', 'p1']].map(points =>
+    'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-wall', cut.sketchId, null, ...points.sort()]));
+  const cornerKeys = walls => walls.map((wall, i) => edgeKey(wall, walls[(i + 1) % walls.length]));
+  const cutWallEdges = rows => rows.filter(row => row.kind === 'edge' && row.key.includes('cut-wall'));
+  const assertEdgeTargets = (edges, keys, steps, context) => {
+    const targets = new Set();
+    for (const key of keys) {
+      const row = edges.find(edge => edge.key === key);
+      assert.ok(row, `Expected pocket edge ${key} in ${context}`);
+      assert.equal(row.steps, steps, key);
+      assert.equal(row.partial, false, key);
+      assert.equal(row.targets.length, 1, key);
+      targets.add(row.targets[0]);
+    }
+    assert.equal(targets.size, keys.length, context);
+  };
 
   for (const [plane, origin] of [['XY',[2,2,0]], ['XZ',[2,0,2]], ['YZ',[0,2,2]]]) {
     const cutter = {...createRectangleSketch('through', 3, 3), plane, origin};
@@ -363,8 +382,15 @@ async function testSketchCutWallRebind(backend) {
       extrusions: [extrusion], cuts: [cut]};
     const exact = await rebuild(state, base);
     const rows = await traceBooleanChain(state, exact, cut.id, client);
-    assert.equal(rows.filter(row => row.key.includes('"cut-wall"')).length, 4, plane);
-    assert.equal(rows.some(row => row.key.includes('"cut-floor"')), false);
+    assert.equal(rows.filter(row => row.kind === 'face' && row.key.includes('"cut-wall"')).length, 4, plane);
+    assert.equal(rows.some(row => row.key.includes('cut-floor')), false, plane);
+    const walls = wallKeys(cut);
+    const keys = [...cornerKeys(walls),
+      ...walls.map(wall => edgeKey(wall, capKey('start-cap'))),
+      ...walls.map(wall => edgeKey(wall, capKey('end-cap')))];
+    const edges = cutWallEdges(rows);
+    assert.deepEqual(Array.from(edges, row => row.key).sort(), keys.sort(), plane);
+    assertEdgeTargets(edges, keys, 1, plane);
   }
 
   for (const anchored of [false, true]) {
@@ -382,6 +408,46 @@ async function testSketchCutWallRebind(backend) {
     const oldExact = await rebuild(source, base);
     const widerExact = await rebuild(wider, oldExact);
     const deeperExact = await rebuild(deeper, widerExact);
+
+    const walls = wallKeys(cut);
+    const floor = 'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-floor']);
+    const wallEdges = cornerKeys(walls);
+    const floorEdges = walls.map(wall => edgeKey(wall, floor));
+    const openingEdges = walls.map(wall => edgeKey(wall, capKey('end-cap')));
+    for (const [state, exact] of [[source, oldExact], [wider, widerExact], [deeper, deeperExact]]) {
+      for (const [id, steps, keys] of [
+        [cut.id, 1, [...wallEdges, ...floorEdges, ...openingEdges]],
+        // The downstream trim intersects the near side. Check the far-right corner and far floor and rim edges.
+        [trim.id, 2, [wallEdges[1], floorEdges[2], openingEdges[2]]],
+      ]) {
+        const rows = await traceBooleanChain(state, exact, id, client);
+        const edges = cutWallEdges(rows);
+        if (id === cut.id) assert.deepEqual(Array.from(edges, row => row.key).sort(), [...keys].sort());
+        assertEdgeTargets(edges, keys, steps, id);
+        if (id === cut.id) {
+          // OCCT modifiers require a solid, while the inspected BREP is a
+          // compound. The named opening edge must belong to that same solid.
+          const mark = kernel.checkpoint();
+          try {
+            const shape = kernel.fromBREP(exact.bodies.find(body => body.id === cut.bodyId).brep);
+            const solids = kernel.getSubShapes(shape, 'solid');
+            assert.equal(solids.length, 1);
+            const index = edges.find(edge => edge.key === openingEdges[1]).targets[0];
+            const edge = kernel.getSubShapes(shape, 'edge')[index];
+            const radius = 0.25;
+            const length = 3;
+            for (const [op, area] of [['fillet', 1 - Math.PI/4], ['chamfer', 0.5]]) {
+              const changed = kernel[op](solids[0], [edge], radius);
+              assert.ok(kernel.isValid(changed));
+              const removed = kernel.getVolume(shape) - kernel.getVolume(changed);
+              assert.ok(Math.abs(removed - length * radius**2 * area) < 1e-7, op);
+            }
+          } finally {
+            kernel.releaseSince(mark);
+          }
+        }
+      }
+    }
 
     for (const bodyId of [cut.bodyId, trim.bodyId]) {
       const initialWall = await wallIndex(oldExact, bodyId, 6);
@@ -424,7 +490,7 @@ async function testSketchCutWallRebind(backend) {
     const backend = new ExactKernelBackend(kernel);
     await testRebind(backend);
     await testSketchCutLineage(backend);
-    await testSketchCutWallRebind(backend);
+    await testSketchCutWallRebind(backend, kernel);
     assert.equal(kernel.shapeCount, 0);
     console.log('PASS planar face rebinding through extrusion names and OCCT Boolean lineage');
   } finally {

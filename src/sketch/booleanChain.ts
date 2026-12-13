@@ -2,7 +2,7 @@ import {cutWallNames} from './cutWallNames';
 import type {BooleanTopologyEntry, ExactModelState} from '../kernel/types';
 import type {KernelClient} from '../kernel/client';
 import type {SketchModelState} from './types';
-import {booleanSourceNames} from './booleanSourceNames';
+import {booleanSourceNames, namedTopologyEntries, uniqueEdgeNamer} from './booleanSourceNames';
 import {sketchCutTool} from './cutTool';
 import {featureInputs, orderedSketchBodyFeatures} from './cutGraph';
 
@@ -38,14 +38,14 @@ function combine(rows: ChainRow[], previous?: ChainRow): ChainRow {
 }
 
 /** The kernel keeps a split status when one fragment also has another origin. */
-function sharedFaceEntries(entries: Entry[]): Set<Entry> {
-  const owners = new Map<number, Entry>();
+function sharedTopologyEntries(entries: Entry[]): Set<Entry> {
+  const owners = {face: new Map<number, Entry>(), edge: new Map<number, Entry>()};
   const shared = new Set<Entry>();
   for (const entry of entries) {
-    if (entry.kind !== 'face') continue;
+    const byIndex = owners[entry.kind];
     for (const target of entry.targets) {
-      const owner = owners.get(target);
-      if (!owner) owners.set(target, entry);
+      const owner = byIndex.get(target);
+      if (!owner) byIndex.set(target, entry);
       else if (owner !== entry) {
         shared.add(owner);
         shared.add(entry);
@@ -72,6 +72,42 @@ export function advanceChain(
       };
     }), row);
   });
+}
+
+/** Cut openings are intersections, so neither input needs to have had
+ * an edge there. Use the two verified faces on the actual result. */
+function addOpeningEdges(
+  rows: Map<string, ChainRow>, walls: Set<string>, adjacency: number[][], entries: Entry[],
+) {
+  const faces = new Map<number, ChainRow | null>();
+  const occupied = new Set<number>();
+  const targetFaces = new Set(entries.filter(e => e.operand === 'a' && e.kind === 'face')
+    .flatMap(e => e.targets));
+  for (const row of rows.values()) {
+    if (row.kind === 'edge') {
+      for (const target of row.targets) occupied.add(target);
+      continue;
+    }
+    for (const target of row.targets) {
+      const uncertain = row.partial || row.hasMerge || row.status === 'merged' ||
+        row.targets.length !== 1 || faces.has(target);
+      faces.set(target, uncertain ? null : row);
+    }
+  }
+  const names = new Map<number, {key: string; label: string}>();
+  const addEdge = uniqueEdgeNamer(names);
+  for (const [index, adjacent] of adjacency.entries()) {
+    if (adjacent.length !== 2 || !adjacent.some(index => targetFaces.has(index))) continue;
+    const [a, b] = adjacent.map(id => faces.get(id));
+    if (!a || !b || walls.has(a.key) === walls.has(b.key)) continue;
+    addEdge(index, a, b);
+  }
+  for (const [index, name] of names) {
+    const key = 'edge:' + name.key;
+    if (occupied.has(index) || rows.has(key)) continue;
+    rows.set(key, {kind: 'edge', key, label: name.label, steps: 1,
+      targets: [index], status: 'modified', partial: false});
+  }
 }
 
 /** Re-evaluate the ancestor subgraph in rebuild order, once per operation.
@@ -104,27 +140,39 @@ export async function traceBooleanChain(
     const tool = node.kind === 'cut'
       ? await sketchCutTool(state, exact, node.feature, brep => client.inspectPlanarFaces(brep))
       : undefined;
-    const {entries, cutEndFace, cutToolPlanes} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
+    const {entries, cutEndFace, cutToolPlanes, resultEdgeFaces} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
       op: 'boolean-topology', operation: 'cut', a: a.brep, result: result.brep,
       b: tool!,
     } : {
       op: 'boolean-topology', operation: node.kind === 'fusion' ? 'fuse' : node.feature.operation,
       a: a.brep, b: b!.brep, result: result.brep,
     });
-    const shared = sharedFaceEntries(entries);
+    const shared = sharedTopologyEntries(entries);
     const output = new Map<string, ChainRow>();
+    const walls = new Set<string>();
     if (node.kind === 'cut' && tool) {
       const cut = node.feature;
       const names = cutWallNames(state, cut, tool, cutToolPlanes ?? []);
+      for (const name of names.values()) walls.add(name.key);
       if (cutEndFace !== undefined) names.set(cutEndFace, {
         key: 'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-floor']), label: 'Дно вырезания',
       });
+      // A tool edge can survive even after one of its supporting planes
+      // disappears. Only expose a semantic edge if both supports survive.
+      const supports = new Map(names);
       for (const entry of entries) {
-        if (entry.operand !== 'b' || entry.kind !== 'face' || !entry.targets.length) continue;
-        const name = names.get(entry.index);
+        if (entry.operand !== 'b' || entry.kind !== 'face') continue;
+        if (!entry.targets.length || shared.has(entry) || entry.status === 'merged' ||
+            entry.status === 'unknown') supports.delete(entry.index);
+      }
+      const named = namedTopologyEntries(entries, 'b', supports);
+      for (const entry of entries) {
+        if (entry.operand !== 'b' || !entry.targets.length) continue;
+        const name = entry.kind === 'face' ? names.get(entry.index) : named.get(entry);
         if (!name) continue;
-        output.set(name.key, {
-          kind: 'face', key: name.key, label: result.name + ' · ' + name.label, steps: 1,
+        const key = entry.kind === 'edge' ? 'edge:' + name.key : name.key;
+        output.set(key, {
+          kind: entry.kind, key, label: result.name + ' · ' + name.label, steps: 1,
           status: entry.status, targets: entry.targets, partial: entry.status === 'unknown',
           ...(shared.has(entry) && {hasMerge: true}),
         });
@@ -152,6 +200,7 @@ export async function traceBooleanChain(
         output.set(row.key, other ? combine([other, row]) : row);
       }
     }
+    if (walls.size && resultEdgeFaces) addOpeningEdges(output, walls, resultEdgeFaces, entries);
     results.set(feature.bodyId, [...output.values()]);
   }
   return results.get(selected.feature.bodyId)!;
