@@ -356,6 +356,25 @@ async function testSketchCutWallRebind(backend) {
     if (cutter === ring) assert.equal(walls.filter(row => row.key.includes('"island"')).length, 4);
   }
 
+  const edgeKey = (first, second) => 'edge:' + JSON.stringify([first, second].sort());
+  const capKey = role => 'face:' + JSON.stringify([extrusion.id, profile.id, role]);
+  const wallKeys = cut => [['p1', 'p2'], ['p2', 'p3'], ['p3', 'p4'], ['p4', 'p1']].map(points =>
+    'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-wall', cut.sketchId, null, ...points.sort()]));
+  const cornerKeys = walls => walls.map((wall, i) => edgeKey(wall, walls[(i + 1) % walls.length]));
+  const cutWallEdges = rows => rows.filter(row => row.kind === 'edge' && row.key.includes('cut-wall'));
+  const assertEdgeTargets = (edges, keys, steps, context) => {
+    const targets = new Set();
+    for (const key of keys) {
+      const row = edges.find(edge => edge.key === key);
+      assert.ok(row, `Expected pocket edge ${key} in ${context}`);
+      assert.equal(row.steps, steps, key);
+      assert.equal(row.partial, false, key);
+      assert.equal(row.targets.length, 1, key);
+      targets.add(row.targets[0]);
+    }
+    assert.equal(targets.size, keys.length, context);
+  };
+
   for (const [plane, origin] of [['XY',[2,2,0]], ['XZ',[2,0,2]], ['YZ',[0,2,2]]]) {
     const cutter = {...createRectangleSketch('through', 3, 3), plane, origin};
     const cut = {id: 'through-cut', sketchId: cutter.id, bodyId: 'window', targetBodyId: 'plate', depth: 12};
@@ -365,9 +384,15 @@ async function testSketchCutWallRebind(backend) {
     const rows = await traceBooleanChain(state, exact, cut.id, client);
     assert.equal(rows.filter(row => row.kind === 'face' && row.key.includes('"cut-wall"')).length, 4, plane);
     assert.equal(rows.some(row => row.key.includes('cut-floor')), false, plane);
+    const walls = wallKeys(cut);
+    const keys = [...cornerKeys(walls),
+      ...walls.map(wall => edgeKey(wall, capKey('start-cap'))),
+      ...walls.map(wall => edgeKey(wall, capKey('end-cap')))];
+    const edges = cutWallEdges(rows);
+    assert.deepEqual(Array.from(edges, row => row.key).sort(), keys.sort(), plane);
+    assertEdgeTargets(edges, keys, 1, plane);
   }
 
-  const edgeKey = (first, second) => 'edge:' + JSON.stringify([first, second].sort());
   for (const anchored of [false, true]) {
     const cut = {
       id: 'pocket-cut', sketchId: 'pocket-profile', bodyId: 'pocket', targetBodyId: 'plate',
@@ -384,30 +409,21 @@ async function testSketchCutWallRebind(backend) {
     const widerExact = await rebuild(wider, oldExact);
     const deeperExact = await rebuild(deeper, widerExact);
 
-    const walls = [['p1', 'p2'], ['p2', 'p3'], ['p3', 'p4'], ['p4', 'p1']].map(points =>
-      'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-wall', cut.sketchId, null, ...points.sort()]));
+    const walls = wallKeys(cut);
     const floor = 'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-floor']);
-    const wallEdges = walls.map((wall, i) => edgeKey(wall, walls[(i + 1) % walls.length]));
+    const wallEdges = cornerKeys(walls);
     const floorEdges = walls.map(wall => edgeKey(wall, floor));
+    const openingEdges = walls.map(wall => edgeKey(wall, capKey('end-cap')));
     for (const [state, exact] of [[source, oldExact], [wider, widerExact], [deeper, deeperExact]]) {
       for (const [id, steps, keys] of [
-        [cut.id, 1, [...wallEdges, ...floorEdges]],
-        // The downstream trim intersects the near side. Check the far-right corner and far floor edge.
-        [trim.id, 2, [wallEdges[1], floorEdges[2]]],
+        [cut.id, 1, [...wallEdges, ...floorEdges, ...openingEdges]],
+        // The downstream trim intersects the near side. Check the far-right corner and far floor and rim edges.
+        [trim.id, 2, [wallEdges[1], floorEdges[2], openingEdges[2]]],
       ]) {
         const rows = await traceBooleanChain(state, exact, id, client);
-        const edges = rows.filter(row => row.kind === 'edge' && row.key.includes('cut-wall'));
+        const edges = cutWallEdges(rows);
         if (id === cut.id) assert.deepEqual(Array.from(edges, row => row.key).sort(), [...keys].sort());
-        const targets = new Set();
-        for (const key of keys) {
-          const row = edges.find(edge => edge.key === key);
-          assert.ok(row, `Expected pocket edge ${key} in ${id}`);
-          assert.equal(row.steps, steps, key);
-          assert.equal(row.partial, false, key);
-          assert.equal(row.targets.length, 1, key);
-          targets.add(row.targets[0]);
-        }
-        assert.equal(targets.size, keys.length, id);
+        assertEdgeTargets(edges, keys, steps, id);
       }
     }
 
