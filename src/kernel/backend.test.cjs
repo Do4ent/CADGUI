@@ -28,6 +28,35 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  const tool=request({op:'cylinder',radius:1,height:5,origin:[0,0,0]}),bore=request({op:'boolean',kind:'cut',a:cylinder.brep,b:tool.brep});near(bore.volume,15*Math.PI);equal(bore.topology.solids,1);ok(bore.topology.faces>=4);mesh(bore);
  const shifted=request({op:'box',size:[2,3,4],origin:[1,0,0]});for(const [kind,value] of [['fuse',36],['common',12],['cut',12]]){const result=request({op:'boolean',kind,a:box.brep,b:shifted.brep});near(result.volume,value);mesh(result);}
  const distant=request({op:'box',size:[2,3,4],origin:[10,0,0]}),disjoint=request({op:'boolean',kind:'fuse',a:box.brep,b:distant.brep});near(disjoint.volume,48);equal(disjoint.topology.solids,2);mesh(disjoint);
+ const bevelSize=.5;
+ const bevel={op:'edge-modifier',brep:box.brep,edgeIndex:0,size:bevelSize};
+ for(const [kind,section] of [['fillet',1-Math.PI/4],['chamfer',.5]]){
+  // Edge 0 is vertical (4 mm); edge 1 lies along the 3 mm side.
+  for(const [edgeIndex,length] of [[0,4],[1,3]]){
+   const result=request({...bevel,kind,edgeIndex});
+   near(result.volume,24-length*bevelSize**2*section);
+   equal(result.topology.solids,1);equal(result.topology.faces,7);
+   ok(result.brep!==box.brep);mesh(result);
+   near(request({op:'inspect',brep:result.brep}).volume,result.volume);
+  }
+  for(const size of [0,-1,1e-6,NaN,Infinity,1e6+1,20])reject({...bevel,kind,size});
+  for(const edgeIndex of [-1,.5,NaN,Infinity,box.topology.edges])reject({...bevel,kind,edgeIndex});
+  reject({...bevel,kind,brep:disjoint.brep});
+  reject({...bevel,kind,brep:'bad'});
+ }
+ const bevelMark=kernel.checkpoint();
+ try{
+  const translated=kernel.translate(kernel.makeBox(2,3,4),7,-4,5);
+  const compound=kernel.makeCompound([kernel.makeCompound([translated])]);
+  const result=request({...bevel,kind:'chamfer',brep:kernel.toBREP(compound),edgeIndex:1});
+  near(result.volume,24-3*bevelSize**2/2);
+  equal(result.bounds,[[7,-4,5],[9,-1,9]]);
+  const shell=kernel.getSubShapes(translated,'shell')[0];
+  reject({...bevel,kind:'chamfer',brep:kernel.toBREP(shell)});
+ }finally{kernel.releaseSince(bevelMark);}
+ const originalFillet=kernel.fillet;
+ kernel.fillet=function(solid){return this.fromBREP(this.toBREP(solid));};
+ try{reject({...bevel,kind:'fillet'});}finally{kernel.fillet=originalFillet;}
  function booleanTopology(operation,a,b,result){
   const count=kernel.shapeCount;
   try{
@@ -124,6 +153,6 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  for(const input of [{op:'box',size:[0,3,4],origin:[0,0,0]},{op:'box',size:[NaN,3,4],origin:[0,0,0]},{op:'cylinder',radius:0,height:5,origin:[0,0,0]},{op:'cylinder',radius:2,height:Infinity,origin:[0,0,0]},{op:'inspect',brep:'bad'},{op:'inspect',brep:'CASCADE Topology V3\nmalformed'},{op:'import-step',text:'bad'},{op:'import-step',text:'ISO-10303-21;\nnot a STEP file\nEND-ISO-10303-21;'},{op:'boolean',kind:'common',a:box.brep,b:distant.brep}])reject(input);
  // Repeated deserialize/tessellate requests must not retain temporary native handles.
  for(let i=0;i<12;i++){const result=request({op:'inspect',brep:box.brep});near(result.volume,24);}equal(kernel.shapeCount,0);
- console.log(`PASS: ${checks} actual OCCT WASM backend analytic geometry, booleans, mesh ranges, BREP/STEP and arena cleanup checks`);
+ console.log(`PASS: ${checks} actual OCCT WASM backend analytic geometry, booleans, edge modifiers, mesh ranges, BREP/STEP and arena cleanup checks`);
  }finally{kernel[Symbol.dispose]();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
