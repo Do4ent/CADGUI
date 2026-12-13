@@ -14,6 +14,12 @@ For a straight profile segment, choose **Стенка вырезания** in th
 
 Undo restores both the geometry and the placement. If a support face splits, **Выбор опорной грани** lists verified planar fragments by center coordinates in local millimeters. Choose a fragment for each affected mate and check its normal before confirming. Cancel returns to the draft without changing the assembly. Previously split faces require confirmation on subsequent geometry changes. Merged, missing or unverified references block the edit. Reopening a file still checks the saved geometry and placement.
 
+### Fillet and chamfer a named edge
+
+Select a sketch cut or a linked Boolean with a traceable input in feature history. Choose **Проверить цепочку**, pick a named edge with one confirmed continuation, then choose **Скругление ребра** or **Фаска ребра**. Enter a constant radius or symmetric setback in millimeters. **Проверить** builds the exact solid and reports its volume and surface area. Editing the dimension invalidates the check. **ОК** adds the verified result as an independent body and hides the input in one undo step. Cancel leaves the model unchanged.
+
+This command accepts a single solid. Assembly occurrences continue to reference the original body. The new body does not follow subsequent edits to the source. To change the dimension, undo the command and run it again.
+
 Merged workflows include exact primitives and boolean snapshots, STEP geometry exchange, constrained sketches, source-linked extrusion/revolution/cuts/fusion, drawing text/tables/dimensions, visual 3D notes, document tabs and recovery. Shared parameter dialogs, keyboard-accessible Ribbon menus and a cancellable Ribbon editor are available. See [delivery status](docs/DELIVERY_STATUS.md), [parallel delivery plan](docs/PARALLEL_DELIVERY_PLAN.md) and [completion specification](docs/PROJECT_COMPLETION_SPEC.md) for scope and acceptance limits.
 
 Legacy display components remain separate from exact OCCT bodies. Legacy pipe wall thickness is validated but not persisted/rendered. Exact geometry uses the dedicated modeling panels; demo Ribbon commands are labelled. Assembly mates, surface modeling, sheet-metal unfolding, general feature suppression/reordering and persistent topological naming remain outstanding. Drawing dimensions use supported 2D sources; 3D notes do not provide semantic PMI.

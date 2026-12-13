@@ -29,6 +29,17 @@ function load(filename) {
 }
 
 function testComposition() {
+  const {modifierEdge} = load('edgeModifier.ts');
+  const chosen = {kind:'edge', targets:[0], status:'modified', partial:false};
+  assert.equal(modifierEdge([chosen],chosen), 0);
+  assert.equal(modifierEdge([chosen],{...chosen}), undefined);
+  assert.equal(modifierEdge([chosen,{...chosen}],chosen), undefined);
+  assert.equal(modifierEdge([chosen,{...chosen,kind:'face'}],chosen), 0);
+  for (const patch of [{partial:true},{hasMerge:true},{kind:'face'},{targets:[1,2]},{targets:[]},
+      {status:'unknown'},{status:'merged'},{status:'deleted'},{targets:[-1]}]) {
+    const candidate = {...chosen, ...patch};
+    assert.equal(modifierEdge([candidate],candidate), undefined);
+  }
   const {namedTopologyEntries} = load('booleanSourceNames.ts');
   const supports = new Map([[0,{key:'wall',label:'wall'}],[1,{key:'floor',label:'floor'}]]);
   const first = {operand:'b',kind:'edge',index:3,adjacentFaces:[0,1]};

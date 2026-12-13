@@ -26,6 +26,37 @@ export class ExactKernelBackend{
  }
  private read(data:string):ShapeHandle{return this.kernel.fromBREP(brep(data));}
 
+ private modifyEdge(request: Extract<KernelRequest, {op: 'edge-modifier'}>): ShapeHandle {
+  const k = this.kernel;
+  const {kind, edgeIndex} = request;
+  if (kind !== 'fillet' && kind !== 'chamfer') throw Error('Неизвестная операция над ребром');
+  const size = number(request.size, true);
+  const shape = this.read(request.brep);
+  if (k.isNull(shape) || !k.isValid(shape) || this.solidOnly(shape) !== 1) {
+   throw Error('Операция над ребром требует одного корректного объёмного тела');
+  }
+  const edgeCount = k.subShapeCount(shape, 'edge');
+  if (!Number.isInteger(edgeIndex) || edgeIndex < 0 || edgeIndex >= edgeCount || edgeCount > MAX_TRIANGLES) {
+   throw Error('Недопустимый индекс ребра или слишком много рёбер в теле');
+  }
+  // Resolve the ordinal on the exact snapshot. OCCT's modifier requires
+  // the solid itself, and its edge shares identity with the compound edge.
+  const edge = k.getSubShapes(shape, 'edge')[edgeIndex];
+  const solid = k.getShapeType(shape) === 'solid' ? shape : k.getSubShapes(shape, 'solid')[0];
+  const sourceVolume = k.getVolume(solid);
+  if (!Number.isFinite(sourceVolume) || sourceVolume <= 0) throw Error('Некорректный объём исходного тела');
+  const source = k.toBREP(solid);
+  const result = k[kind](solid, [edge], size);
+  if (k.isNull(result) || !k.isValid(result) || this.solidOnly(result) !== 1) {
+   throw Error('Операция над ребром не создала корректное объёмное тело');
+  }
+  const resultSolid = k.getShapeType(result) === 'solid' ? result : k.getSubShapes(result, 'solid')[0];
+  if (k.isSame(solid, resultSolid) || k.toBREP(resultSolid) === source) {
+   throw Error('Операция над ребром не изменила тело');
+  }
+  return result;
+ }
+
  /** Each group carries its exact face position on the live render shape.
   * A shared face may occur in multiple groups. Never infer identity from
   * the group order, a hash or a previous BREP snapshot. */
@@ -238,6 +269,7 @@ export class ExactKernelBackend{
     }
     case 'box':{const size=vector(request.size);size.forEach(v=>number(v,true));const origin=vector(request.origin);shape=k.makeBox(...size);if(origin.some(Boolean))shape=k.translate(shape,...origin);break;}
     case 'cylinder':{const radius=number(request.radius,true),height=number(request.height,true),origin=vector(request.origin);shape=k.makeCylinder(radius,height);if(origin.some(Boolean))shape=k.translate(shape,...origin);break;}
+    case 'edge-modifier':shape=this.modifyEdge(request);break;
     case 'body-boolean':{const a=this.read(request.a),b=this.read(request.b);if(!k.isValid(a)||!k.isValid(b)||!this.solidOnly(a)||!this.solidOnly(b))throw Error('Некорректные операнды');if(request.kind!=='cut'&&request.kind!=='common')throw Error('Неизвестная булева операция');const overlap=k.common(a,b),solids=k.getSubShapes(overlap,'solid');if(!solids.some(s=>k.isValid(s)&&Number.isFinite(k.getVolume(s))&&k.getVolume(s)>0))throw Error('Операнды не имеют общего объёмного материала; документ не изменён');shape=request.kind==='common'?overlap:k.cut(a,b);break;}
     case 'boolean':{const a=this.read(request.a),b=this.read(request.b);if(!k.isValid(a)||!k.isValid(b))throw Error('Некорректный источник булевой операции');this.solidOnly(a);this.solidOnly(b);if(!['fuse','cut','common'].includes(request.kind))throw Error('Неизвестная булева операция');shape=k[request.kind](a,b);break;}
     case 'inspect':shape=this.read(request.brep);break;
