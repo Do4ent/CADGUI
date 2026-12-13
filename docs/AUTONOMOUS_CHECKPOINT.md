@@ -333,6 +333,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #118](https://github.com/Do4ent/CADGUI/pull/118) at `703c518` enables cross-kind root ordering with a native schema 30 optional permutation. Documents without the key keep their previous order. Root operations still precede derived operations. Includes stored order normalization on new or deleted roots, user reset, and suppression guards.
 - Integrated OCCT and schema validation passed, including volume, downstream inputs, native roundtrip, legacy loading and malformed permutation rejection. Chromium passed mixed moves, save/reopen, append and reset. The first hosted runs exposed incomplete imports in isolated VM test loaders. Both cut graph and suppression modules now receive the real root-order helper in those loaders. [Replacement hosted CI](https://github.com/Do4ent/CADGUI/actions/runs/49003745276) started. P1-06 remains open for root/derived interleaving and general persistent topological naming. Five of eight packages are verified complete.
 
+## P1-06 — Polygon extrusion side inspection
+
+- PR #118 merged at `c2eb8b9` after CI 49003745276. Main CI 49005562537 also passed.
+- Branch `feat/extrusion-side-faces`, [PR #119](https://github.com/Do4ent/CADGUI/pull/119), head `550695abc17a96e7ddea3ffa91ffaaf6842afc88`. Polygon walls resolve by extrusion, sketch and adjacent point IDs. The inspector does not persist its selection or support cuts on walls.
+- Local npm test passed all 88 suites, npm run build passed, and both test_named_extrusion_caps.py and test_extrusion_cap_cut.py passed (3 Chromium cases). Native OCCT checks include both depth signs on all three sketch planes, constraint edits, reordered points, reopen and ambiguous matches.
+- Check [CI 49067253358](https://github.com/Do4ent/CADGUI/actions/runs/49067253358) with `gh run view 49067253358`. Verify head and base before merge. P1-06 remains open for general topology references and interleaving independent root and derived features. Five of eight packages are verified complete.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
