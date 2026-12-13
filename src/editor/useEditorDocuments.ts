@@ -7,7 +7,7 @@ import {detachAssemblyInstance,pruneAssemblyMates,resolveAssemblyHierarchy,valid
 import {readWorkspaceRecovery,saveWorkspaceRecovery,resumeWorkspaceRecovery} from './workspaceRecovery';
 import {createSketchModelState,validateSketchModelState,validateSketchReferences,pruneSketchExtrusions,ownedSketchBodyIds} from '../sketch/model';
 import type {SketchModelState} from '../sketch/types';
-import {createExactModelState,validateExactModelState,type ExactModelState} from '../kernel/model';
+import {LEGACY_EXACT_KERNEL_VERSION,createExactModelState,validateExactModelState,type ExactModelState} from '../kernel/model';
 import {useEffect,useState,useRef,type Dispatch,type SetStateAction} from 'react';
 import {createDocument,parseDocument,serializeDocument,validateDocument,validateItems,validateSceneAnnotationReferences,type CadDocument,type CadItem} from '../documents/documentModel';
 import {validateModelAnnotationState,type ModelAnnotationState} from '../modelAnnotations/model';
@@ -47,8 +47,26 @@ function restoreTab(raw:unknown,saved:unknown):EditorTab{
  const document=parseDocument(JSON.stringify(raw));
  let migratedSaved=typeof saved==='string'?saved:null;
  const version=(raw as {schemaVersion?:unknown})?.schemaVersion;
- if((version===1||version===2||version===3||version===4)&&typeof saved==='string'){
-  try{const old=JSON.parse(saved);if(Array.isArray(old)&&old.length===(version===1?2:version===2?3:version===3?4:5))migratedSaved=JSON.stringify([...old,...(version===1?[document.drawing]:[]),...(version===1||version===2?[document.modelAnnotations]:[]),...(Number(version)<4?[createExactModelState()]:[]),createSketchModelState()]);}catch{/* Corrupt saved marker remains dirty. */}
+ const oldLength=version===1?2:version===2?3:version===3?4:version===4?5:undefined;
+ if(typeof saved==='string'&&(oldLength!==undefined||saved.includes(LEGACY_EXACT_KERNEL_VERSION))){
+  try{
+   const old=JSON.parse(saved);
+   if(Array.isArray(old)){
+    let changed=false;
+    if(old[4]?.kernelVersion===LEGACY_EXACT_KERNEL_VERSION){
+     old[4]=validateExactModelState(old[4]);
+     changed=true;
+    }
+    if(oldLength!==undefined&&old.length===oldLength){
+     if(version===1)old.push(document.drawing);
+     if(version===1||version===2)old.push(document.modelAnnotations);
+     if(version!==4)old.push(createExactModelState());
+     old.push(createSketchModelState());
+     changed=true;
+    }
+    if(changed)migratedSaved=JSON.stringify(old);
+   }
+  }catch{/* Corrupt saved marker remains dirty. */}
  }
  return makeTab(document,migratedSaved);
 }
