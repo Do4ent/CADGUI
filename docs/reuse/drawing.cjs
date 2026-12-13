@@ -1,0 +1,15 @@
+const {DxfWriter,point3d,Cell}=require('@tarikjabiri/dxf');
+const DxfParser=require('dxf-parser');
+const assert=require('node:assert/strict');
+const d=new DxfWriter();
+d.addCircle(point3d(0,0,0),3);
+d.addArc(point3d(10,0,0),4,0,90);
+d.addTable('*T1',point3d(0,15,0),1,1,[5],[20],{horizontalDirectionVector:point3d(1,0,0),cell:[new Cell({cellText:'Деталь',cellTextHeight:2,cellAlignment:5})]});
+const text=d.stringify();
+assert(text.includes('ACAD_TABLE') && text.includes('Деталь'));
+const entities=new DxfParser().parseSync(text).entities;
+console.log(entities.map(({type,radius,endAngle})=>({type,radius,endAngle})));
+assert.deepEqual(entities.map(e=>e.type),['CIRCLE','ARC']);
+assert.equal(entities[0].radius,3);
+assert.equal(entities[1].radius,4);
+assert(Math.abs(entities[1].endAngle-Math.PI/2)<1e-8);
