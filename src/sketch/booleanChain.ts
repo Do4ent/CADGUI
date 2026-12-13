@@ -1,3 +1,4 @@
+import {cutWallNames} from './cutWallNames';
 import type {BooleanTopologyEntry, ExactModelState} from '../kernel/types';
 import type {KernelClient} from '../kernel/client';
 import type {SketchModelState} from './types';
@@ -100,24 +101,32 @@ export async function traceBooleanChain(
     if (!a || (!b && node.kind !== 'cut') || !result || suppressed.has(feature.id)) {
       throw Error('Не удалось проверить цепочку. Восстановите отсутствующие или подавленные операции.');
     }
-    const {entries, cutEndFace} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
+    const tool = node.kind === 'cut'
+      ? await sketchCutTool(state, exact, node.feature, brep => client.inspectPlanarFaces(brep))
+      : undefined;
+    const {entries, cutEndFace, cutToolPlanes} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
       op: 'boolean-topology', operation: 'cut', a: a.brep, result: result.brep,
-      b: await sketchCutTool(state, exact, node.feature, brep => client.inspectPlanarFaces(brep)),
+      b: tool!,
     } : {
       op: 'boolean-topology', operation: node.kind === 'fusion' ? 'fuse' : node.feature.operation,
       a: a.brep, b: b!.brep, result: result.brep,
     });
     const shared = sharedFaceEntries(entries);
     const output = new Map<string, ChainRow>();
-    if (node.kind === 'cut' && cutEndFace !== undefined) {
-      const floor = entries.find(e => e.operand === 'b' && e.kind === 'face' && e.index === cutEndFace);
-      if (floor?.targets.length) {
-        const cut = node.feature;
-        const key = 'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-floor']);
-        output.set(key, {
-          kind: 'face', key, label: result.name + ' · Дно вырезания', steps: 1,
-          status: floor.status, targets: floor.targets, partial: floor.status === 'unknown',
-          ...(shared.has(floor) && {hasMerge: true}),
+    if (node.kind === 'cut' && tool) {
+      const cut = node.feature;
+      const names = cutWallNames(state, cut, tool, cutToolPlanes ?? []);
+      if (cutEndFace !== undefined) names.set(cutEndFace, {
+        key: 'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-floor']), label: 'Дно вырезания',
+      });
+      for (const entry of entries) {
+        if (entry.operand !== 'b' || entry.kind !== 'face' || !entry.targets.length) continue;
+        const name = names.get(entry.index);
+        if (!name) continue;
+        output.set(name.key, {
+          kind: 'face', key: name.key, label: result.name + ' · ' + name.label, steps: 1,
+          status: entry.status, targets: entry.targets, partial: entry.status === 'unknown',
+          ...(shared.has(entry) && {hasMerge: true}),
         });
       }
     }

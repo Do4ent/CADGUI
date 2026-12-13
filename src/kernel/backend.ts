@@ -50,21 +50,29 @@ export class ExactKernelBackend{
    const bounds=k.getBoundingBox(shape,{precise:true,useTriangulation:false});
    if(!Object.values(bounds).every(value=>Number.isFinite(value)&&Math.abs(value)<=MAX_COORDINATE))throw Error('Некорректные границы тела');
    if(k.subShapeCount(shape,'face')>MAX_TRIANGLES)throw Error('Слишком много граней для инспекции');
-   const faces:PlanarFaceDescriptor[]=[];
-   for(const [faceIndex,face] of k.getSubShapes(shape,'face').entries()){
-    if(k.surfaceType(face)!=='plane')continue;
-    // Evaluate the analytic surface at its projected area center. OCCT's
-    // surfaceNormal already includes the face orientation and location.
-    const {u,v}=k.uvFromPoint(face,k.getSurfaceCenterOfMass(face));
-    const {x,y,z}=k.pointOnSurface(face,u,v);
-    const {x:nx,y:ny,z:nz}=k.surfaceNormal(face,u,v);
-    const origin=vector([x,y,z]);
-    const normal:Vec3=[nx||0,ny||0,nz||0];
-    if(![nx,ny,nz].every(Number.isFinite)||Math.abs(Math.hypot(...normal)-1)>1e-9)throw Error('Некорректная нормаль плоской грани');
-    faces.push({faceIndex,origin,normal});
-   }
+   const faces = this.planarFaces(shape);
+   for (const {origin} of faces) vector(origin);
    return {kind:'planar-faces',brep,faces};
   }finally{k.releaseSince(mark);}
+ }
+
+ private planarFaces(shape: ShapeHandle): PlanarFaceDescriptor[] {
+  const k = this.kernel;
+  const faces: PlanarFaceDescriptor[] = [];
+  for (const [faceIndex, face] of k.getSubShapes(shape, 'face').entries()) {
+   if (k.surfaceType(face) !== 'plane') continue;
+   // Evaluate the analytic surface at its projected area center. OCCT's
+   // surfaceNormal already includes the face orientation and location.
+   const {u, v} = k.uvFromPoint(face, k.getSurfaceCenterOfMass(face));
+   const {x, y, z} = k.pointOnSurface(face, u, v);
+   const {x: nx, y: ny, z: nz} = k.surfaceNormal(face, u, v);
+   if (![x, y, z].every(Number.isFinite)) throw Error('Некорректный центр плоской грани');
+   if (![nx, ny, nz].every(Number.isFinite) || Math.abs(Math.hypot(nx, ny, nz) - 1) > 1e-9) {
+    throw Error('Некорректная нормаль плоской грани');
+   }
+   faces.push({faceIndex, origin: [x, y, z], normal: [nx || 0, ny || 0, nz || 0]});
+  }
+  return faces;
  }
 
  private regionFace(request: Pick<Extract<KernelRequest, {op: 'cut-region'}>, 'region' | 'plane' | 'origin'>) {
@@ -139,20 +147,19 @@ export class ExactKernelBackend{
    }
    const inspection = booleanTopology(k, [a, b], history);
    if (typeof operand !== 'string') {
+    // The temporary tool may extend beyond the supported bounds for saved bodies.
+    const toolPlanes = this.planarFaces(b);
+    inspection.cutToolPlanes = toolPlanes;
     // Identify the tool end on the same OCCT shape used by indexed history.
     // Its position in the subshape list can change as the profile changes.
     const [nx, ny, nz] = sketchNormal(operand.plane);
     const [x, y, z] = operand.origin;
     const end = nx*x + ny*y + nz*z + operand.depth;
     const caps: number[] = [];
-    for (const [index, face] of k.getSubShapes(b, 'face').entries()) {
-     if (k.surfaceType(face) !== 'plane') continue;
-     const center = k.getSurfaceCenterOfMass(face);
-     if (Math.abs(nx*center.x + ny*center.y + nz*center.z - end) > 1e-6) continue;
-     const {u, v} = k.uvFromPoint(face, center);
-     const n = k.surfaceNormal(face, u, v);
-     const alignment = (nx*n.x + ny*n.y + nz*n.z) * Math.sign(operand.depth);
-     if (alignment >= 1 - 1e-9) caps.push(index);
+    for (const {faceIndex, origin: [cx, cy, cz], normal: [fx, fy, fz]} of toolPlanes) {
+     if (Math.abs(nx*cx + ny*cy + nz*cz - end) > 1e-6) continue;
+     const alignment = (nx*fx + ny*fy + nz*fz) * Math.sign(operand.depth);
+     if (alignment >= 1 - 1e-9) caps.push(faceIndex);
     }
     if (caps.length === 1) inspection.cutEndFace = caps[0];
    }
