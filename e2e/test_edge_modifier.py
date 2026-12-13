@@ -10,7 +10,7 @@ from test_cuts import cut_dialog
 from test_drawing import save_document
 from test_kernel import prepare
 from test_regression import browser, page
-from test_sketch import create_sketch, extrude, inspect, start_sketch
+from test_sketch import create_sketch, edit_width, extrude, inspect, start_sketch
 
 
 def create_pocket(page, tmp_path):
@@ -50,14 +50,20 @@ def select_opening_edge(page, cut_id):
 
 
 @pytest.mark.parametrize(
-    'title,parameter,removed_area_factor',
+    'kind,title,edit_label,parameter,removed_area_factor',
     [
-        pytest.param('Скругление ребра', 'Радиус, мм', 1 - math.pi / 4, id='fillet'),
-        pytest.param('Фаска ребра', 'Размер фаски, мм', 0.5, id='chamfer'),
+        pytest.param(
+            'fillet', 'Скругление ребра', 'Изменить скругление', 'Радиус, мм',
+            1 - math.pi / 4, id='fillet',
+        ),
+        pytest.param(
+            'chamfer', 'Фаска ребра', 'Изменить фаску', 'Размер фаски, мм',
+            0.5, id='chamfer',
+        ),
     ],
 )
 def test_named_pocket_edge_modifier_checks_size_and_survives_reopen(
-    page, tmp_path, title, parameter, removed_area_factor,
+    page, tmp_path, kind, title, edit_label, parameter, removed_area_factor,
 ):
     before = create_pocket(page, tmp_path)
     cut, = before['sketchModel']['cuts']
@@ -96,7 +102,17 @@ def test_named_pocket_edge_modifier_checks_size_and_survives_reopen(
     original_bodies = {body['id']: body for body in before['exactModel']['bodies']}
     result_bodies = {body['id']: body for body in modified['exactModel']['bodies']}
     result_id, = result_bodies.keys() - original_bodies.keys()
-    assert modified['sketchModel'] == before['sketchModel']
+    assert modified['schemaVersion'] == 32
+    assert {
+        key: value for key, value in modified['sketchModel'].items() if key != 'edgeModifiers'
+    } == before['sketchModel']
+    modifier, = modified['sketchModel']['edgeModifiers']
+    assert modifier['id']
+    assert modifier['edgeKey']
+    assert modifier['kind'] == kind
+    assert modifier['sourceBodyId'] == source_body_id
+    assert modifier['bodyId'] == result_id
+    assert modifier['size'] == 0.5
     assert result_bodies[source_body_id] == {**original_bodies[source_body_id], 'visible': False}
     assert result_bodies[result_id]['visible'] is True
     assert result_bodies[result_id]['brep'] != original_bodies[source_body_id]['brep']
@@ -123,3 +139,40 @@ def test_named_pocket_edge_modifier_checks_size_and_survives_reopen(
     reopened = save_document(page, tmp_path, 'reopened.json')
     assert reopened['sketchModel'] == modified['sketchModel']
     assert reopened['exactModel'] == modified['exactModel']
+
+    history = page.get_by_role('tree', name='Объекты истории построения', exact=True)
+    history.locator(f'[data-history-id="edge-modifier:{modifier["id"]}"]').click()
+    page.get_by_role('button', name=edit_label, exact=True).click()
+    expect(size).to_have_value('0.5')
+    size.fill('0.75')
+    expect(confirm).to_be_disabled()
+    check.click()
+    expect(confirm).to_be_enabled(timeout=120000)
+    confirm.click()
+    expect(dialog).not_to_be_visible(timeout=120000)
+
+    resized = save_document(page, tmp_path, 'resized.json')
+    assert resized['sketchModel'] == {
+        **reopened['sketchModel'], 'edgeModifiers': [{**modifier, 'size': 0.75}],
+    }
+    resized_bodies = {body['id']: body for body in resized['exactModel']['bodies']}
+    assert resized_bodies.keys() == result_bodies.keys()
+    assert resized_bodies[result_id]['visible'] is True
+    assert resized_bodies[result_id]['brep'] != result_bodies[result_id]['brep']
+    resized_volume = source_volume - 2 * 0.75**2 * removed_area_factor
+    assert inspect(page, result_id)['volume'] == pytest.approx(resized_volume, abs=1e-6)
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    undo_resize = save_document(page, tmp_path, 'undo-resize.json')
+    assert undo_resize['sketchModel'] == reopened['sketchModel']
+    assert undo_resize['exactModel'] == reopened['exactModel']
+
+    edit_width(page, cut['sketchId'], 3)
+    wider = save_document(page, tmp_path, 'wider-pocket.json')
+    assert wider['sketchModel']['edgeModifiers'] == [modifier]
+    wider_bodies = {body['id']: body for body in wider['exactModel']['bodies']}
+    assert wider_bodies.keys() == result_bodies.keys()
+    # Moving wall p2 → p3 keeps the opening edge 2 mm long.
+    wider_volume = 10 * 10 * 4 - 3 * 2 * 2 - 2 * 0.5**2 * removed_area_factor
+    assert inspect(page, result_id)['volume'] == pytest.approx(wider_volume, abs=1e-6)
