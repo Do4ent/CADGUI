@@ -56,7 +56,8 @@ async function testRebind(backend) {
     id: 'tool', name: 'Tool', color: '#2378e8', visible: true,
     brep: backend.execute({op: 'box', size: [3, 12, 20], origin: [x, -1, -1]}).brep,
   });
-  const oldExact = await rebuild(source, withTool(createExactModelState(), 8));
+  const base = withTool(createExactModelState(), 8);
+  const oldExact = await rebuild(source, upsertExactBody(base, {...body(base,'tool'), id:'fixed'}));
   const newExact = await rebuild(edited, oldExact);
   const oldTop = await findFace(oldExact, 'plate', 2, 10, 1);
   const newTop = await findFace(newExact, 'plate', 2, 15, 1);
@@ -80,6 +81,28 @@ async function testRebind(backend) {
   const split = await rebuild(edited, withTool(newExact, 4));
   await assert.rejects(
     rebindPlanarFace(source, oldExact, edited, split, 'trimmed', oldTrimmedTop, client), /разделилась/);
+  const {captureAssemblyPlanarFaceReference} = load('../documents/assemblyFaceReferences.ts');
+  const {rebuildPlanarMates} = load('../documents/rebuildPlanarMates.ts');
+  const instances = ['plate', 'fixed', 'trimmed', 'fixed'].map((sourceBodyId, i) => ({id: 'i'+i, sourceBodyId}));
+  const doc = {assemblyInstances: instances, exactModel: oldExact, sketchModel: source};
+  const capture = (id, index) => captureAssemblyPlanarFaceReference(
+    {instances, bodies: oldExact.bodies}, id, index, client.inspectPlanarFaces);
+  const bottom = await findFace(oldExact, 'fixed', 2, -1, -1);
+  const pair = async (leaderId, followerId, top) => ({
+    leaderId, followerId, leaderFace: await capture(leaderId, top), followerFace: await capture(followerId, bottom),
+    translation: [3, 4, 11], quaternion: [0,0,0,1],
+  });
+  const mates = [await pair('i0','i1',oldTop), await pair('i2','i3',oldTrimmedTop)];
+  const previous = JSON.stringify(mates);
+  const updated = await rebuildPlanarMates(doc, edited, newExact, mates, client);
+  for (const [i, mate] of updated.entries()) {
+    assert.deepEqual([...mate.translation], [3,4,16]);
+    assert.notEqual(mate.leaderFace.snapshotDigest, mates[i].leaderFace.snapshotDigest);
+    assert.equal(mate.followerFace, mates[i].followerFace);
+  }
+  // A split in the second pair must leave the entire original assembly intact.
+  await assert.rejects(rebuildPlanarMates(doc, edited, split, mates, client), /разделилась/);
+  assert.equal(JSON.stringify(mates), previous);
   const deletedWall = await findFace(oldExact, 'trimmed', 0, 0, -1);
   const lost = await rebuild(edited, withTool(newExact, -1));
   await assert.rejects(
