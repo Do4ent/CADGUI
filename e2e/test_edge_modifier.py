@@ -1,0 +1,123 @@
+"""Exact fillet and chamfer from a named rectangular pocket opening edge."""
+
+import math
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+from test_cuts import cut_dialog
+from test_drawing import save_document
+from test_kernel import prepare
+from test_regression import browser, page
+from test_sketch import create_sketch, extrude, inspect, start_sketch
+
+
+def create_pocket(page, tmp_path):
+    prepare(page)
+    create_sketch(page, width=10, height=10)
+    extrude(page, depth=4)
+    base = save_document(page, tmp_path, 'plate.json')
+    extrusion, = base['sketchModel']['extrusions']
+
+    profile = start_sketch(page, width=2, height=2)
+    profile.get_by_label('Начало X', exact=True).fill('3')
+    profile.get_by_label('Начало Y', exact=True).fill('3')
+    profile.get_by_role('button', name='ОК', exact=True).click()
+    expect(profile).not_to_be_visible(timeout=120000)
+
+    editor = cut_dialog(page, extrusion['bodyId'], depth=2)
+    editor.get_by_label('Опора вырезания', exact=True).select_option('end-cap')
+    editor.get_by_role('button', name='ОК', exact=True).click()
+    expect(editor).not_to_be_visible(timeout=120000)
+    return save_document(page, tmp_path, 'pocket.json')
+
+
+def select_opening_edge(page, cut_id):
+    history = page.get_by_role('tree', name='Объекты истории построения', exact=True)
+    history.locator(f'[data-history-id="cut:{cut_id}"]').click()
+    trace = page.get_by_role('region', name='Цепочка связей', exact=True)
+    trace.get_by_role('button', name='Проверить цепочку', exact=True).click()
+    source = trace.get_by_role('combobox', name='Исходный элемент вырезания', exact=True)
+    expect(source).to_be_enabled(timeout=120000)
+    edge = source.locator('option[value^="edge:"]').filter(
+        has_text='Конечная грань',
+    ).filter(has_text=re.compile(r'(?=.*Стенка вырезания)(?=.*p2 → p3)'))
+    expect(edge).to_have_count(1)
+    source.select_option(value=edge.get_attribute('value'))
+    expect(trace.get_by_role('status')).to_contain_text(re.compile(r'Рёбра результата: №\d+\.'))
+    return trace
+
+
+@pytest.mark.parametrize(
+    'title,parameter,removed_area_factor',
+    [
+        pytest.param('Скругление ребра', 'Радиус, мм', 1 - math.pi / 4, id='fillet'),
+        pytest.param('Фаска ребра', 'Размер фаски, мм', 0.5, id='chamfer'),
+    ],
+)
+def test_named_pocket_edge_modifier_checks_size_and_survives_reopen(
+    page, tmp_path, title, parameter, removed_area_factor,
+):
+    before = create_pocket(page, tmp_path)
+    cut, = before['sketchModel']['cuts']
+    source_body_id = cut['bodyId']
+    source_volume = 10 * 10 * 4 - 2 * 2 * 2
+    assert inspect(page, source_body_id)['volume'] == pytest.approx(source_volume, abs=1e-6)
+
+    trace = select_opening_edge(page, cut['id'])
+    launch = trace.get_by_role('button', name=title, exact=True)
+    dialog = page.get_by_role('dialog', name=title, exact=True)
+    size = dialog.get_by_label(parameter, exact=True)
+    check = dialog.get_by_role('button', name='Проверить', exact=True)
+    confirm = dialog.get_by_role('button', name='ОК', exact=True)
+
+    launch.click()
+    expect(size).to_have_value('0.25')
+    expect(confirm).to_be_disabled()
+    check.click()
+    expect(confirm).to_be_enabled(timeout=120000)
+    size.fill('0.5')
+    expect(confirm).to_be_disabled()
+    dialog.get_by_role('button', name='Отмена', exact=True).click()
+    expect(dialog).not_to_be_visible()
+    assert save_document(page, tmp_path, 'cancelled.json') == before
+
+    launch.click()
+    size.fill('0.5')
+    expect(confirm).to_be_disabled()
+    check.click()
+    expect(confirm).to_be_enabled(timeout=120000)
+    confirm.click()
+    expect(dialog).not_to_be_visible(timeout=120000)
+
+    filename = 'modified.json'
+    modified = save_document(page, tmp_path, filename)
+    original_bodies = {body['id']: body for body in before['exactModel']['bodies']}
+    result_bodies = {body['id']: body for body in modified['exactModel']['bodies']}
+    result_id, = result_bodies.keys() - original_bodies.keys()
+    assert modified['sketchModel'] == before['sketchModel']
+    assert result_bodies[source_body_id] == {**original_bodies[source_body_id], 'visible': False}
+    assert result_bodies[result_id]['visible'] is True
+    assert result_bodies[result_id]['brep'] != original_bodies[source_body_id]['brep']
+    assert {
+        body_id: result_bodies[body_id]
+        for body_id in original_bodies if body_id != source_body_id
+    } == {body_id: body for body_id, body in original_bodies.items() if body_id != source_body_id}
+    # The modified section is constant along the 2 mm opening edge.
+    expected_volume = source_volume - 2 * 0.5**2 * removed_area_factor
+    assert inspect(page, result_id)['volume'] == pytest.approx(expected_volume, abs=1e-6)
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    assert save_document(page, tmp_path, 'undone.json') == before
+
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    original_count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / filename))
+    expect(tabs).to_have_count(original_count + 1, timeout=120000)
+    expect(tabs.last).to_have_attribute('aria-selected', 'true')
+    assert inspect(page, result_id)['volume'] == pytest.approx(expected_volume, abs=1e-6)
+    reopened = save_document(page, tmp_path, 'reopened.json')
+    assert reopened['sketchModel'] == modified['sketchModel']
+    assert reopened['exactModel'] == modified['exactModel']
