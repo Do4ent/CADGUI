@@ -307,7 +307,7 @@ async function testSketchCutLineage(backend) {
   }
 }
 
-async function testSketchCutWallRebind(backend) {
+async function testSketchCutWallRebind(backend, kernel) {
   const {rebindPlanarFace} = load('rebindPlanarFace.ts');
   const {createRectangleSketch} = load('model.ts');
   const {createExactModelState, upsertExactBody} = load('../kernel/model.ts');
@@ -424,6 +424,28 @@ async function testSketchCutWallRebind(backend) {
         const edges = cutWallEdges(rows);
         if (id === cut.id) assert.deepEqual(Array.from(edges, row => row.key).sort(), [...keys].sort());
         assertEdgeTargets(edges, keys, steps, id);
+        if (id === cut.id) {
+          // OCCT modifiers require a solid, while the inspected BREP is a
+          // compound. The named opening edge must belong to that same solid.
+          const mark = kernel.checkpoint();
+          try {
+            const shape = kernel.fromBREP(exact.bodies.find(body => body.id === cut.bodyId).brep);
+            const solids = kernel.getSubShapes(shape, 'solid');
+            assert.equal(solids.length, 1);
+            const index = edges.find(edge => edge.key === openingEdges[1]).targets[0];
+            const edge = kernel.getSubShapes(shape, 'edge')[index];
+            const radius = 0.25;
+            const length = 3;
+            for (const [op, area] of [['fillet', 1 - Math.PI/4], ['chamfer', 0.5]]) {
+              const changed = kernel[op](solids[0], [edge], radius);
+              assert.ok(kernel.isValid(changed));
+              const removed = kernel.getVolume(shape) - kernel.getVolume(changed);
+              assert.ok(Math.abs(removed - length * radius**2 * area) < 1e-7, op);
+            }
+          } finally {
+            kernel.releaseSince(mark);
+          }
+        }
       }
     }
 
@@ -468,7 +490,7 @@ async function testSketchCutWallRebind(backend) {
     const backend = new ExactKernelBackend(kernel);
     await testRebind(backend);
     await testSketchCutLineage(backend);
-    await testSketchCutWallRebind(backend);
+    await testSketchCutWallRebind(backend, kernel);
     assert.equal(kernel.shapeCount, 0);
     console.log('PASS planar face rebinding through extrusion names and OCCT Boolean lineage');
   } finally {
