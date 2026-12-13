@@ -394,7 +394,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 13 — Blind pocket floor references
 
-- Branch `feat/pocket-floor` at a4af260a0ad14776bec9157cdb2e78069840aad0, [PR #130](https://github.com/Do4ent/CADGUI/pull/130), [CI 49130026195](https://github.com/Do4ent/CADGUI/actions/runs/49130026195). Verify `gh pr view 130` and `gh run view 49130026195` before merging.
+- Branch `feat/pocket-floor` at a4af260a0ad14776bec9157cdb2e78069840aad0, [PR #130](https://github.com/Do4ent/CADGUI/pull/130), [CI 49130026195](https://github.com/Do4ent/CADGUI/actions/runs/49130026195). Full PR CI passed against 065721d. Squash merged as 6db2198 with identical tree. Check post-merge CI with `gh run view 49131952162`.
 - Production build, 93 local suites and three Chromium cases passed on tree 48ad1f2, verified identical after moving the changes onto main 065721d. Checked floor and surrounding plate separately, depth change from 2 to 3 mm, mate placement, undo and reopening. Native tests cover a through cut, subsequent subtraction, signed placement and a replacement sketch.
 - P1-06 milestone 02 remains partial. Next, extend cut naming to planar walls using stable cutter segment identities. Five of eight packages and one of ten reuse milestones verified.
 
