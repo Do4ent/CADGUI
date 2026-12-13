@@ -11,7 +11,7 @@ type Resolution = Awaited<ReturnType<typeof resolveExtrusionCapReference> |
 type Edge = Omit<Parameters<typeof resolveExtrusionSideReference>[2], 'featureId'>;
 type Selection = {role: Role} | {edge: Edge};
 
-const edgeValue = ({sketchId, startId, endId}: Edge) => JSON.stringify([sketchId, startId, endId]);
+const edgeValue = ({sketchId, startId, endId}: Edge) => JSON.stringify([sketchId, ...[startId, endId].sort()]);
 
 interface Props {
   featureId: string;
