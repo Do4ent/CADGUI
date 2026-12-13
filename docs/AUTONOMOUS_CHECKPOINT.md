@@ -412,8 +412,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 13 — Engineering skill and edge modifier commands
 
-- [PR #133](https://github.com/Do4ent/CADGUI/pull/133) on `docs/astra-sol-orchestration` at 6f6c43a4d059733a9453a5dabf05091f1b0ec198 updates the existing skill. Metadata, model routing and AGENTS link verified. Check `gh run view 49138837449` before merging. Astra coordinated two Sol reviews of the command integration.
-- Branch `feat/bevel-main` at 5d2751131e00bd8a7698b1c4a4098f058c7f30ad on b32d615 passed production build, 93 check suites and five Chromium cases. Both OCCT modifiers use an unambiguous edge of a single solid. Verified cancel, edit invalidation, volume, source preservation, undo and native reopen. Move the feature branch onto main after the skill merge.
+- [PR #133](https://github.com/Do4ent/CADGUI/pull/133) on `docs/astra-sol-orchestration` at 6f6c43a4d059733a9453a5dabf05091f1b0ec198 updates the existing skill. Metadata, model routing and AGENTS link verified. CI 49138837449 passed. Squash merged as f7c8e48 with identical tree. Post-merge run 49141489459. Astra coordinated two Sol reviews of the command integration.
+- Branch `feat/bevel-main` at 5d2751131e00bd8a7698b1c4a4098f058c7f30ad on b32d615 passed production build, 93 check suites and five Chromium cases. Both OCCT modifiers use an unambiguous edge of a single solid. Verified cancel, edit invalidation, volume, source preservation, undo and native reopen. Product files verified identical on `feat/named-edge-modifiers` at 8e358490710749d6c4b3df62eb403f67c046ff78. [PR #134](https://github.com/Do4ent/CADGUI/pull/134). Verify `gh run view 49141532028` before merging.
 - P1-06 milestones 02 and 03 remain partial. Outputs are independent bodies. Next, add linked history, editable parameters and rebuild handling. Five of eight packages and one of ten reuse milestones verified.
 
 ## Resume
