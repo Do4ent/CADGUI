@@ -357,6 +357,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - #122 merged as 410d525 after successful CI 49071951731. #123 merged as 0ca8423 after successful CI 49072216373. Milestone 01 of ten verified. P1-06 remains open. Five out of eight packages complete.
 - #124 was retargeted to main at 0ca8423. The current head `683bf87` retains the tested source, dependency pins and tests from d9f7120. Check `gh run view 49074527070` before merging. An additional local Chromium check generated a native 10 × 20 × 30 mm box and saved tab with the real 5.15 build, then restored it in 5.27 with both clean and modified variants. Both preserved BREP, body ID, expected tab status and volume of 6000 mm³.
 
+## Verified indexed face delivery
+
+- #124 at 683bf87 passed [CI 49074527070](https://github.com/Do4ent/CADGUI/actions/runs/49074527070) against main 0ca8423. Merged as c299880 with identical tree. Main #123 also passed 49074477728. Inspect the new post-merge check using `gh run view 49076863046`.
+- Continue P1-06 milestone 02 with durable source edge keys and explicit split, merge and deletion behavior across Boolean rebuilds. Keep OCCT face positions scoped to their original snapshot. One of ten milestones verified, five of eight packages closed.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
