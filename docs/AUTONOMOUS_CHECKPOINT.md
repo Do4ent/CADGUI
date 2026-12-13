@@ -370,7 +370,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 13 — Multi-step Boolean inspection
 
-- Main 4729976 passed CI 49102388091. Branch `feat/boolean-chain` at 079f718ff42e381794723ae85506ce7089c56d9a, [PR #126](https://github.com/Do4ent/CADGUI/pull/126), [CI 49108658114](https://github.com/Do4ent/CADGUI/actions/runs/49108658114). Check with `gh run view 49108658114` and `gh pr view 126` before merging.
+- Main 4729976 passed CI 49102388091. Branch `feat/boolean-chain` at 079f718ff42e381794723ae85506ce7089c56d9a, [PR #126](https://github.com/Do4ent/CADGUI/pull/126), [CI 49108658114](https://github.com/Do4ent/CADGUI/actions/runs/49108658114). Full PR CI passed against 4729976. Squash merged as 86058cb with identical tree. Check post-merge CI with `gh run view 49110403717`.
 - Production build, all 92 local suites and three focused Chromium cases passed. Two cuts split a named wall and edge into three targets each, with stable source keys after native reopen. Native tests cover dimensional rebuilds, partial history and stale intermediate geometry.
 - P1-06 milestone 02 remains partial. Read-only tracing covers named extrusions through linked body Booleans. Next, check downstream planar mate references across rebuilds. Require a unique verified planar continuation and explicit selection for ambiguous splits. Five of eight packages and one of ten reuse milestones verified.
 
