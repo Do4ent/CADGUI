@@ -307,6 +307,86 @@ async function testSketchCutLineage(backend) {
   }
 }
 
+async function testSketchCutWallRebind(backend) {
+  const {rebindPlanarFace} = load('rebindPlanarFace.ts');
+  const {createRectangleSketch} = load('model.ts');
+  const {createExactModelState, upsertExactBody} = load('../kernel/model.ts');
+  const {rebuildSketchBodies} = load('rebuild.ts');
+
+  const profile = createRectangleSketch('plate-profile', 10, 10);
+  const extrusion = {id: 'plate-extrusion', sketchId: profile.id, bodyId: 'plate', depth: 10};
+  const pocket = width => ({...createRectangleSketch('pocket-profile', width, 3), origin: [3, 4, 10]});
+  const trim = {id: 'trim-cut', bodyId: 'trimmed-pocket', aBodyId: 'pocket', bBodyId: 'tool', operation: 'cut'};
+  const client = {
+    async inspectBooleanTopology(request) { return backend.inspectBooleanTopology(request); },
+    async inspectPlanarFaces(brep) { return backend.inspectPlanarFaces(brep); },
+  };
+  const rebuild = (state, exact) => rebuildSketchBodies(
+    state, exact, async request => backend.execute(request), client.inspectPlanarFaces);
+  const base = upsertExactBody(createExactModelState(), {
+    id: 'tool', name: 'Tool', color: '#2378e8', visible: true,
+    brep: backend.execute({op: 'box', size: [4, 6, 12], origin: [5, -1, -1]}).brep,
+  });
+  const wallsAt = async (exact, bodyId, x) => {
+    const {brep} = exact.bodies.find(body => body.id === bodyId);
+    const {faces} = await client.inspectPlanarFaces(brep);
+    return faces.filter(face => Math.abs(face.origin[0] - x) < 1e-6 && face.normal[0] === -1);
+  };
+  const wallIndex = async (exact, bodyId, x) => {
+    const walls = await wallsAt(exact, bodyId, x);
+    assert.equal(walls.length, 1, `Expected one pocket wall at X=${x} on ${bodyId}`);
+    return walls[0].faceIndex;
+  };
+
+  for (const anchored of [false, true]) {
+    const cut = {
+      id: 'pocket-cut', sketchId: 'pocket-profile', bodyId: 'pocket', targetBodyId: 'plate',
+      ...(anchored ? {depth: 2, targetCap: {featureId: extrusion.id, role: 'end-cap'}} : {depth: -2}),
+    };
+    const source = {
+      version: 1, units: 'mm', sketches: [profile, pocket(3)], extrusions: [extrusion],
+      cuts: [cut], bodyBooleans: [trim],
+    };
+    const widerPocket = pocket(4);
+    const wider = {...source, sketches: [profile, widerPocket]};
+    const deeper = {...wider, cuts: [{...cut, depth: anchored ? 4 : -4}]};
+    const oldExact = await rebuild(source, base);
+    const widerExact = await rebuild(wider, oldExact);
+    const deeperExact = await rebuild(deeper, widerExact);
+
+    for (const bodyId of [cut.bodyId, trim.bodyId]) {
+      const initialWall = await wallIndex(oldExact, bodyId, 6);
+      const widerWall = await wallIndex(widerExact, bodyId, 7);
+      const deeperWall = await wallIndex(deeperExact, bodyId, 7);
+      assert.equal(await rebindPlanarFace(source, oldExact, wider, widerExact, bodyId, initialWall, client), widerWall);
+      assert.equal(await rebindPlanarFace(wider, widerExact, deeper, deeperExact, bodyId, widerWall, client), deeperWall);
+    }
+
+    // Rename one endpoint of the wall while preserving the cutter geometry.
+    const rename = id => id === 'p3' ? 'renamed-p3' : id;
+    const renamedPocket = {
+      ...widerPocket,
+      points: widerPocket.points.map(point => ({...point, id: rename(point.id)})),
+      constraints: widerPocket.constraints.map(constraint => constraint.kind === 'fixed' ? constraint : {
+        ...constraint, a: rename(constraint.a), b: rename(constraint.b),
+      }),
+    };
+    const renamed = {...wider, sketches: [profile, renamedPocket]};
+    const renamedExact = await rebuild(renamed, widerExact);
+    const support = await wallIndex(widerExact, cut.bodyId, 7);
+    await wallIndex(renamedExact, cut.bodyId, 7);
+    await assert.rejects(
+      rebindPlanarFace(wider, widerExact, renamed, renamedExact, cut.bodyId, support, client), /утрачено/);
+
+    // The same edge now lies beyond the plate and leaves no wall in the result.
+    const openPocket = {...wider, sketches: [profile, pocket(8)]};
+    const openExact = await rebuild(openPocket, widerExact);
+    assert.equal((await wallsAt(openExact, cut.bodyId, 11)).length, 0);
+    await assert.rejects(
+      rebindPlanarFace(wider, widerExact, openPocket, openExact, cut.bodyId, support, client), /утрачено|исчезла/);
+  }
+}
+
 (async () => {
   occt = await import('occt-wasm');
   const kernel = await occt.OcctKernel.init();
@@ -315,6 +395,7 @@ async function testSketchCutLineage(backend) {
     const backend = new ExactKernelBackend(kernel);
     await testRebind(backend);
     await testSketchCutLineage(backend);
+    await testSketchCutWallRebind(backend);
     assert.equal(kernel.shapeCount, 0);
     console.log('PASS planar face rebinding through extrusion names and OCCT Boolean lineage');
   } finally {
