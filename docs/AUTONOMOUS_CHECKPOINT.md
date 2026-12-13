@@ -338,7 +338,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - PR #118 merged at `c2eb8b9` after CI 49003745276. Main CI 49005562537 also passed.
 - Branch `feat/extrusion-side-faces`, [PR #119](https://github.com/Do4ent/CADGUI/pull/119), head `550695abc17a96e7ddea3ffa91ffaaf6842afc88`. Polygon walls resolve by extrusion, sketch and adjacent point IDs. The inspector does not persist its selection or support cuts on walls.
 - Local npm test passed all 88 suites, npm run build passed, and both test_named_extrusion_caps.py and test_extrusion_cap_cut.py passed (3 Chromium cases). Native OCCT checks include both depth signs on all three sketch planes, constraint edits, reordered points, reopen and ambiguous matches.
-- Check [CI 49067253358](https://github.com/Do4ent/CADGUI/actions/runs/49067253358) with `gh run view 49067253358`. Verify head and base before merge. P1-06 remains open for general topology references and interleaving independent root and derived features. Five of eight packages are verified complete.
+- [CI 49067253358](https://github.com/Do4ent/CADGUI/actions/runs/49067253358) passed on the verified head targeting c2eb8b9. Merged as aee1697. Check the post-merge run with `gh run view 49069454891`. P1-06 remains open for general topology references and interleaving independent root and derived features. Five of eight packages are verified complete.
 
 ## Resume
 
