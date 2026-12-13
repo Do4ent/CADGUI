@@ -28,6 +28,50 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  const tool=request({op:'cylinder',radius:1,height:5,origin:[0,0,0]}),bore=request({op:'boolean',kind:'cut',a:cylinder.brep,b:tool.brep});near(bore.volume,15*Math.PI);equal(bore.topology.solids,1);ok(bore.topology.faces>=4);mesh(bore);
  const shifted=request({op:'box',size:[2,3,4],origin:[1,0,0]});for(const [kind,value] of [['fuse',36],['common',12],['cut',12]]){const result=request({op:'boolean',kind,a:box.brep,b:shifted.brep});near(result.volume,value);mesh(result);}
  const distant=request({op:'box',size:[2,3,4],origin:[10,0,0]}),disjoint=request({op:'boolean',kind:'fuse',a:box.brep,b:distant.brep});near(disjoint.volume,48);equal(disjoint.topology.solids,2);mesh(disjoint);
+ function booleanTopology(operation,a,b,result){
+  const count=kernel.shapeCount;
+  try{
+   return backend.inspectBooleanTopology({op:'boolean-topology',operation,a:a.brep,b:b.brep,result:result.brep});
+  }finally{equal(kernel.shapeCount,count);}
+ }
+ function checkedBooleanEntries(operation,a,b,result){
+  const inspection=booleanTopology(operation,a,b,result);
+  equal(inspection.kind,'boolean-topology');
+  for(const [operand,body] of [['a',a],['b',b]]){
+   for(const [kind,field] of [['face','faces'],['edge','edges']]){
+    const entries=inspection.entries.filter(entry=>entry.operand===operand&&entry.kind===kind);
+    equal(entries.map(entry=>entry.index).sort((left,right)=>left-right),
+     Array.from({length:body.topology[field]},(_,index)=>index));
+    for(const entry of entries){
+     equal(new Set(entry.targets).size,entry.targets.length);
+     ok(entry.targets.every(index=>Number.isInteger(index)&&index>=0&&index<result.topology[field]));
+    }
+   }
+  }
+  return inspection.entries;
+ }
+ const stock=request({op:'box',size:[10,10,10],origin:[0,0,0]});
+ const slab=request({op:'box',size:[2,12,12],origin:[4,-1,-1]});
+ const split=request({op:'boolean',kind:'cut',a:stock.brep,b:slab.brep});
+ equal(split.topology.solids,2);
+ const cutEntries=checkedBooleanEntries('cut',stock,slab,split);
+ for(const kind of ['face','edge']){
+  ok(cutEntries.some(entry=>entry.operand==='a'&&entry.kind===kind&&entry.status==='split'&&entry.targets.length===2));
+  ok(cutEntries.some(entry=>entry.operand==='b'&&entry.kind===kind&&entry.status==='deleted'&&entry.targets.length===0));
+ }
+ const shiftedSlab=request({op:'box',size:[2,12,12],origin:[5,-1,-1]});
+ const staleCut=request({op:'boolean',kind:'cut',a:stock.brep,b:shiftedSlab.brep});
+ near(staleCut.volume,split.volume);
+ equal(staleCut.topology,split.topology);
+ checks++;assert.throws(()=>booleanTopology('cut',stock,slab,staleCut));
+ const commonA=request({op:'box',size:[2,2,2],origin:[0,0,0]});
+ const commonB=request({op:'box',size:[2,2,2],origin:[1,0,0]});
+ const common=request({op:'boolean',kind:'common',a:commonA.brep,b:commonB.brep});
+ const mergedFaces=checkedBooleanEntries('common',commonA,commonB,common)
+  .filter(entry=>entry.kind==='face'&&entry.status==='merged'&&entry.targets.length===1);
+ ok(mergedFaces.some(a=>a.operand==='a'&&mergedFaces.some(b=>b.operand==='b'&&a.targets[0]===b.targets[0])));
+ const fuseEntries=checkedBooleanEntries('fuse',box,distant,disjoint);
+ ok(fuseEntries.every(entry=>entry.status==='unchanged'&&entry.targets.length===1));
  const restored=request({op:'inspect',brep:bore.brep});near(restored.volume,bore.volume);equal(restored.bounds,bore.bounds);mesh(restored);
  function checkPlanarMesh(result){
   const faces=planarFaces(result.brep).faces;
