@@ -1,4 +1,4 @@
-import type {KernelOutput,KernelRequest,KernelWorkerOutput,KernelWorkerReply,KernelWorkerRequest,PlanarFaceInspection} from './types';
+import type {BooleanTopologyInspection,BooleanTopologyRequest,KernelOutput,KernelRequest,KernelWorkerOutput,KernelWorkerReply,KernelWorkerRequest,PlanarFaceInspection} from './types';
 type Pending={resolve:(result:KernelWorkerOutput)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
 /** One serialized worker; a timeout terminates its WASM instance. Late replies
  * are never delivered to a caller after reset. UI/document revision guards
@@ -24,6 +24,12 @@ export class KernelClient{
   if(request.op==='inspect')this.remember(request.brep,pending);
   void pending.then(result=>{if(typeof result!=='string'&&request.op!=='inspect')this.remember(result.brep,Promise.resolve(result));},()=>{if(request.op==='inspect'&&this.inspections.get(request.brep)===pending)this.inspections.delete(request.brep);});
   return pending;
+ }
+ async inspectBooleanTopology(request: BooleanTopologyRequest): Promise<BooleanTopologyInspection> {
+  const result = await this.dispatch(request);
+  if (typeof result === 'string' || !('kind' in result) || result.kind !== 'boolean-topology' ||
+      !Array.isArray(result.entries)) throw Error('Неожиданный ответ инспекции связей');
+  return result;
  }
  inspectPlanarFaces(brep:string):Promise<PlanarFaceInspection>{
   return this.dispatch({op:'planar-faces',brep}).then(result=>{

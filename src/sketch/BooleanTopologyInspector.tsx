@@ -1,4 +1,5 @@
 import {useMemo, useState} from 'react';
+import {booleanSourceNames} from './booleanSourceNames';
 import {kernelClient} from '../kernel/client';
 import type {BooleanTopologyInspection, ExactModelState} from '../kernel/types';
 import type {SketchModelState} from './types';
@@ -12,7 +13,7 @@ interface Props {
 type Entry = BooleanTopologyInspection['entries'][number];
 type InspectionState =
   | {status: 'pending'}
-  | {status: 'ready'; value: BooleanTopologyInspection}
+  | {status: 'ready'; value: BooleanTopologyInspection; names: Awaited<ReturnType<typeof booleanSourceNames>>}
   | {status: 'error'; message: string};
 
 const statusLabels = {
@@ -23,10 +24,6 @@ const statusLabels = {
   deleted: 'Удалено',
   unknown: 'Не определено',
 } satisfies Record<Entry['status'], string>;
-
-function entryValue(entry: Entry): string {
-  return `${entry.operand}:${entry.kind}:${entry.index}`;
-}
 
 export function BooleanTopologyInspector({featureId, state, exact}: Props) {
   const snapshot = useMemo(() => ({featureId, state, exact}), [featureId, state, exact]);
@@ -45,6 +42,9 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
 
   const current = inspection?.snapshot === snapshot ? inspection.result : undefined;
   const entries = current?.status === 'ready' ? current.value.entries : [];
+  const names = current?.status === 'ready' ? current.names : undefined;
+  const entryValue = (entry: Entry) =>
+    `${entry.operand}:${entry.kind}:${names?.get(entry)?.key ?? entry.index}`;
   const selected = selection?.snapshot === snapshot
     ? entries.find(entry => entryValue(entry) === selection.value)
     : undefined;
@@ -66,7 +66,10 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
       const value = await kernelClient.inspectBooleanTopology({
         op: 'boolean-topology', operation, a: a.brep, b: b.brep, result: result.brep,
       });
-      settle({status: 'ready', value});
+      const sources = await Promise.all((['a', 'b'] as const).map(slot =>
+        booleanSourceNames(state, exact, slot, slot === 'a' ? a.id : b.id, value.entries,
+          brep => kernelClient.inspectPlanarFaces(brep))));
+      settle({status: 'ready', value, names: new Map([...sources[0], ...sources[1]])});
     } catch (error) {
       settle({status: 'error', message: error instanceof Error ? error.message : String(error)});
     }
@@ -81,6 +84,7 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
     {current?.status === 'error' && <p role="alert">Не удалось проверить связи. {current.message}</p>}
     {current?.status === 'ready' && <>
       <p>Тело A — {a?.name}. Тело B — {b?.name}.</p>
+      <p>Номера относятся к текущей геометрии. Для разделённых элементов показаны все части.</p>
       <ul role="list" aria-label="Сводка связей"
         style={{display: 'flex', flexWrap: 'wrap', gap: '4px 12px', listStyle: 'none', margin: '6px 0', padding: 0}}>
         {(Object.keys(statusLabels) as Entry['status'][]).map(status =>
@@ -91,7 +95,7 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
         onChange={event => setSelection({snapshot, value: event.target.value})}>
         <option value="">Исходная грань или ребро</option>
         {entries.map(entry => <option key={entryValue(entry)} value={entryValue(entry)}>
-          Тело {entry.operand === 'a' ? 'A' : 'B'} · {entry.kind === 'face' ? 'грань' : 'ребро'} №{entry.index} — {statusLabels[entry.status]}
+          Тело {entry.operand === 'a' ? 'A' : 'B'} · {entry.kind === 'face' ? 'грань' : 'ребро'} №{entry.index} {names?.get(entry)?.label} — {statusLabels[entry.status]}
         </option>)}
       </select>}
       {selected && <div role="status">

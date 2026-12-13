@@ -1,3 +1,5 @@
+import {booleanTopology} from './booleanTopology';
+import type {BooleanTopologyInspection, BooleanTopologyRequest} from './types';
 import {revolutionAxis} from '../sketch/revolution';
 import {validateSketchRegion,boundarySignedArea} from '../sketch/region';
 import type {SketchRegionBoundary} from '../sketch/types';
@@ -63,6 +65,38 @@ export class ExactKernelBackend{
    }
    return {kind:'planar-faces',brep,faces};
   }finally{k.releaseSince(mark);}
+ }
+
+ /** Replay on demand, without meshing or writing to the document. Ordinals
+  * belong to this replay only. Never return them for a different snapshot. */
+ inspectBooleanTopology(request: BooleanTopologyRequest): BooleanTopologyInspection {
+  const k = this.kernel, mark = k.checkpoint();
+  try {
+   const expected = brep(request.result);
+   const a = this.read(request.a), b = this.read(request.b);
+   if (!k.isValid(a) || !k.isValid(b) || !this.solidOnly(a) || !this.solidOnly(b)) {
+    throw Error('Некорректные операнды');
+   }
+   for (const input of [a, b]) {
+    if (k.subShapeCount(input, 'face') + k.subShapeCount(input, 'edge') > MAX_TRIANGLES) {
+     throw Error('Слишком много элементов для проверки связей');
+    }
+   }
+   // Hashes only request all input faces from the wrapper. The decoder uses
+   // collision-free indexed positions for both operands and the result.
+   const bound = 2147483647;
+   const hashes = [...k.subShapeHashes(a, 'face', bound), ...k.subShapeHashes(b, 'face', bound)];
+   const history = request.operation === 'cut' ? k.cutWithHistory(a, b, hashes, bound)
+    : request.operation === 'common' ? k.intersectWithHistory(a, b, hashes, bound)
+    : request.operation === 'fuse' ? k.fuseWithHistory(a, b, hashes, bound) : null;
+   if (!history) throw Error('Неизвестная булева операция');
+   if (!k.isValid(history.result) || !this.solidOnly(history.result) || k.toBREP(history.result) !== expected) {
+    throw Error('Результат операции изменился. Перестройте модель и повторите проверку.');
+   }
+   return booleanTopology(k, [a, b], history);
+  } finally {
+   k.releaseSince(mark);
+  }
  }
 
  execute(request:KernelRequest):KernelOutput{

@@ -78,7 +78,8 @@ def test_named_extrusion_face_and_edge_remain_traceable_after_sketch_edit(page, 
     sketch_id = create_sketch(page, width=10, height=10, plane='XY')
     extrude(page, depth=10)
     before = save_document(page, tmp_path, 'named-topology-extrusion.json')
-    operand_a = before['sketchModel']['extrusions'][0]['bodyId']
+    extrusion = before['sketchModel']['extrusions'][0]
+    operand_a = extrusion['bodyId']
     create_box(page, size=(2, 12, 12), origin=(4, -1, -1))
     ids = rows(page).evaluate_all('(rows) => rows.map(row => row.dataset.exactBodyRow)')
     operand_b, = set(ids) - {operand_a}
@@ -91,15 +92,17 @@ def test_named_extrusion_face_and_edge_remain_traceable_after_sketch_edit(page, 
             has_text='p1 → p2',
         ).filter(has_text='Начальная грань')
 
-        def select_split(option, targets):
+        def select_split(option, kind, targets):
             expect(option).to_have_count(1, timeout=120000)
             value = option.get_attribute('value')
-            assert not re.fullmatch(r'a:(?:face|edge):\d+', value)
+            assert value.startswith(f'a:{kind}:[')
+            for source_id in (extrusion['id'], sketch_id, 'p1', 'p2'):
+                assert source_id in value
             source.select_option(value=value)
             expect_split_targets(status, targets)
             return value
 
-        return select_split(face, 'Грани'), select_split(edge, 'Рёбра')
+        return select_split(face, 'face', 'Грани'), select_split(edge, 'edge', 'Рёбра')
 
     original_values = trace_named_splits()
     edit_width(page, sketch_id, 12)
