@@ -380,6 +380,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Production build, all 93 local suites and both focused Chromium cases passed. Verified native ordinal changes, unique Boolean continuation, split rejection across multiple mates, follower placement, undo, redo, reopen and rejection of tampered files.
 - P1-06 milestone 02 remains partial. Rebuilds can update uniquely named planar extrusion and Boolean faces. An ambiguous edit rolls back. Next, support explicit replacement of a split reference without detaching the mate. Five of eight packages and one of ten reuse milestones verified.
 
+## December 13 — Interactive split support selection
+
+- Base 267fa57. Branch `feat/split-main` at c538c2ad94e596c6cc21f3f90f8cbcf8bf1bb152, [PR #128](https://github.com/Do4ent/CADGUI/pull/128), [CI 49124290170](https://github.com/Do4ent/CADGUI/actions/runs/49124290170). Verify `gh pr view 128` and `gh run view 49124290170` before merging.
+- Production build, 93 local suites and three Chromium cases passed. Verified selection by planar center, cancel and retry, digest update, undo, automatic mate rebuild and import validation. Native tests cover independent choices for two attachments to one split cap, cancellation of the second choice and hidden merge evidence.
+- P1-06 milestone 02 remains partial. Verified split continuations are selectable. Merged, missing and unverified sources block the edit. Next, extend reference tracking across sketch cuts. Five of eight packages and one of ten reuse milestones verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
