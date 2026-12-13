@@ -49,6 +49,8 @@ export type BooleanTopologyInspection = {
   cutEndFace?: number;
   /** Planes indexed on operand b of a replayed sketch cut. */
   cutToolPlanes?: PlanarFaceDescriptor[];
+  /** Adjacent result face indices for each result edge of a replayed sketch cut. */
+  resultEdgeFaces?: number[][];
 };
 export type KernelWorkerRequest=KernelRequest|BooleanTopologyRequest|{op:'planar-faces';brep:string};
 export type KernelWorkerOutput=KernelOutput|PlanarFaceInspection|BooleanTopologyInspection;
