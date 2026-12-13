@@ -11,3 +11,8 @@ The exact geometry adapter uses `occt-wasm` **5.15.0**, pinned in package-lock.j
 The generated JavaScript glue and WASM are emitted as separate, replaceable assets. They are loaded lazily by the application's dedicated worker. The application does not embed the WASM binary into its own JavaScript source. Rebuilding or replacing the dependency/asset can substitute a compatible kernel build without changing persisted application geometry into display meshes.
 
 Existing dependencies retain their respective licenses; see their distributed package notices.
+
+## Feature history scheduling
+
+- [Graphlib 4.1.0](https://github.com/dagrejs/graphlib) supplies the directed dependency graph. Its MIT notice is distributed in `public/licenses/graphlib-LICENSE`.
+- [TinyQueue 3.0.0](https://github.com/mourner/tinyqueue) orders ready operations by document priority. Its ISC notice is distributed in `public/licenses/tinyqueue-LICENSE`.

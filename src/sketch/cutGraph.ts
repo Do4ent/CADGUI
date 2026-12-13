@@ -1,36 +1,82 @@
-import {updateRootFeatureOrder} from './rootFeatureOrder';
+import {Graph} from '@dagrejs/graphlib';
+import TinyQueue from 'tinyqueue';
+import {orderedRootFeatures, updateRootFeatureOrder, type SketchRootFeature} from './rootFeatureOrder';
 import type {SketchCut,SketchFusion,SketchModelState,BodyBooleanFeature} from './types';
 export type SketchBodyFeature={kind:'cut';feature:SketchCut}|{kind:'fusion';feature:SketchFusion}|{kind:'body-boolean';feature:BodyBooleanFeature};
-/** Sort ready operations by the saved preference or historical category order. */
-export function orderedSketchBodyFeatures(state:SketchModelState):SketchBodyFeature[] {
-  const nodes:SketchBodyFeature[] = [
-    ...(state.cuts??[]).map(feature=>({kind:'cut' as const,feature})),
-    ...(state.fusions??[]).map(feature=>({kind:'fusion' as const,feature})),
-    ...(state.bodyBooleans??[]).map(feature=>({kind:'body-boolean' as const,feature})),
-  ];
-  if (state.derivedFeatureOrder) {
-    const priority = new Map(state.derivedFeatureOrder.map((id,index)=>[id,index]));
-    nodes.sort((a,b)=>(priority.get(a.feature.id)??priority.size)-(priority.get(b.feature.id)??priority.size));
+export type RebuildFeature = SketchRootFeature | SketchBodyFeature;
+
+export function featureInputs(node: RebuildFeature): string[] {
+  switch (node.kind) {
+    case 'extrusion':
+    case 'revolution': return [];
+    case 'cut': return [node.feature.targetBodyId];
+    default: return [node.feature.aBodyId, node.feature.bBodyId];
   }
-  const outputs=new Map(nodes.map(node=>[node.feature.bodyId,node.feature.id]));
-  const done=new Set<string>();
-  const result:SketchBodyFeature[]=[];
-  while(result.length<nodes.length){
-    const next=nodes.find(node=>!done.has(node.feature.id)&&inputs(node).every(id=>!outputs.has(id)||done.has(outputs.get(id)!)));
-    if(!next)throw Error('Эскиз: циклические зависимости булевых операций');
-    done.add(next.feature.id);
-    result.push(next.kind==='cut'?{kind:next.kind,feature:{...next.feature}}:
-      next.kind==='fusion'?{kind:next.kind,feature:{...next.feature}}:{kind:next.kind,feature:{...next.feature}});
+}
+
+// Graph nodes use local indices so arbitrary document IDs remain opaque.
+// Only ready operations compete for priority. A newly ready operation can
+// precede another that has been waiting longer if the saved order says so.
+function schedule<T extends RebuildFeature>(nodes: T[], preference?: string[]): T[] {
+  if (nodes.length === 0) return [];
+  const graph = new Graph();
+  const producers = new Map<string, string>();
+  const priority = new Map(preference?.map((id, rank) => [id, rank]));
+  const ranks = nodes.map(({feature}, index) => {
+    const key = String(index);
+    graph.setNode(key);
+    producers.set(feature.bodyId, key);
+    return priority.get(feature.id) ?? priority.size + index;
+  });
+  const remaining = nodes.map((node, index) => {
+    for (const bodyId of featureInputs(node)) {
+      const producer = producers.get(bodyId);
+      if (producer !== undefined) graph.setEdge(producer, String(index));
+    }
+    return graph.predecessors(String(index))!.length;
+  });
+  const ready = new TinyQueue(graph.sources(), (a, b) => ranks[+a] - ranks[+b]);
+  const result: T[] = [];
+  while (ready.length) {
+    const key = ready.pop()!;
+    result.push(nodes[+key]);
+    for (const next of graph.successors(key)!) {
+      if (--remaining[+next] === 0) ready.push(next);
+    }
   }
+  if (result.length !== nodes.length) throw Error('Эскиз: циклические зависимости булевых операций');
   return result;
 }
 
-/** Refresh an existing preference after changing feature membership or operands. */
-export function updateDerivedFeatureOrder(state:SketchModelState):SketchModelState {
-  if (state.derivedFeatureOrder===undefined) return state;
-  return {...state,derivedFeatureOrder:orderedSketchBodyFeatures(state).map(node=>node.feature.id)};
+function derivedNodes(state: SketchModelState): SketchBodyFeature[] {
+  return [
+    ...(state.cuts ?? []).map(feature => ({kind: 'cut' as const, feature: {...feature}})),
+    ...(state.fusions ?? []).map(feature => ({kind: 'fusion' as const, feature: {...feature}})),
+    ...(state.bodyBooleans ?? []).map(feature => ({kind: 'body-boolean' as const, feature: {...feature}})),
+  ];
 }
-function inputs(n:SketchBodyFeature):string[]{return n.kind==='cut'?[n.feature.targetBodyId]:[n.feature.aBodyId,n.feature.bBodyId];}
+
+export function orderedSketchBodyFeatures(state: SketchModelState): SketchBodyFeature[] {
+  return schedule(derivedNodes(state), state.featureRebuildOrder ?? state.derivedFeatureOrder);
+}
+
+export function orderedRebuildFeatures(state: SketchModelState): RebuildFeature[] {
+  const roots = orderedRootFeatures(state);
+  return state.featureRebuildOrder
+    ? schedule([...roots, ...derivedNodes(state)], state.featureRebuildOrder)
+    : [...roots, ...orderedSketchBodyFeatures(state)];
+}
+
+export function updateRebuildOrder(state: SketchModelState): SketchModelState {
+  if (!state.featureRebuildOrder) return state;
+  return {...state, featureRebuildOrder: orderedRebuildFeatures(state).map(node => node.feature.id)};
+}
+
+export function updateDerivedFeatureOrder(state: SketchModelState): SketchModelState {
+  return updateRebuildOrder(state.derivedFeatureOrder
+    ? {...state, derivedFeatureOrder: schedule(derivedNodes(state), state.derivedFeatureOrder).map(node => node.feature.id)}
+    : state);
+}
 export function orderedSketchCuts(state:SketchModelState):SketchCut[]{return orderedSketchBodyFeatures(state).filter((n):n is Extract<SketchBodyFeature,{kind:'cut'}>=>n.kind==='cut').map(n=>n.feature);}
 export function ownedSketchBodyIds(state:SketchModelState):string[]{return[...state.extrusions.map(e=>e.bodyId),...(state.revolutions??[]).map(e=>e.bodyId),...(state.cuts??[]).map(c=>c.bodyId),...(state.fusions??[]).map(f=>f.bodyId),...(state.bodyBooleans??[]).map(f=>f.bodyId)];}
 /** Deleting either operand invalidates its derived output and all descendants.

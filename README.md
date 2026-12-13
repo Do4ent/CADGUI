@@ -2,6 +2,8 @@
 
 React + TypeScript + Three.js mechanical CAD prototype with a bounded Open CASCADE WASM exact-solid backend.
 
+In feature history, use the earlier, later or target commands to place a cut before an independent extrusion or rotation. Each input must precede its consumers. The combined order survives Undo, Redo and native JSON reopen. Reset restores the previous group orders.
+
 Merged workflows include exact primitives and boolean snapshots, STEP geometry exchange, constrained sketches, source-linked extrusion/revolution/cuts/fusion, drawing text/tables/dimensions, visual 3D notes, document tabs and recovery. Shared parameter dialogs, keyboard-accessible Ribbon menus and a cancellable Ribbon editor are available. See [delivery status](docs/DELIVERY_STATUS.md), [parallel delivery plan](docs/PARALLEL_DELIVERY_PLAN.md) and [completion specification](docs/PROJECT_COMPLETION_SPEC.md) for scope and acceptance limits.
 
 Legacy display components remain separate from exact OCCT bodies. Legacy pipe wall thickness is validated but not persisted/rendered. Exact geometry uses the dedicated modeling panels; demo Ribbon commands are labelled. Assembly mates, surface modeling, sheet-metal unfolding, general feature suppression/reordering and persistent topological naming remain outstanding. Drawing dimensions use supported 2D sources; 3D notes do not provide semantic PMI.

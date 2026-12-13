@@ -11,6 +11,7 @@
     "test:functional": "node tests/functional-check.cjs"
   },
   "dependencies": {
+    "@dagrejs/graphlib": "4.1.0",
     "@noble/hashes": "1.8.0",
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.17.10",
@@ -27,7 +28,8 @@
     "react-dom": "^18.3.1",
     "svg2pdf.js": "2.9.0",
     "tesseract.js": "7.0.0",
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "tinyqueue": "3.0.0"
   },
   "devDependencies": {
     "@types/nspell": "2.1.6",
