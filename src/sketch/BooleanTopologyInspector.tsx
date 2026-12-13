@@ -1,3 +1,5 @@
+import {EdgeModifierDialog} from './EdgeModifierDialog';
+import {modifierEdge, stageModifiedBody, type EdgeModifier} from './edgeModifier';
 import {useMemo, useState} from 'react';
 import {traceBooleanChain, type ChainRow} from './booleanChain';
 import {booleanSourceNames} from './booleanSourceNames';
@@ -9,6 +11,8 @@ interface Props {
   featureId: string;
   state: SketchModelState;
   exact: ExactModelState;
+  revision: object;
+  onCommit: (next: ExactModelState, id: string) => void;
 }
 
 type Entry = BooleanTopologyInspection['entries'][number];
@@ -31,7 +35,7 @@ const statusLabels = {
   unknown: 'Не определено',
 } satisfies Record<Entry['status'], string>;
 
-export function BooleanTopologyInspector({featureId, state, exact}: Props) {
+export function BooleanTopologyInspector({featureId, state, exact, revision, onCommit}: Props) {
   const snapshot = useMemo(() => ({featureId, state, exact}), [featureId, state, exact]);
   const [inspection, setInspection] = useState<{snapshot: typeof snapshot; result: InspectionState}>();
   const [selection, setSelection] = useState<{snapshot: typeof snapshot; value: string}>();
@@ -48,7 +52,7 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
 
   const isInput = (producer: {bodyId: string}) =>
     producer.bodyId === feature.aBodyId || producer.bodyId === feature.bBodyId;
-  const hasBooleanInput = state.cuts?.some(isInput) || state.fusions?.some(isInput) || state.bodyBooleans?.some(isInput);
+  const hasTraceableInput = state.extrusions.some(isInput) || state.cuts?.some(isInput) || state.fusions?.some(isInput) || state.bodyBooleans?.some(isInput);
   const current = inspection?.snapshot === snapshot ? inspection.result : undefined;
   const entries = current?.status === 'ready' ? current.value.entries : [];
   const names = current?.status === 'ready' ? current.names : undefined;
@@ -116,13 +120,16 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
             : 'Связанные элементы результата отсутствуют.'}</p>
       </div>}
     </>}
-    {hasBooleanInput && <ChainInspector featureId={featureId} state={state} exact={exact}
+    {hasTraceableInput && <ChainInspector revision={revision} onCommit={onCommit} featureId={featureId} state={state} exact={exact}
       disabled={!a || !b || !result} />}
   </section>;
 }
 
-export function ChainInspector({featureId, state, exact, disabled}: Props & {disabled: boolean}) {
+export function ChainInspector({featureId, state, exact, disabled, revision, onCommit}: Props & {disabled: boolean}) {
   const snapshot = useMemo(() => ({featureId, state, exact}), [featureId, state, exact]);
+  const [command, setCommand] = useState<{
+    snapshot: typeof snapshot; revision: object; kind: EdgeModifier; row: ChainRow;
+  }>();
   const [chainInspection, setChainInspection] = useState<{snapshot: typeof snapshot; result: ChainInspectionState}>();
   const [chainSelection, setChainSelection] = useState<{featureId: string; key: string}>();
 
@@ -133,6 +140,13 @@ export function ChainInspector({featureId, state, exact, disabled}: Props & {dis
   const selectedChainRow = chainSelection?.featureId === featureId
     ? chainRows.find(row => row.key === chainSelection.key)
     : undefined;
+
+  const edgeIndex = selectedChainRow && modifierEdge(chainRows, selectedChainRow);
+  const owner = [...(state.cuts ?? []), ...(state.fusions ?? []), ...(state.bodyBooleans ?? [])]
+    .find(feature => feature.id === featureId);
+  const body = exact.bodies.find(item => item.id === owner?.bodyId);
+  const active = command?.snapshot === snapshot && command.revision === revision &&
+    command.row === selectedChainRow ? command : undefined;
 
   async function inspectChain() {
     const pending = {snapshot, result: {status: 'pending'}} as const;
@@ -175,5 +189,29 @@ export function ChainInspector({featureId, state, exact, disabled}: Props & {dis
             : 'Связанные элементы результата отсутствуют.'}</p>
         {selectedChainRow.partial && <p>Часть путей до результата не подтверждена.</p>}
       </div>}
+      {selectedChainRow?.kind === 'edge' && (edgeIndex === undefined
+        ? <p>Для обработки требуется одно однозначно определённое ребро.</p>
+        : <div style={{display: 'flex', gap: 4, flexWrap: 'wrap'}}>
+          {(['fillet','chamfer'] as const).map(kind => <button type="button" key={kind}
+            disabled={disabled || !body}
+            onClick={() => setCommand({kind, snapshot, revision, row: selectedChainRow})}>
+            {kind === 'fillet' ? 'Скругление ребра' : 'Фаска ребра'}
+          </button>)}
+        </div>)}
+      {active && body && edgeIndex !== undefined && <EdgeModifierDialog
+        kind={active.kind} edgeLabel={active.row.label} bodyName={body.name}
+        preview={async size => {
+          const result = await kernelClient.execute({
+            op: 'edge-modifier', kind: active.kind, brep: body.brep, edgeIndex, size,
+          });
+          if (typeof result === 'string') throw Error('Ядро не вернуло тело.');
+          return result;
+        }}
+        onConfirm={(result, size) => {
+          const id = crypto.randomUUID();
+          onCommit(stageModifiedBody(exact, body.id, active.kind, size, result, id), id);
+          setCommand(undefined);
+        }}
+        onCancel={() => setCommand(undefined)} />}
     </section>;
 }

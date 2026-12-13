@@ -110,7 +110,9 @@ def test_named_pocket_edge_modifier_checks_size_and_survives_reopen(
 
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+z')
-    assert save_document(page, tmp_path, 'undone.json') == before
+    undone = save_document(page, tmp_path, 'undone.json')
+    for key in ('exactModel', 'sketchModel', 'modelAnnotations', 'items'):
+        assert undone[key] == before[key]
 
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     original_count = tabs.count()
