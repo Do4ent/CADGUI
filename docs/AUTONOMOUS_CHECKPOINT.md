@@ -400,13 +400,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 13 — Planar cut wall references
 
-- Branch `feat/wall-main` at ff279a09a41ca99a24e5c25ceb69623a3c9c61d6, [PR #131](https://github.com/Do4ent/CADGUI/pull/131), [CI 49132744648](https://github.com/Do4ent/CADGUI/actions/runs/49132744648). Verify `gh pr view 131` and `gh run view 49132744648` before merging.
+- Branch `feat/wall-main` at ff279a09a41ca99a24e5c25ceb69623a3c9c61d6, [PR #131](https://github.com/Do4ent/CADGUI/pull/131), [CI 49132744648](https://github.com/Do4ent/CADGUI/actions/runs/49132744648). PR CI passed. Squash merged as 91cbac7 with identical tree. Check post-merge CI 49135806994.
 - Production build, 93 local check suites and three Chromium cases passed. The right wall and follower move from X=5 to X=7 mm, undo restores the original, and reopening preserves the change. Native tests cover three planes, inner contours, mixed and sector profiles, signed depth, subsequent subtraction and failure on a lost endpoint or wall.
 - P1-06 milestone 02 remains partial. Next, name edges at the intersections of verified pocket walls and floors. Five of eight packages and one of ten reuse milestones verified.
 
 ## December 13 — Stable edges on pocket floors, corners and openings
 
-- Branch `feat/rim-main` at 7b59d9e1dbb0c7203d4df14f71a9bfe2349f7025 is based on PR #131. Run `gh pr view 131` before moving the changes onto the verified main tree.
+- Branch `feat/pocket-edge-history` at ade2f7053f80fe242ef76125e355c0bbc62513a7, [PR #132](https://github.com/Do4ent/CADGUI/pull/132), [CI 49135845945](https://github.com/Do4ent/CADGUI/actions/runs/49135845945). Verify `gh pr view 132` and `gh run view 49135845945` before merging. The added OCCT test verifies fillet and chamfer volumes on a named rim edge of the extracted solid. No modifier UI yet.
 - Production build, all 93 local suites and six Chromium cases passed. The inspector distinguishes the opening and floor edges of a named wall through cutter edits and native reopen. The native suite checks all twelve edge names on blind and through rectangular cuts and follows surviving names through another body subtraction.
 - P1-06 milestone 02 remains partial. Next, connect verified edge references to an explicit downstream edge selection. Five of eight packages and one of ten reuse milestones verified.
 
