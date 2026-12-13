@@ -41,6 +41,14 @@ export async function booleanSourceNames(
     }
   }
 
+  return namedTopologyEntries(entries, operand, faces);
+}
+
+/** A face pair identifies an edge only if it occurs once on this operand. */
+export function namedTopologyEntries(
+  entries: BooleanTopologyEntry[], operand: 'a' | 'b', faces: ReadonlyMap<number, Name | null>,
+): Map<BooleanTopologyEntry, Name> {
+  const names = new Map<BooleanTopologyEntry, Name>();
   const edges = new Map<string, BooleanTopologyEntry | null>();
   for (const entry of entries) {
     if (entry.operand !== operand) continue;

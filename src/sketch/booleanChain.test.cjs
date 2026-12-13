@@ -29,6 +29,16 @@ function load(filename) {
 }
 
 function testComposition() {
+  const {namedTopologyEntries} = load('booleanSourceNames.ts');
+  const supports = new Map([[0,{key:'wall',label:'wall'}],[1,{key:'floor',label:'floor'}]]);
+  const first = {operand:'b',kind:'edge',index:3,adjacentFaces:[0,1]};
+  const second = {...first,index:4,adjacentFaces:[1,0]};
+  const names = entries => namedTopologyEntries(entries, 'b', supports);
+  assert.equal(names([first]).get(first).key, names([second]).get(second).key);
+  assert.equal(names([first, second]).size, 0);
+  assert.equal(names([first, {...second,operand:'a'}]).size, 1);
+  assert.equal(names([{...first,adjacentFaces:[0,2]}]).size, 0);
+
   const {advanceChain} = load('booleanChain.ts');
   const source = {kind: 'face', key: 'wall', label: 'wall', targets: [1, 2], steps: 1, partial: false, status: 'split'};
   const entry = (index, status, ...targets) => ({operand: 'b', kind: 'face', index, targets, status});

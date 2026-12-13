@@ -397,7 +397,7 @@ async function testSketchCutWallRebind(backend) {
       ]) {
         const rows = await traceBooleanChain(state, exact, id, client);
         const edges = rows.filter(row => row.kind === 'edge' && row.key.includes('cut-wall'));
-        if (id === cut.id) assert.deepEqual(edges.map(row => row.key).sort(), [...keys].sort());
+        if (id === cut.id) assert.deepEqual(Array.from(edges, row => row.key).sort(), [...keys].sort());
         const targets = new Set();
         for (const key of keys) {
           const row = edges.find(edge => edge.key === key);
