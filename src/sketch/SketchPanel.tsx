@@ -54,6 +54,7 @@ export interface SketchPanelProps {
   exactModel: ExactModelState;
   documentId: string;
   revision: object;
+  onExactChange: (next: ExactModelState) => void;
   onChange: (nextSketch: SketchModelState, nextExact: ExactModelState, current: () => boolean, choose: ChooseSplitFace) => void | Promise<void>;
   onSelectBody: (bodyId: string) => void;
   revolutionCreateRequest?: number;
@@ -306,6 +307,7 @@ export function SketchPanel({
   exactModel,
   documentId,
   revision,
+  onExactChange,
   onChange,
   onSelectBody,
   revolutionCreateRequest = 0,
@@ -315,6 +317,10 @@ export function SketchPanel({
   fusionCreateRequest = 0,
   onFusionRequestHandled,
 }: SketchPanelProps) {
+  function commitModifier(next: ExactModelState, id: string) {
+    onExactChange(next);
+    onSelectBody(id);
+  }
   const history = useMemo(()=>buildFeatureHistory(state,exactModel),[state,exactModel]);
   const [historyId,setHistoryId]=useState<string|null>(null);
   const [pendingOrderChange,setPendingOrderChange]=useState<
@@ -1479,10 +1485,10 @@ export function SketchPanel({
         onResume={()=>void changeSuppression(true)}
       />}
       {historyFeature?.kind === 'cut' && !isSuppressed && <ChainInspector
-        key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel}
+        key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel} revision={revision} onCommit={commitModifier}
         disabled={!exactModel.bodies.some(body => body.id === historyFeature.bodyId)} />}
       {(historyFeature?.kind === 'fusion' || historyFeature?.kind === 'body-boolean') && !isSuppressed &&
-        <BooleanTopologyInspector key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel}/>}
+        <BooleanTopologyInspector key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel} revision={revision} onCommit={commitModifier}/>}
       {historyFeature?.kind === 'extrusion' && <ExtrusionCapInspector
         key={historyFeature.sourceId}
         featureId={historyFeature.sourceId}

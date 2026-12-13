@@ -67,7 +67,14 @@ function EdgeModifierForm({kind, edgeLabel, bodyName, preview, onConfirm, onCanc
 
   return <Dialog open title={fillet ? 'Скругление ребра' : 'Фаска ребра'}
     onCancel={cancel} confirmDisabled={!verified}
-    onConfirm={() => { if (verified) onConfirm(verified.result, verified.size); }}>
+    onConfirm={() => {
+      if (!verified) return;
+      try {
+        onConfirm(verified.result, verified.size);
+      } catch (error) {
+        setVerification({status: 'error', message: error instanceof Error ? error.message : String(error)});
+      }
+    }}>
     <div>Тело «{bodyName}» · {edgeLabel}</div>
     <div>Результат создаётся как независимое тело. Исходное тело будет скрыто.</div>
     <ParameterField label={fillet ? 'Радиус, мм' : 'Размер фаски, мм'} icon="length"
