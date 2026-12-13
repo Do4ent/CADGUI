@@ -1,5 +1,5 @@
 import type {KernelClient} from '../kernel/client';
-import type {BooleanTopologyEntry, ExactModelState, PlanarFaceInspection} from '../kernel/types';
+import type {BooleanTopologyEntry, ExactModelState, PlanarFaceDescriptor, PlanarFaceInspection} from '../kernel/types';
 import {traceBooleanChain, type ChainRow} from './booleanChain';
 import {booleanSourceNames} from './booleanSourceNames';
 import type {SketchModelState} from './types';
@@ -42,26 +42,31 @@ async function namedFaces(
   throw rebindError('Перепривязка граней для этого типа тела не поддерживается.');
 }
 
-function indexFor(row: ChainRow): number {
+function requireContinuations(row: ChainRow): void {
   if (row.partial || row.status === 'unknown') {
     throw rebindError('Не удалось однозначно подтвердить историю опорной грани.');
   }
-  if (row.status === 'split' || row.targets.length > 1) {
-    throw rebindError('Опорная грань разделилась на несколько граней.');
-  }
-  if (row.status === 'merged') {
+  if (row.status === 'merged' || row.hasMerge) {
     throw rebindError('Опорная грань слилась с другой гранью. Перепривязка неоднозначна.');
   }
   if (row.status === 'deleted' || !row.targets.length) {
     throw rebindError('Опорная грань исчезла при перестроении.');
   }
-  return row.targets[0];
+}
+
+function isSplit(row: ChainRow): boolean {
+  return row.status === 'split' || row.targets.length > 1;
+}
+
+function splitError(): Error {
+  return rebindError('Опорная грань разделилась на несколько граней.');
 }
 
 /** Resolve a snapshot face through its extrusion source and confirmed Boolean history. */
 export async function rebindPlanarFace(
   before: SketchModelState, oldExact: ExactModelState, after: SketchModelState, newExact: ExactModelState,
   bodyId: string, faceIndex: number, client: Client,
+  choose?: (faces: readonly PlanarFaceDescriptor[]) => Promise<number>,
 ): Promise<number> {
   const catalogs = new Map<string, Promise<PlanarFaceInspection>>();
   const inspectPlanarFaces = (brep: string): Promise<PlanarFaceInspection> => {
@@ -101,17 +106,34 @@ export async function rebindPlanarFace(
   if (!oldMatches.length) throw rebindError('Для исходной опорной грани не подтверждено устойчивое имя.');
   if (oldMatches.length > 1) throw rebindError('У исходной опорной грани несколько имён. Перепривязка неоднозначна.');
   const [oldRow] = oldMatches;
-  indexFor(oldRow);
+  requireContinuations(oldRow);
+  const wasSplit = isSplit(oldRow);
+  if (wasSplit && !choose) throw splitError();
 
   const newCatalog = await inspectBody(newExact);
   const newRows = await namedFaces(after, newExact, bodyId, newCatalog, cachedClient);
   const newMatches = newRows.filter(row => row.key === oldRow.key);
   if (!newMatches.length) throw rebindError('Имя опорной грани утрачено при перестроении.');
   if (newMatches.length > 1) throw rebindError('Имя опорной грани соответствует нескольким результатам.');
-  const newIndex = indexFor(newMatches[0]);
-  if (newRows.some(row => row.key !== oldRow.key && row.targets.includes(newIndex))) {
+  const [newRow] = newMatches;
+  requireContinuations(newRow);
+  const needsChoice = wasSplit || isSplit(newRow);
+  const targets = new Set(newRow.targets);
+  if (targets.size !== newRow.targets.length ||
+      newRows.some(row => row.key !== oldRow.key && row.targets.some(index => targets.has(index)))) {
     throw rebindError('У перестроенной опорной грани несколько имён. Перепривязка неоднозначна.');
   }
-  requirePlanar(newCatalog, newIndex);
-  return newIndex;
+  const newIndex = newRow.targets[0];
+  if (!needsChoice) {
+    requirePlanar(newCatalog, newIndex);
+    return newIndex;
+  }
+  if (!choose) throw splitError();
+  const faces = newCatalog.faces.filter(face => targets.has(face.faceIndex));
+  const indices = new Set(faces.map(face => face.faceIndex));
+  if (!faces.length) throw rebindError('Опорная грань отсутствует или не является плоской.');
+  if (indices.size !== faces.length) throw rebindError('Опорная грань определена неоднозначно.');
+  const selected = await choose(faces);
+  if (!indices.has(selected)) throw rebindError('Выбранная грань не продолжает исходную опорную грань.');
+  return selected;
 }

@@ -13,6 +13,8 @@ export type ChainRow = Pick<Entry, 'kind' | 'targets' | 'status'> & {
   steps: number;
   /** At least one continuation could not be verified. */
   partial: boolean;
+  /** A merge occurred even if the current result still has multiple targets. */
+  hasMerge?: true;
 };
 
 function combine(rows: ChainRow[], previous?: ChainRow): ChainRow {
@@ -20,10 +22,12 @@ function combine(rows: ChainRow[], previous?: ChainRow): ChainRow {
   const partial = !!previous?.partial || rows.some(row => row.partial || row.status === 'unknown');
   const merged = previous?.status === 'merged' || rows.some(row => row.status === 'merged') ||
     rows.reduce((total, row) => total + row.targets.length, 0) > targets.length;
+  const hasMerge = merged || previous?.hasMerge || rows.some(row => row.hasMerge);
   const unchanged = (!previous || previous.status === 'unchanged') &&
     rows.every(row => row.status === 'unchanged');
   return {
     ...rows[0], targets, partial,
+    ...(hasMerge && {hasMerge: true}),
     steps: rows.reduce((longest, row) => Math.max(longest, row.steps), 0),
     status: !targets.length ? partial ? 'unknown' : 'deleted'
       : targets.length > 1 ? 'split'
@@ -31,16 +35,39 @@ function combine(rows: ChainRow[], previous?: ChainRow): ChainRow {
   };
 }
 
+/** The kernel keeps a split status when one fragment also has another origin. */
+function sharedFaceEntries(entries: Entry[]): Set<Entry> {
+  const owners = new Map<number, Entry>();
+  const shared = new Set<Entry>();
+  for (const entry of entries) {
+    if (entry.kind !== 'face') continue;
+    for (const target of entry.targets) {
+      const owner = owners.get(target);
+      if (!owner) owners.set(target, entry);
+      else if (owner !== entry) {
+        shared.add(owner);
+        shared.add(entry);
+      }
+    }
+  }
+  return shared;
+}
+
 /** Compose only within one operand snapshot. A missing edge history is not
  * evidence of deletion. Never carry the previous ordinal into the result. */
-export function advanceChain(rows: ChainRow[], entries: Entry[]): ChainRow[] {
+export function advanceChain(
+  rows: ChainRow[], entries: Entry[], shared?: ReadonlySet<Entry>,
+): ChainRow[] {
   const lookup = new Map(entries.map(entry => [entry.kind + ':' + entry.index, entry]));
   return rows.map(row => {
     const next = {...row, steps: row.steps + 1};
     if (!row.targets.length) return next;
     return combine(row.targets.map(index => {
       const match = lookup.get(row.kind + ':' + index);
-      return {...next, targets: match?.targets ?? [], status: match?.status ?? 'unknown'};
+      return {
+        ...next, targets: match?.targets ?? [], status: match?.status ?? 'unknown',
+        ...(match && shared?.has(match) && {hasMerge: true}),
+      };
     }), row);
   });
 }
@@ -75,6 +102,7 @@ export async function traceBooleanChain(
       op: 'boolean-topology', operation: 'operation' in feature ? feature.operation : 'fuse',
       a: a.brep, b: b.brep, result: result.brep,
     });
+    const shared = sharedFaceEntries(entries);
     const output = new Map<string, ChainRow>();
     for (const slot of ['a', 'b'] as const) {
       const input = slot === 'a' ? a : b;
@@ -82,13 +110,14 @@ export async function traceBooleanChain(
       const local = entries.filter(entry => entry.operand === slot);
       let rows: ChainRow[];
       if (prior) {
-        rows = advanceChain(prior, local);
+        rows = advanceChain(prior, local, shared);
       } else {
         const names = await booleanSourceNames(state, exact, slot, input.id, local,
           brep => client.inspectPlanarFaces(brep));
         rows = [...names].map(([entry, name]) => ({
           kind: entry.kind, key: entry.kind + ':' + name.key, label: input.name + ' · ' + name.label,
           steps: 1, status: entry.status, targets: entry.targets, partial: entry.status === 'unknown',
+          ...(shared.has(entry) && {hasMerge: true}),
         }));
       }
       for (const row of rows) {
