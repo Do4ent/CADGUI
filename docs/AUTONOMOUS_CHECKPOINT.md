@@ -404,6 +404,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Production build, 93 local check suites and three Chromium cases passed. The right wall and follower move from X=5 to X=7 mm, undo restores the original, and reopening preserves the change. Native tests cover three planes, inner contours, mixed and sector profiles, signed depth, subsequent subtraction and failure on a lost endpoint or wall.
 - P1-06 milestone 02 remains partial. Next, name edges at the intersections of verified pocket walls and floors. Five of eight packages and one of ten reuse milestones verified.
 
+## December 13 — Stable edges on pocket floors, corners and openings
+
+- Branch `feat/rim-main` at 7b59d9e1dbb0c7203d4df14f71a9bfe2349f7025 is based on PR #131. Run `gh pr view 131` before moving the changes onto the verified main tree.
+- Production build, all 93 local suites and six Chromium cases passed. The inspector distinguishes the opening and floor edges of a named wall through cutter edits and native reopen. The native suite checks all twelve edge names on blind and through rectangular cuts and follows surviving names through another body subtraction.
+- P1-06 milestone 02 remains partial. Next, connect verified edge references to an explicit downstream edge selection. Five of eight packages and one of ten reuse milestones verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
