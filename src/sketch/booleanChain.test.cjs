@@ -28,6 +28,28 @@ function load(filename) {
   return exports;
 }
 
+function testComposition() {
+  const {advanceChain} = load('booleanChain.ts');
+  const source = {kind: 'face', key: 'wall', label: 'wall', targets: [1, 2], steps: 1, partial: false, status: 'split'};
+  const entry = (index, status, ...targets) => ({operand: 'b', kind: 'face', index, targets, status});
+  const advance = (...entries) => advanceChain([source], entries)[0];
+  const partial = advance(entry(1, 'modified', 7), {...entry(2, 'unchanged', 8), kind: 'edge'});
+  assert.equal(partial.partial, true);
+  assert.deepEqual([...partial.targets], [7]);
+  const unknown = advanceChain([partial], [entry(7, 'deleted')])[0];
+  assert.equal(unknown.status, 'unknown');
+  assert.equal(unknown.partial, true);
+  assert.equal(unknown.targets.length, 0);
+  const merged = advance(entry(1, 'modified', 3), entry(2, 'modified', 3));
+  assert.equal(merged.status, 'merged');
+  assert.deepEqual([...merged.targets], [3]);
+  const deleted = advance(entry(1, 'deleted'), entry(2, 'deleted'));
+  assert.equal(deleted.status, 'deleted');
+  assert.equal(deleted.partial, false);
+  assert.equal(advanceChain([deleted], [entry(1, 'unchanged', 1)])[0].targets.length, 0);
+  assert.deepEqual(source.targets, [1, 2]);
+}
+
 async function testChain(backend) {
   const {createRectangleSketch} = load('model.ts');
   const {createExactModelState, upsertExactBody} = load('../kernel/model.ts');
@@ -110,6 +132,7 @@ async function testChain(backend) {
   const kernel = await occt.OcctKernel.init();
   try {
     const {ExactKernelBackend} = load('../kernel/backend.ts');
+    testComposition();
     await testChain(new ExactKernelBackend(kernel));
     assert.equal(kernel.shapeCount, 0);
     console.log('PASS native Boolean chain split face and edge names across rebuilds and stale intermediate rejection');
