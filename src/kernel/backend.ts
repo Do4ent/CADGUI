@@ -147,6 +147,20 @@ export class ExactKernelBackend{
    }
    const inspection = booleanTopology(k, [a, b], history);
    if (typeof operand !== 'string') {
+    const edgeCount = k.subShapeCount(history.result, 'edge');
+    const faceCount = k.subShapeCount(history.result, 'face');
+    const {offsets, values} = k.ancestorsIndexed(history.result, 'edge', 'face');
+    if (offsets.length !== edgeCount + 1 || offsets[0] !== 0 || offsets[edgeCount] !== values.length ||
+        values.some(index => index < 0 || index >= faceCount)) {
+     throw Error('Ядро вернуло некорректные связи элементов.');
+    }
+    const resultEdgeFaces: number[][] = [];
+    for (let index = 0; index < edgeCount; index++) {
+     const start = offsets[index], end = offsets[index + 1];
+     if (end < start || end > values.length) throw Error('Ядро вернуло некорректные связи элементов.');
+     resultEdgeFaces.push(Array.from(values.subarray(start, end)));
+    }
+    inspection.resultEdgeFaces = resultEdgeFaces;
     // The temporary tool may extend beyond the supported bounds for saved bodies.
     const toolPlanes = this.planarFaces(b);
     inspection.cutToolPlanes = toolPlanes;
