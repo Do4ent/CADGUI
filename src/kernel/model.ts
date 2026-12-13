@@ -1,6 +1,7 @@
 import type {ExactBody,ExactModelState} from './types';
 export type {ExactBody,ExactModelState} from './types';
-export const EXACT_KERNEL_VERSION='5.15.0' as const;
+export const EXACT_KERNEL_VERSION='5.27.0' as const;
+export const LEGACY_EXACT_KERNEL_VERSION='5.15.0';
 export const MAX_BREP_LENGTH=10_000_000;
 export const MAX_EXACT_BODIES=100;
 export const MAX_EXACT_DOCUMENT_LENGTH=25_000_000;
@@ -10,7 +11,8 @@ function keys(v:Record<string,unknown>,expected:string[]){if(Object.keys(v).leng
 const text=(v:unknown,max:number):v is string=>typeof v==='string'&&!!v.trim()&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v);
 export function validateExactModelState(value:unknown):ExactModelState{
  if(!record(value))throw Error('Некорректная точная модель');keys(value,['version','kernel','kernelVersion','units','bodies']);
- if(value.version!==1||value.kernel!=='occt-wasm'||value.kernelVersion!==EXACT_KERNEL_VERSION||value.units!=='mm')throw Error('Неподдерживаемая версия ядра, схемы или единицы точной модели');
+ const supportedKernelVersion=value.kernelVersion===EXACT_KERNEL_VERSION||value.kernelVersion===LEGACY_EXACT_KERNEL_VERSION;
+ if(value.version!==1||value.kernel!=='occt-wasm'||!supportedKernelVersion||value.units!=='mm')throw Error('Неподдерживаемая версия ядра, схемы или единицы точной модели');
  if(!Array.isArray(value.bodies)||value.bodies.length>MAX_EXACT_BODIES)throw Error('Допускается до 100 точных тел');
  const ids=new Set<string>();let total=0;
  const bodies=Array.from(value.bodies,(raw):ExactBody=>{

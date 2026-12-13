@@ -473,7 +473,35 @@ const exactCore=load(path.resolve(__dirname,'../kernel/model.ts'));
 const exact=plain(exactCore.createExactModelState());exact.bodies=[{id:'solid',name:'Exact box',brep:boxBrep,color:'#ab1234',visible:true}];
 const exactDocument={...document,exactModel:exact};
 assert.deepEqual(plain(parseDocument(serializeDocument(exactDocument))),plain(exactDocument));
+assert.equal(exact.kernelVersion,'5.27.0');
+const legacyExactDocument={...exactDocument,exactModel:{...exact,kernelVersion:'5.15.0'}};
+assert.deepEqual(plain(parseDocument(JSON.stringify(legacyExactDocument))),plain(exactDocument));
+assert.deepEqual(plain(parseDocument(serializeDocument(legacyExactDocument))),plain(exactDocument));
+for(const kernelVersion of ['5.14.0','5.16.0','5.26.0','5.28.0',undefined]){
+ assert.throws(()=>validateDocument({...exactDocument,exactModel:{...exact,kernelVersion}}),/Неподдерживаемая версия ядра/);
+}
 const cloneExact=validateDocument(exactDocument);cloneExact.exactModel.bodies[0].name='Changed';assert.equal(exact.bodies[0].name,'Exact box');
+for(const schemaVersion of [4,exactDocument.schemaVersion])for(const dirty of [false,true]){
+ state=undefined;storage.clear();
+ const legacy=plain({...legacyExactDocument,schemaVersion});
+ const saved=[legacy.name,legacy.items,legacy.drawing,legacy.modelAnnotations,plain(legacy.exactModel)];
+ if(schemaVersion!==4)saved.push(legacy.sketchModel);
+ if(dirty)legacy.exactModel.bodies[0].name='Unsaved body name';
+ storage.set('bendcore-documents-v1',JSON.stringify({version:1,activeId:legacy.id,tabs:[{document:legacy,saved:JSON.stringify(saved)}]}));
+ hook=useEditorDocuments(()=>[]);
+ assert.equal(hook.document.schemaVersion,exactDocument.schemaVersion);
+ assert.equal(hook.exactModel.kernelVersion,'5.27.0');
+ assert.deepEqual(plain(hook.exactModel.bodies),legacy.exactModel.bodies);
+ assert.equal(hook.tabs[0].dirty,dirty);
+ hook.setExactModel({...hook.exactModel,bodies:[]});
+ hook=useEditorDocuments(()=>[]);
+ assert.equal(hook.tabs[0].dirty,true);
+ hook.modelUndo();
+ hook=useEditorDocuments(()=>[]);
+ assert.deepEqual(plain(hook.exactModel.bodies),legacy.exactModel.bodies);
+ assert.equal(hook.tabs[0].dirty,dirty);
+}
+console.log('PASS OCCT 5.15 native preservation, explicit version validation, recovery fingerprints and Undo after migration');
 assert.throws(()=>validateDocument({...document,exactModel:undefined}));
 for(const invalid of [{...exact,units:'inch'},{...exact,version:2},{...exact,bodies:[exact.bodies[0],exact.bodies[0]]},{...exact,bodies:[{...exact.bodies[0],brep:'not BREP'}]}])assert.throws(()=>validateDocument({...document,exactModel:invalid}));
 for(const version of [1,2,3])for(const dirty of [false,true]){
@@ -950,6 +978,13 @@ console.log('PASS schema21 angular mate edit, detach, persistence, validation an
 
 
 for(const dirty of [false,true]){state=undefined;const source=plain(legacy11);const saved=[dirty?'Unsaved v11':source.name,source.items,source.drawing,source.modelAnnotations,source.exactModel,source.sketchModel];storage.set('bendcore-documents-v1',JSON.stringify({version:1,activeId:source.id,tabs:[{document:source,saved:JSON.stringify(saved)}]}));hook=useEditorDocuments(()=>[]);assert.equal(hook.document.schemaVersion,31);assert.equal(hook.tabs[0].dirty,dirty);assert.ok(!Object.hasOwn(hook.sketchModel,'bodyBooleans'));}console.log('PASS schema12 v11 workspace clean/dirty fingerprints preserved');
-(async()=>{const{OcctKernel}=await import('occt-wasm'),kernel=await OcctKernel.init();try{const a=kernel.makeBox(2,2,2),b=kernel.translate(kernel.makeBox(2,2,2),1,0,0),common=kernel.common(a,b),cut=kernel.cut(a,b),source={version:1,units:'mm',sketches:[],extrusions:[],bodyBooleans:[{id:'bc',bodyId:'bc-out',aBodyId:'ba',bBodyId:'bb',operation:'common'},{id:'bd',bodyId:'bd-out',aBodyId:'ba',bBodyId:'bb',operation:'cut'}]},native={version:1,kernel:'occt-wasm',kernelVersion:'5.15.0',units:'mm',bodies:[{id:'ba',name:'A',brep:kernel.toBREP(a),color:'#123456',visible:false},{id:'bb',name:'B',brep:kernel.toBREP(b),color:'#abcdef',visible:false},{id:'bc-out',name:'Common',brep:kernel.toBREP(common),color:'#123456',visible:true},{id:'bd-out',name:'Difference',brep:kernel.toBREP(cut),color:'#123456',visible:true}]},nativeDoc={...document,id:'body-bool-document',sketchModel:source,exactModel:native};assert.deepEqual(plain(parseDocument(serializeDocument(nativeDoc))),plain(nativeDoc));for(const id of ['ba','bb','bc-out','bd-out']){const missing=plain(nativeDoc);missing.exactModel.bodies=missing.exactModel.bodies.filter(b=>b.id!==id);assert.throws(()=>validateDocument(missing));}
+(async()=>{
+const {OcctKernel}=await import('occt-wasm');
+const kernel=await OcctKernel.init();
+try{
+ const migratedBox=kernel.fromBREP(parseDocument(JSON.stringify(legacyExactDocument)).exactModel.bodies[0].brep);
+ assert.equal(kernel.isValid(migratedBox),true);
+ assert.ok(Math.abs(kernel.getVolume(migratedBox)-6000)<1e-7);
+ const a=kernel.makeBox(2,2,2),b=kernel.translate(kernel.makeBox(2,2,2),1,0,0),common=kernel.common(a,b),cut=kernel.cut(a,b),source={version:1,units:'mm',sketches:[],extrusions:[],bodyBooleans:[{id:'bc',bodyId:'bc-out',aBodyId:'ba',bBodyId:'bb',operation:'common'},{id:'bd',bodyId:'bd-out',aBodyId:'ba',bBodyId:'bb',operation:'cut'}]},native={...exactCore.createExactModelState(),bodies:[{id:'ba',name:'A',brep:kernel.toBREP(a),color:'#123456',visible:false},{id:'bb',name:'B',brep:kernel.toBREP(b),color:'#abcdef',visible:false},{id:'bc-out',name:'Common',brep:kernel.toBREP(common),color:'#123456',visible:true},{id:'bd-out',name:'Difference',brep:kernel.toBREP(cut),color:'#123456',visible:true}]},nativeDoc={...document,id:'body-bool-document',sketchModel:source,exactModel:native};assert.deepEqual(plain(parseDocument(serializeDocument(nativeDoc))),plain(nativeDoc));for(const id of ['ba','bb','bc-out','bd-out']){const missing=plain(nativeDoc);missing.exactModel.bodies=missing.exactModel.bodies.filter(b=>b.id!==id);assert.throws(()=>validateDocument(missing));}
 state=undefined;storage.clear();hook=useEditorDocuments(()=>[]);hook.markSaved(hook.exportDocument());hook=useEditorDocuments(()=>[]);hook.setSketchModel(source,native);hook=useEditorDocuments(()=>[]);assert.equal(hook.modelHistoryCount,1);assert.equal(hook.sketchModel.bodyBooleans.length,2);assert.equal(hook.tabs[0].dirty,true);const before=plain(hook.document);const mutated=plain(hook.exactModel);mutated.bodies[0].brep+='\n';assert.throws(()=>hook.setExactModel(mutated),/эскиз/);assert.deepEqual(plain(hook.document),before);
 const branch=plain(hook.exactModel);branch.bodies=branch.bodies.filter(b=>b.id!=='bc-out');hook.setExactModel(branch);hook=useEditorDocuments(()=>[]);assert.equal(hook.sketchModel.bodyBooleans.length,1);assert.equal(hook.exactModel.bodies.find(b=>b.id==='ba').visible,false);const deletedInput=plain(hook.exactModel);deletedInput.bodies=deletedInput.bodies.filter(b=>b.id!=='ba');hook.setExactModel(deletedInput);hook=useEditorDocuments(()=>[]);assert.equal(hook.sketchModel.bodyBooleans.length,0);assert.ok(!hook.exactModel.bodies.some(b=>b.id==='bd-out'));assert.equal(hook.exactModel.bodies.find(b=>b.id==='bb').visible,true);hook.modelUndo();hook=useEditorDocuments(()=>[]);assert.equal(hook.sketchModel.bodyBooleans.length,1);const restored=kernel.fromBREP(hook.exactModel.bodies.find(b=>b.id==='bd-out').brep);assert.ok(Math.abs(kernel.getVolume(restored)-4)<1e-7);hook.modelUndo();hook=useEditorDocuments(()=>[]);assert.equal(hook.sketchModel.bodyBooleans.length,2);hook.modelUndo();hook=useEditorDocuments(()=>[]);assert.equal(hook.tabs[0].dirty,false);console.log('PASS schema12 actual OCCT common/difference persistence, guards, shared operands, cascading deletion and unified Undo');}finally{kernel[Symbol.dispose]();}})().catch(error=>{console.error(error);process.exitCode=1;});
