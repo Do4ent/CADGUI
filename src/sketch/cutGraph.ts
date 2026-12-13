@@ -78,7 +78,12 @@ export function updateDerivedFeatureOrder(state: SketchModelState): SketchModelS
     : state);
 }
 export function orderedSketchCuts(state:SketchModelState):SketchCut[]{return orderedSketchBodyFeatures(state).filter((n):n is Extract<SketchBodyFeature,{kind:'cut'}>=>n.kind==='cut').map(n=>n.feature);}
-export function ownedSketchBodyIds(state:SketchModelState):string[]{return[...state.extrusions.map(e=>e.bodyId),...(state.revolutions??[]).map(e=>e.bodyId),...(state.cuts??[]).map(c=>c.bodyId),...(state.fusions??[]).map(f=>f.bodyId),...(state.bodyBooleans??[]).map(f=>f.bodyId)];}
+export function ownedSketchBodyIds(state: SketchModelState): string[] {
+  return [
+    ...state.extrusions, ...(state.revolutions ?? []), ...(state.cuts ?? []),
+    ...(state.fusions ?? []), ...(state.bodyBooleans ?? []), ...(state.edgeModifiers ?? []),
+  ].map(feature => feature.bodyId);
+}
 /** Deleting either operand invalidates its derived output and all descendants.
  * Operand records are retained when only a boolean feature is removed. */
 export function pruneDerivedCuts(state:SketchModelState,removedIds:readonly string[]):SketchModelState{const removed=new Set(removedIds);let cuts=(state.cuts??[]).map(c=>({...c})),fusions=(state.fusions??[]).map(f=>({...f})),bodyBooleans=(state.bodyBooleans??[]).map(f=>({...f})),changed=true;while(changed){changed=false;cuts=cuts.filter(c=>{if(removed.has(c.bodyId)||removed.has(c.targetBodyId)){removed.add(c.bodyId);changed=true;return false;}return true;});fusions=fusions.filter(f=>{if([f.bodyId,f.aBodyId,f.bBodyId].some(id=>removed.has(id))){removed.add(f.bodyId);changed=true;return false;}return true;});bodyBooleans=bodyBooleans.filter(f=>{if([f.bodyId,f.aBodyId,f.bBodyId].some(id=>removed.has(id))){removed.add(f.bodyId);changed=true;return false;}return true;});}const survivingFeatures=new Set([...state.extrusions,...(state.revolutions??[]),...cuts,...fusions,...bodyBooleans].filter(feature=>!removed.has(feature.bodyId)).map(feature=>feature.id));const pruned={
@@ -89,6 +94,11 @@ export function pruneDerivedCuts(state:SketchModelState,removedIds:readonly stri
   ...(state.cuts!==undefined?{cuts}:{}),
   ...(state.fusions!==undefined?{fusions}:{}),
   ...(state.bodyBooleans!==undefined?{bodyBooleans}:{}),
+  ...(state.edgeModifiers !== undefined ? {
+    edgeModifiers: state.edgeModifiers
+      .filter(feature => !removed.has(feature.bodyId) && !removed.has(feature.sourceBodyId))
+      .map(feature => ({...feature})),
+  } : {}),
  };
  return updateRootFeatureOrder(updateDerivedFeatureOrder(pruned));
 }

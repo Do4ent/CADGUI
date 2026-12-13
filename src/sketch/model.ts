@@ -2,14 +2,14 @@ import {suppressionFeatures,suppressedOutputIds,validateSuppressedFeatureRecords
 import {BODY_BOOLEAN_LIMIT,validateBodyBooleanFeatures} from './bodyBooleanValidation';
 import {revolutionAxis} from './revolution';
 export {revolutionAxis} from './revolution';
-import {orderedRebuildFeatures,orderedSketchCuts,orderedSketchBodyFeatures,ownedSketchBodyIds,pruneDerivedCuts} from './cutGraph';
+import {featureInputs,orderedRebuildFeatures,orderedSketchCuts,orderedSketchBodyFeatures,ownedSketchBodyIds,pruneDerivedCuts} from './cutGraph';
 export {orderedSketchCuts,orderedSketchBodyFeatures,ownedSketchBodyIds} from './cutGraph';
 import {sketchRegion} from './region';
 export {sketchRegion,validateSketchRegion,boundarySignedArea} from './region';
 import {parseMixedGeometry,mixedEdges} from './mixed';
 import {solveNonlinearSketch} from './nonlinear';
-import type {Sketch,SketchConstraint,SketchCut,SketchExtrusion,SketchModelState,SketchPlane,SketchSolveResult} from './types';
-export type {Sketch,SketchConstraint,SketchModelState,SketchPlane,SketchSolveResult} from './types';
+import type {EdgeModifierFeature,Sketch,SketchConstraint,SketchCut,SketchExtrusion,SketchModelState,SketchPlane,SketchSolveResult} from './types';
+export type {EdgeModifierFeature,Sketch,SketchConstraint,SketchModelState,SketchPlane,SketchSolveResult} from './types';
 const LIMIT=1e6,EPS=1e-8;
 const fail=(message:string):never=>{throw Error('Эскиз: '+message);};
 function obj(v:unknown,keys:string[]):Record<string,unknown>{if(!v||typeof v!=='object'||Array.isArray(v))return fail('ожидается объект');const r=v as Record<string,unknown>;if(Object.keys(r).some(k=>!keys.includes(k))||keys.some(k=>!Object.hasOwn(r,k)))fail('неподдерживаемые или отсутствующие поля');return r;}
@@ -40,10 +40,38 @@ function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions:
  if(depth<1e-5)return fail('глубина выреза от грани должна быть положительной');
  return{id,sketchId,bodyId,targetBodyId,depth,targetCap:{featureId,role}};
 }
+function parseEdgeModifier(value: unknown): EdgeModifierFeature {
+ const raw=obj(value,['id','bodyId','sourceBodyId','edgeKey','kind','size']);
+ const {kind,edgeKey}=raw;
+ const size=num(raw.size);
+ if(kind!=='fillet'&&kind!=='chamfer')return fail('неизвестная операция над ребром');
+ // Named edges encode a pair of face keys, each of which can contain several IDs.
+ if(typeof edgeKey!=='string'||!edgeKey.trim()||edgeKey.length>16384||/[\u0000-\u001f\u007f]/.test(edgeKey)){
+  return fail('некорректный ключ ребра');
+ }
+ if(size<1e-5)return fail('размер обработки ребра должен быть не меньше 0.00001 мм');
+ return {id:text(raw.id),bodyId:text(raw.bodyId),sourceBodyId:text(raw.sourceBodyId),edgeKey,kind,size};
+}
 export function validateSketchModelState(v:unknown):SketchModelState{
+const hasEdgeModifiers=!!v&&typeof v==='object'&&Object.hasOwn(v,'edgeModifiers');
 const hasRebuildOrder=!!v&&typeof v==='object'&&Object.hasOwn(v,'featureRebuildOrder');
 const hasRootOrder=!!v&&typeof v==='object'&&Object.hasOwn(v,'rootFeatureOrder');
-const hasDerivedOrder=!!v&&typeof v==='object'&&Object.hasOwn(v,'derivedFeatureOrder');const hasBodyBooleans=!!v&&typeof v==='object'&&Object.hasOwn(v,'bodyBooleans');const hasFusions=!!v&&typeof v==='object'&&Object.hasOwn(v,'fusions');const hasRevolutions=!!v&&typeof v==='object'&&Object.hasOwn(v,'revolutions');const hasSuppression=!!v&&typeof v==='object'&&Object.hasOwn(v,'suppressedFeatures');const hasCuts=!!v&&typeof v==='object'&&Object.hasOwn(v,'cuts');const r=obj(v,['version','units','sketches','extrusions',...(hasCuts?['cuts']:[]),...(hasRevolutions?['revolutions']:[]),...(hasFusions?['fusions']:[]),...(hasBodyBooleans?['bodyBooleans']:[]),...(hasSuppression?['suppressedFeatures']:[]),...(hasDerivedOrder?['derivedFeatureOrder']:[]),...(hasRootOrder?['rootFeatureOrder']:[]),...(hasRebuildOrder?['featureRebuildOrder']:[])]);if(r.version!==1||r.units!=='mm')fail('неподдерживаемая версия или единицы');const sketches=list(r.sketches,20).map(v=>{const s=parseSketch(v),solved=solveSketch(s);if(solved.status==='inconsistent')fail(solved.message!);return{...s,points:solved.points};});unique(sketches.map(s=>s.id));const ids=new Set(sketches.map(s=>s.id));const extrusions=list(r.extrusions,50).map(v=>{const e=obj(v,['id','sketchId','bodyId','depth']),depth=num(e.depth),sketchId=text(e.sketchId);if(Math.abs(depth)<1e-5||!ids.has(sketchId))fail('неверная глубина или отсутствующий эскиз');return{id:text(e.id),sketchId,bodyId:text(e.bodyId),depth};});for(const e of extrusions){const source=sketches.find(s=>s.id===e.sketchId)!;if(source.geometry?.kind==='mixed')mixedProfile(source);else if(source.geometry)curvedProfile(source);else profilePoints(source);}unique(extrusions.map(e=>e.id));unique(extrusions.map(e=>e.bodyId));const cuts=hasCuts?list(r.cuts,50).map(cut=>parseSketchCut(cut,sketches,extrusions)):undefined;const revolutions=hasRevolutions?list(r.revolutions,50).map(v=>{const f=obj(v,['id','sketchId','bodyId','axis','offset','angle']),axis=f.axis,offset=num(f.offset),angle=num(f.angle),sketchId=text(f.sketchId);if((axis!=='u'&&axis!=='v')||Math.abs(angle)<.0001||Math.abs(angle)>360||!ids.has(sketchId))return fail('неверные параметры вращения');return{id:text(f.id),sketchId,bodyId:text(f.bodyId),axis:axis as 'u'|'v',offset,angle};}):undefined;const fusions=hasFusions?list(r.fusions,50).map(v=>{const f=obj(v,['id','bodyId','aBodyId','bBodyId']),id=text(f.id),bodyId=text(f.bodyId),aBodyId=text(f.aBodyId),bBodyId=text(f.bBodyId);if(new Set([bodyId,aBodyId,bBodyId]).size!==3)fail('объединение требует разные входы и новый выход');return{id,bodyId,aBodyId,bBodyId};}):undefined;const bodyBooleans=hasBodyBooleans?validateBodyBooleanFeatures(r.bodyBooleans):undefined;unique([...extrusions,...(cuts??[]),...(revolutions??[]),...(fusions??[]),...(bodyBooleans??[])].map(e=>e.id));unique([...extrusions,...(cuts??[]),...(revolutions??[]),...(fusions??[]),...(bodyBooleans??[])].map(e=>e.bodyId));const state:SketchModelState={version:1,units:'mm',sketches,extrusions,...(hasCuts?{cuts}: {}),...(hasRevolutions?{revolutions}: {}),...(hasFusions?{fusions}: {}),...(hasBodyBooleans?{bodyBooleans}: {}),...(hasSuppression?{suppressedFeatures:validateSuppressedFeatureRecords(r.suppressedFeatures)}:{}),...(hasDerivedOrder?{derivedFeatureOrder:list(r.derivedFeatureOrder,100+BODY_BOOLEAN_LIMIT).map(text)}:{})};
+const hasDerivedOrder=!!v&&typeof v==='object'&&Object.hasOwn(v,'derivedFeatureOrder');const hasBodyBooleans=!!v&&typeof v==='object'&&Object.hasOwn(v,'bodyBooleans');const hasFusions=!!v&&typeof v==='object'&&Object.hasOwn(v,'fusions');const hasRevolutions=!!v&&typeof v==='object'&&Object.hasOwn(v,'revolutions');const hasSuppression=!!v&&typeof v==='object'&&Object.hasOwn(v,'suppressedFeatures');const hasCuts=!!v&&typeof v==='object'&&Object.hasOwn(v,'cuts');const r=obj(v,['version','units','sketches','extrusions',...(hasCuts?['cuts']:[]),...(hasRevolutions?['revolutions']:[]),...(hasFusions?['fusions']:[]),...(hasBodyBooleans?['bodyBooleans']:[]),...(hasEdgeModifiers?['edgeModifiers']:[]),...(hasSuppression?['suppressedFeatures']:[]),...(hasDerivedOrder?['derivedFeatureOrder']:[]),...(hasRootOrder?['rootFeatureOrder']:[]),...(hasRebuildOrder?['featureRebuildOrder']:[])]);if(r.version!==1||r.units!=='mm')fail('неподдерживаемая версия или единицы');const sketches=list(r.sketches,20).map(v=>{const s=parseSketch(v),solved=solveSketch(s);if(solved.status==='inconsistent')fail(solved.message!);return{...s,points:solved.points};});unique(sketches.map(s=>s.id));const ids=new Set(sketches.map(s=>s.id));const extrusions=list(r.extrusions,50).map(v=>{const e=obj(v,['id','sketchId','bodyId','depth']),depth=num(e.depth),sketchId=text(e.sketchId);if(Math.abs(depth)<1e-5||!ids.has(sketchId))fail('неверная глубина или отсутствующий эскиз');return{id:text(e.id),sketchId,bodyId:text(e.bodyId),depth};});for(const e of extrusions){const source=sketches.find(s=>s.id===e.sketchId)!;if(source.geometry?.kind==='mixed')mixedProfile(source);else if(source.geometry)curvedProfile(source);else profilePoints(source);}const cuts=hasCuts?list(r.cuts,50).map(cut=>parseSketchCut(cut,sketches,extrusions)):undefined;const revolutions=hasRevolutions?list(r.revolutions,50).map(v=>{const f=obj(v,['id','sketchId','bodyId','axis','offset','angle']),axis=f.axis,offset=num(f.offset),angle=num(f.angle),sketchId=text(f.sketchId);if((axis!=='u'&&axis!=='v')||Math.abs(angle)<.0001||Math.abs(angle)>360||!ids.has(sketchId))return fail('неверные параметры вращения');return{id:text(f.id),sketchId,bodyId:text(f.bodyId),axis:axis as 'u'|'v',offset,angle};}):undefined;const fusions=hasFusions?list(r.fusions,50).map(v=>{const f=obj(v,['id','bodyId','aBodyId','bBodyId']),id=text(f.id),bodyId=text(f.bodyId),aBodyId=text(f.aBodyId),bBodyId=text(f.bBodyId);if(new Set([bodyId,aBodyId,bBodyId]).size!==3)fail('объединение требует разные входы и новый выход');return{id,bodyId,aBodyId,bBodyId};}):undefined;const bodyBooleans=hasBodyBooleans?validateBodyBooleanFeatures(r.bodyBooleans):undefined;
+const edgeModifiers=hasEdgeModifiers?list(r.edgeModifiers,50).map(parseEdgeModifier):undefined;
+const derivedFeatures=[...(cuts??[]),...(fusions??[]),...(bodyBooleans??[])];
+const features=[...extrusions,...(revolutions??[]),...derivedFeatures,...(edgeModifiers??[])];
+unique(features.map(feature=>feature.id));
+unique(features.map(feature=>feature.bodyId));
+const state:SketchModelState={
+ version:1,units:'mm',sketches,extrusions,
+ ...(hasCuts?{cuts}:{}),
+ ...(hasRevolutions?{revolutions}:{}),
+ ...(hasFusions?{fusions}:{}),
+ ...(hasBodyBooleans?{bodyBooleans}:{}),
+ ...(hasEdgeModifiers?{edgeModifiers}:{}),
+ ...(hasSuppression?{suppressedFeatures:validateSuppressedFeatureRecords(r.suppressedFeatures)}:{}),
+ ...(hasDerivedOrder?{derivedFeatureOrder:list(r.derivedFeatureOrder,100+BODY_BOOLEAN_LIMIT).map(text)}:{}),
+};
 if(hasRootOrder){
  const rootIds=new Set([...extrusions,...(revolutions??[])].map(feature=>feature.id));
  const rootOrder=list(r.rootFeatureOrder,100).map(text);
@@ -62,13 +90,38 @@ if(hasRebuildOrder){
   fail('единый порядок перестроения должен содержать все операции без повторов и учитывать их зависимости');
  }
 }
-if(hasSuppression)suppressedOutputIds(state);for(const c of cuts??[])sketchRegion(state,c.sketchId);for(const f of revolutions??[])revolutionAxis(sketchRegion(state,f.sketchId),f.axis,f.offset,f.angle);for(const s of sketches)if(s.holes){unique(s.holes);if(s.holes.length)sketchRegion(state,s.id);}return state;}
+if(edgeModifiers?.length){
+ const eligibleSources=new Set(derivedFeatures.map(feature=>feature.bodyId));
+ const modifierOutputs=new Set(edgeModifiers.map(feature=>feature.bodyId));
+ if(edgeModifiers.some(feature=>!eligibleSources.has(feature.sourceBodyId))){
+  fail('обработка ребра требует результата связанной булевой операции');
+ }
+ if(resolvedOrder.some(node=>featureInputs(node).some(id=>modifierOutputs.has(id)))){
+  fail('результат обработки ребра нельзя использовать в другой операции');
+ }
+}
+if(hasSuppression){
+ const suppressed=suppressedOutputIds(state);
+ if(edgeModifiers?.some(feature=>suppressed.has(feature.sourceBodyId))){
+  fail('нельзя подавить исходное тело для обработки ребра');
+ }
+}
+for(const c of cuts??[])sketchRegion(state,c.sketchId);
+for(const f of revolutions??[])revolutionAxis(sketchRegion(state,f.sketchId),f.axis,f.offset,f.angle);
+for(const s of sketches)if(s.holes){unique(s.holes);if(s.holes.length)sketchRegion(state,s.id);}
+return state;
+}
 export function upsertSketch(state:SketchModelState,sketch:Sketch):SketchModelState{const s=validateSketchModelState(state),next=parseSketch(sketch),i=s.sketches.findIndex(v=>v.id===next.id);if(i<0)s.sketches.push(next);else s.sketches[i]=next;return validateSketchModelState(s);}
 export function removeSketch(state:SketchModelState,id:string):SketchModelState{const s=validateSketchModelState(state);text(id);const removed=[...s.extrusions,...(s.cuts??[]),...(s.revolutions??[])].filter(e=>e.sketchId===id).map(e=>e.bodyId),next=pruneDerivedCuts(s,removed);return{...next,sketches:next.sketches.filter(v=>v.id!==id).map(v=>v.holes?{...v,holes:v.holes.filter(h=>h!==id)}:v)};}
 export function removeSketchCut(state:SketchModelState,id:string):SketchModelState{const s=validateSketchModelState(state);text(id);return pruneDerivedCuts(s,(s.cuts??[]).filter(c=>c.id===id).map(c=>c.bodyId));}
 export function removeSketchRevolution(state:SketchModelState,id:string):SketchModelState{const s=validateSketchModelState(state);text(id);return pruneDerivedCuts(s,(s.revolutions??[]).filter(f=>f.id===id).map(f=>f.bodyId));}
 export function removeSketchFusion(state:SketchModelState,id:string):SketchModelState{const s=validateSketchModelState(state);text(id);return pruneDerivedCuts(s,(s.fusions??[]).filter(f=>f.id===id).map(f=>f.bodyId));}
 export function removeSketchBodyBoolean(state:SketchModelState,id:string):SketchModelState{const s=validateSketchModelState(state);text(id);return pruneDerivedCuts(s,(s.bodyBooleans??[]).filter(f=>f.id===id).map(f=>f.bodyId));}
+export function removeSketchEdgeModifier(state: SketchModelState, id: string): SketchModelState {
+ const source=validateSketchModelState(state);
+ text(id);
+ return pruneDerivedCuts(source,(source.edgeModifiers??[]).filter(feature=>feature.id===id).map(feature=>feature.bodyId));
+}
 export function moveSketchPoint(source:Sketch,pointId:string,x:number,y:number):Sketch{const s=parseSketch(source);num(x);num(y);if(!s.points.some(p=>p.id===pointId))fail('точка отсутствует');let id='__drag';while(s.constraints.some(c=>c.id===id))id+='_';if(s.constraints.length===128)fail('слишком много ограничений для перемещения');const solved=solveSketch({...s,constraints:[...s.constraints,{id,kind:'fixed',pointId,x,y}]});if(solved.status==='inconsistent')fail('точка закреплена ограничениями');return{...s,points:solved.points};}
 export function validateSketchReferences(state:SketchModelState,exactModel:{bodies:readonly {id:string}[]}):void{const s=validateSketchModelState(state);const ids=new Set(exactModel.bodies.map(b=>b.id));const suppressed=suppressedOutputIds(s);if(ownedSketchBodyIds(s).some(id=>ids.has(id)===suppressed.has(id))||suppressionFeatures(s).some(f=>f.inputs.some(input=>!ids.has(input)&&!(suppressed.has(f.bodyId)&&suppressed.has(input)))))fail('тело операции или цель выреза отсутствует');}
 export function pruneSketchExtrusions(state:SketchModelState,bodyIds:string[]):SketchModelState{const s=validateSketchModelState(state);return pruneDerivedCuts(s,bodyIds.map(text));}
