@@ -135,6 +135,23 @@ async function testRebind(backend) {
   // A split in the second pair must leave the entire original assembly intact.
   await assert.rejects(rebuildPlanarMates(doc, edited, split, mates, client), /разделилась/);
   assert.equal(JSON.stringify(mates), previous);
+  // Two attachments on the same cap can use different fragments.
+  const attachments = [await pair('i2','i1',oldTrimmedTop), mates[1]];
+  const saved = JSON.stringify(attachments);
+  const partners = [];
+  const staged = await rebuildPlanarMates(doc, edited, split, attachments, client, async request => {
+    assert.equal(request.occurrence, 'i2');
+    assert.equal(request.originalIndex, oldTrimmedTop);
+    partners.push(request.partner);
+    return request.faces[partners.length - 1].faceIndex;
+  });
+  assert.deepEqual(partners, ['i1', 'i3']);
+  assert.deepEqual([...staged.map(mate => mate.leaderFace.faceIndex)], [...fragmentIndices]);
+  await assert.rejects(rebuildPlanarMates(doc, edited, split, attachments, client, async request => {
+    if (request.partner === 'i3') throw Error('cancel second');
+    return request.faces[0].faceIndex;
+  }), /cancel second/);
+  assert.equal(JSON.stringify(attachments), saved);
   const deletedWall = await findFace(oldExact, 'trimmed', 0, 0, -1);
   const lost = await rebuild(edited, withTool(newExact, -1));
   await assert.rejects(

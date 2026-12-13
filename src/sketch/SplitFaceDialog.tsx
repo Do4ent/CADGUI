@@ -6,6 +6,7 @@ import './split-face-dialog.css';
 
 interface SplitFaceDialogProps {
   occurrence: string;
+  partner: string;
   body: string;
   originalIndex: number;
   faces: readonly PlanarFaceDescriptor[];
@@ -23,7 +24,7 @@ function formatVector(vector: Vec3) {
   return vector.map((value, index) => `${axes[index]} ${coordinate.format(Math.abs(value) < 0.0000005 ? 0 : value)}`).join(' · ');
 }
 
-export function SplitFaceDialog({occurrence, body, originalIndex, faces, onChoose, onCancel}: SplitFaceDialogProps) {
+export function SplitFaceDialog({occurrence, partner, body, originalIndex, faces, onChoose, onCancel}: SplitFaceDialogProps) {
   const id = useId();
   const [choice, setChoice] = useState('');
   const selected = faces.find(face => String(face.faceIndex) === choice);
@@ -31,7 +32,7 @@ export function SplitFaceDialog({occurrence, body, originalIndex, faces, onChoos
   return <Dialog open title="Выбор опорной грани" onCancel={onCancel}
     confirmDisabled={!selected} onConfirm={() => { if (selected) onChoose(selected.faceIndex); }}>
     <div className="split-face-dialog">
-      <p>Экземпляр «{occurrence}», тело «{body}», исходная грань №{originalIndex + 1}.</p>
+      <p>Сопряжение с «{partner}». Вхождение «{occurrence}», тело «{body}», исходная грань №{originalIndex + 1}.</p>
       <p id={`${id}-help`}>Грань разделилась. Выберите новую опору по координатам центра.</p>
       <label htmlFor={id}>
         <span aria-hidden="true"><TechnicalIcon kind="profile" size={18}/></span>
