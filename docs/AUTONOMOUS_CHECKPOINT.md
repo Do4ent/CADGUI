@@ -374,6 +374,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Production build, all 92 local suites and three focused Chromium cases passed. Two cuts split a named wall and edge into three targets each, with stable source keys after native reopen. Native tests cover dimensional rebuilds, partial history and stale intermediate geometry.
 - P1-06 milestone 02 remains partial. Read-only tracing covers named extrusions through linked body Booleans. Next, check downstream planar mate references across rebuilds. Require a unique verified planar continuation and explicit selection for ambiguous splits. Five of eight packages and one of ten reuse milestones verified.
 
+## December 13 — Rebuild planar assembly mates
+
+- Main 86058cb passed CI 49110403717. Branch `feat/rebind-main` at dbe2d040981aab9d261de1687ae7874393c0b431, [PR #127](https://github.com/Do4ent/CADGUI/pull/127), [CI 49121539320](https://github.com/Do4ent/CADGUI/actions/runs/49121539320). Check with `gh run view 49121539320` and `gh pr view 127` before merging.
+- Production build, all 93 local suites and both focused Chromium cases passed. Verified native ordinal changes, unique Boolean continuation, split rejection across multiple mates, follower placement, undo, redo, reopen and rejection of tampered files.
+- P1-06 milestone 02 remains partial. Rebuilds can update uniquely named planar extrusion and Boolean faces. An ambiguous edit rolls back. Next, support explicit replacement of a split reference without detaching the mate. Five of eight packages and one of ten reuse milestones verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
