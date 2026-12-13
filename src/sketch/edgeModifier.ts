@@ -1,6 +1,8 @@
 import {upsertExactBody} from '../kernel/model';
 import type {ExactModelState, KernelBodyResult} from '../kernel/types';
-import type {ChainRow} from './booleanChain';
+import {traceBooleanChain, type ChainRow} from './booleanChain';
+import type {EdgeModifierFeature, SketchModelState} from './types';
+import type {KernelClient} from '../kernel/client';
 
 export type EdgeModifier = 'fillet' | 'chamfer';
 
@@ -14,19 +16,47 @@ export function modifierEdge(rows: ChainRow[], selected: ChainRow): number | und
   return index;
 }
 
+export function modifierTitle(feature: EdgeModifierFeature) {
+  return (feature.kind === 'fillet' ? 'Скругление' : 'Фаска') + ' ' + feature.size + ' мм';
+}
+
+type Client = Pick<KernelClient, 'inspectBooleanTopology' | 'inspectPlanarFaces' | 'execute'>;
+
+/** Re-resolve the semantic key against the current source, never a saved ordinal. */
+export async function resolveModifier(
+  state: SketchModelState, exact: ExactModelState, feature: EdgeModifierFeature, client: Client,
+  cache = new Map<string, ChainRow[]>(),
+): Promise<KernelBodyResult> {
+  const {sourceBodyId, edgeKey, kind, size} = feature;
+  const owner = [...(state.cuts ?? []), ...(state.fusions ?? []), ...(state.bodyBooleans ?? [])]
+    .find(item => item.bodyId === sourceBodyId);
+  const source = exact.bodies.find(item => item.id === sourceBodyId);
+  if (!owner || !source) throw Error('Исходное тело обработки ребра отсутствует.');
+  let rows = cache.get(sourceBodyId);
+  if (!rows) {
+    rows = await traceBooleanChain(state, exact, owner.id, client);
+    cache.set(sourceBodyId, rows);
+  }
+  const row = rows.find(item => item.key === edgeKey);
+  const edgeIndex = row && modifierEdge(rows, row);
+  if (edgeIndex === undefined) throw Error(modifierTitle(feature) + ' — исходное ребро исчезло или неоднозначно.');
+  const result = await client.execute({op: 'edge-modifier', kind, brep: source.brep, edgeIndex, size});
+  if (typeof result === 'string') throw Error('Ядро не вернуло тело.');
+  return result;
+}
+
 export function stageModifiedBody(
-  exact: ExactModelState, sourceId: string, kind: EdgeModifier,
-  size: number, result: KernelBodyResult, id: string,
+  exact: ExactModelState, feature: EdgeModifierFeature, result: KernelBodyResult, creating = false,
 ): ExactModelState {
-  const source = exact.bodies.find(body => body.id === sourceId);
+  const source = exact.bodies.find(body => body.id === feature.sourceBodyId);
+  const previous = exact.bodies.find(body => body.id === feature.bodyId);
   if (!source || source.brep === result.brep || result.topology.solids !== 1 ||
-      !Number.isFinite(result.volume) || result.volume <= 0 || !Number.isFinite(size) || size <= 0 ||
-      exact.bodies.some(body => body.id === id)) {
+      !Number.isFinite(result.volume) || result.volume <= 0 || (creating && previous)) {
     throw Error('Не удалось создать изменённое тело.');
   }
-  const operation = kind === 'fillet' ? 'Скругление' : 'Фаска';
-  const name = (operation + ' ' + size + ' мм · ' + source.name).slice(0, 200).replace(/[\uD800-\uDBFF]$/, '');
-  return upsertExactBody({
+  const name = (modifierTitle(feature) + ' · ' + source.name).slice(0, 200).replace(/[\uD800-\uDBFF]$/, '');
+  return upsertExactBody(creating ? {
     ...exact, bodies: exact.bodies.map(body => body === source ? {...body, visible: false} : body),
-  }, {id, name, brep: result.brep, color: source.color, visible: true});
+  } : exact, {id: feature.bodyId, name, brep: result.brep,
+    color: previous?.color ?? source.color, visible: previous?.visible ?? true});
 }

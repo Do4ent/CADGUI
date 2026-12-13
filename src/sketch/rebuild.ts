@@ -1,3 +1,6 @@
+import {resolveModifier, stageModifiedBody} from './edgeModifier';
+import type {ChainRow} from './booleanChain';
+import type {KernelClient} from '../kernel/client';
 import {orderedRebuildFeatures} from './cutGraph';
 import {sketchCutTool} from './cutTool';
 import {suppressedOutputIds} from './suppressionValidation';
@@ -18,6 +21,7 @@ export async function rebuildSketchBodies(
   base: ExactModelState,
   execute: SketchExecutor = request => kernelClient.execute(request),
   inspectPlanarFaces: InspectPlanarFaces = brep => kernelClient.inspectPlanarFaces(brep),
+  inspectBooleanTopology: KernelClient['inspectBooleanTopology'] = request => kernelClient.inspectBooleanTopology(request),
 ): Promise<ExactModelState> {
  const state=validateSketchModelState(source);let exact=validateExactModelState(base);
  const suppressed=suppressedOutputIds(state);
@@ -76,6 +80,11 @@ export async function rebuildSketchBodies(
   } else {
    const feature=node.feature,a=exact.bodies.find(b=>b.id===feature.aBodyId),b=exact.bodies.find(b=>b.id===feature.bBodyId);if(!a||!b)throw Error('Не удалось восстановить операнды объединения');const result=await execute(node.kind==='body-boolean'?{op:'body-boolean',kind:node.feature.operation,a:a.brep,b:b.brep}:{op:'boolean',kind:'fuse',a:a.brep,b:b.brep});if(typeof result==='string'||!result.brep||!Number.isInteger(result.topology.solids)||result.topology.solids<1||result.topology.solids>100||!Number.isFinite(result.volume)||result.volume<=0)throw Error('Ядро не вернуло корректный результат булевой операции');const previous=exact.bodies.find(body=>body.id===feature.bodyId);exact=upsertExactBody(exact,{id:feature.bodyId,name:previous?.name??derivedBodyName(a.name,node.kind==='body-boolean'?(node.feature.operation==='common'?'пересечение':'вычитание'):'объединение'),color:previous?.color??a.color,visible:previous?.visible??true,brep:result.brep});
   }
+ }
+ const cache = new Map<string, ChainRow[]>();
+ for (const feature of state.edgeModifiers ?? []) {
+  const result = await resolveModifier(state, exact, feature, {execute, inspectPlanarFaces, inspectBooleanTopology}, cache);
+  exact = stageModifiedBody(exact, feature, result);
  }
  return validateExactModelState(exact);
 }

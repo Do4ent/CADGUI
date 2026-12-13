@@ -468,6 +468,19 @@ async function testSketchCutWallRebind(backend, kernel) {
     };
     const renamed = {...wider, sketches: [profile, renamedPocket]};
     const renamedExact = await rebuild(renamed, widerExact);
+    const linked = {id: 'round', bodyId: 'rounded', sourceBodyId: cut.bodyId,
+      edgeKey: openingEdges[1], kind: 'fillet', size: 0.25};
+    const rebuildLinked = (state, exact, feature = linked) => rebuildSketchBodies(
+      {...state, edgeModifiers: [feature]}, exact, async request => backend.execute(request),
+      client.inspectPlanarFaces, client.inspectBooleanTopology);
+    const rounded = await rebuildLinked(source, oldExact);
+    const resized = await rebuildLinked(wider, rounded);
+    const output = exact => exact.bodies.find(body => body.id === linked.bodyId);
+    assert.notEqual(output(rounded).brep, output(resized).brep);
+    const snapshot = JSON.stringify(resized);
+    await assert.rejects(rebuildLinked(renamed, resized), /ребро/);
+    await assert.rejects(rebuildLinked(wider, resized, {...linked, size: 100}));
+    assert.equal(JSON.stringify(resized), snapshot);
     const support = await wallIndex(widerExact, cut.bodyId, 7);
     await wallIndex(renamedExact, cut.bodyId, 7);
     await assert.rejects(

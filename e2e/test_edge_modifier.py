@@ -176,3 +176,13 @@ def test_named_pocket_edge_modifier_checks_size_and_survives_reopen(
     # Moving wall p2 → p3 keeps the opening edge 2 mm long.
     wider_volume = 10 * 10 * 4 - 3 * 2 * 2 - 2 * 0.5**2 * removed_area_factor
     assert inspect(page, result_id)['volume'] == pytest.approx(wider_volume, abs=1e-6)
+
+    row = history.locator(f'[data-history-id="edge-modifier:{modifier["id"]}"]')
+    row.click()
+    page.get_by_role('button', name='Удалить обработку ребра', exact=True).click()
+    expect(row).to_have_count(0)
+    removed = save_document(page, tmp_path, 'removed.json')
+    assert not removed['sketchModel'].get('edgeModifiers')
+    remaining = {body['id']: body for body in removed['exactModel']['bodies']}
+    assert remaining.keys() == original_bodies.keys()
+    assert remaining[source_body_id] == {**wider_bodies[source_body_id], 'visible': True}
