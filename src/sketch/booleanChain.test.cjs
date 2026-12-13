@@ -1,0 +1,122 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+
+const modules = new Map();
+let occt;
+function load(filename) {
+  filename = path.resolve(__dirname, filename);
+  if (modules.has(filename)) return modules.get(filename);
+  const exports = {};
+  modules.set(filename, exports);
+  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
+  }).outputText;
+  vm.runInNewContext(code, {
+    exports, Float32Array, Int32Array, Uint32Array,
+    require(name) {
+      if (name === 'occt-wasm') return occt;
+      if (!name.startsWith('.')) return require(name);
+      if (name === '../kernel/client') {
+        return {kernelClient: {execute() { throw Error('Unexpected browser client'); }}};
+      }
+      return load(path.resolve(path.dirname(filename), name + '.ts'));
+    },
+  });
+  return exports;
+}
+
+async function testChain(backend) {
+  const {createRectangleSketch} = load('model.ts');
+  const {createExactModelState, upsertExactBody} = load('../kernel/model.ts');
+  const {rebuildSketchBodies} = load('rebuild.ts');
+  const {traceBooleanChain} = load('booleanChain.ts');
+
+  const sketch = {...createRectangleSketch('plate-profile', 10, 10), name: 'Plate', plane: 'XY'};
+  const extrusion = {id: 'plate-extrusion', sketchId: sketch.id, bodyId: 'plate', depth: 10};
+  const first = {id: 'first-cut', bodyId: 'first-result', aBodyId: extrusion.bodyId, bBodyId: 'first-slab', operation: 'cut'};
+  const second = {id: 'second-cut', bodyId: 'second-result', aBodyId: first.bodyId, bBodyId: 'second-slab', operation: 'cut'};
+  const source = {
+    version: 1, units: 'mm', sketches: [sketch], extrusions: [extrusion], bodyBooleans: [first, second],
+  };
+
+  let base = createExactModelState();
+  for (const [id, x] of [[first.bBodyId, 2], [second.bBodyId, 6]]) {
+    const {brep} = backend.execute({op: 'box', size: [1, 12, 12], origin: [x, -1, -1]});
+    base = upsertExactBody(base, {id, name: id, brep, color: '#2378e8', visible: true});
+  }
+  const client = {
+    async inspectBooleanTopology(request) { return backend.inspectBooleanTopology(request); },
+    async inspectPlanarFaces(brep) { return backend.inspectPlanarFaces(brep); },
+  };
+  const rebuild = (state, exact) => rebuildSketchBodies(state, exact, async request => backend.execute(request));
+  const trace = (state, exact) => traceBooleanChain(state, exact, second.id, client);
+  const body = (exact, id) => exact.bodies.find(item => item.id === id);
+
+  function checkSplit(rows, kind, isSource) {
+    const matches = rows.filter(row => row.kind === kind && isSource(row.label));
+    assert.equal(matches.length, 1, `Expected a unique named ${kind} in ${JSON.stringify(rows)}`);
+    const [row] = matches;
+    assert.ok(row.key.startsWith(kind + ':'));
+    assert.ok(row.key.includes(extrusion.id));
+    assert.equal(row.status, 'split');
+    assert.equal(row.steps, 2);
+    assert.equal(row.partial, false);
+    assert.equal(row.targets.length, 3);
+    assert.equal(new Set(row.targets).size, 3);
+    assert.ok(row.targets.every(index => Number.isInteger(index) && index >= 0));
+    return row.key;
+  }
+
+  function splitKeys(rows) {
+    const wall = label => label.includes('p1 → p2');
+    return [
+      checkSplit(rows, 'face', wall),
+      checkSplit(rows, 'edge', label => wall(label) && label.includes('Начальная грань')),
+    ];
+  }
+
+  const original = await rebuild(source, base);
+  const originalKeys = splitKeys(await trace(source, original));
+  const editedSketch = {
+    ...sketch,
+    constraints: sketch.constraints.map(constraint => constraint.id === 'width'
+      ? {...constraint, value: 12}
+      : constraint),
+  };
+  const edited = {...source, sketches: [editedSketch]};
+  const rebuilt = await rebuild(edited, original);
+  assert.notEqual(body(rebuilt, first.bodyId).brep, body(original, first.bodyId).brep);
+  assert.notEqual(body(rebuilt, second.bodyId).brep, body(original, second.bodyId).brep);
+  assert.deepEqual(splitKeys(await trace(edited, rebuilt)), originalKeys);
+
+  // The final operation can replay against the old intermediate. The first
+  // operation must reject that intermediate when replayed from the edited root.
+  const stale = upsertExactBody(upsertExactBody(rebuilt, body(original, first.bodyId)), body(original, second.bodyId));
+  await client.inspectBooleanTopology({
+    op: 'boolean-topology',
+    operation: second.operation,
+    a: body(stale, second.aBodyId).brep,
+    b: body(stale, second.bBodyId).brep,
+    result: body(stale, second.bodyId).brep,
+  });
+  await assert.rejects(() => trace(edited, stale), /Результат операции изменился/);
+}
+
+(async () => {
+  occt = await import('occt-wasm');
+  const kernel = await occt.OcctKernel.init();
+  try {
+    const {ExactKernelBackend} = load('../kernel/backend.ts');
+    await testChain(new ExactKernelBackend(kernel));
+    assert.equal(kernel.shapeCount, 0);
+    console.log('PASS native Boolean chain split face and edge names across rebuilds and stale intermediate rejection');
+  } finally {
+    kernel[Symbol.dispose]();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
