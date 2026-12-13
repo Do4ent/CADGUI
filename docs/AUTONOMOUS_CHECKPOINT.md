@@ -398,6 +398,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Production build, 93 local suites and three Chromium cases passed on tree 48ad1f2, verified identical after moving the changes onto main 065721d. Checked floor and surrounding plate separately, depth change from 2 to 3 mm, mate placement, undo and reopening. Native tests cover a through cut, subsequent subtraction, signed placement and a replacement sketch.
 - P1-06 milestone 02 remains partial. Next, extend cut naming to planar walls using stable cutter segment identities. Five of eight packages and one of ten reuse milestones verified.
 
+## December 13 — Planar cut wall references
+
+- Branch `feat/wall-main` at ff279a09a41ca99a24e5c25ceb69623a3c9c61d6, [PR #131](https://github.com/Do4ent/CADGUI/pull/131), [CI 49132744648](https://github.com/Do4ent/CADGUI/actions/runs/49132744648). Verify `gh pr view 131` and `gh run view 49132744648` before merging.
+- Production build, 93 local check suites and three Chromium cases passed. The right wall and follower move from X=5 to X=7 mm, undo restores the original, and reopening preserves the change. Native tests cover three planes, inner contours, mixed and sector profiles, signed depth, subsequent subtraction and failure on a lost endpoint or wall.
+- P1-06 milestone 02 remains partial. Next, name edges at the intersections of verified pocket walls and floors. Five of eight packages and one of ten reuse milestones verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
