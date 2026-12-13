@@ -1,7 +1,7 @@
 import {validateExactModelState} from '../kernel/model';
 import type {ExactModelState, PlanarFaceDescriptor, PlanarFaceInspection, Vec3} from '../kernel/types';
 import {sketchNormal} from './model';
-import type {SketchModelState} from './types';
+import type {Sketch, SketchModelState} from './types';
 
 export type ExtrusionCapRole = 'start-cap' | 'end-cap';
 
@@ -18,7 +18,7 @@ export type ExtrusionCapResolution =
   | {status: 'resolved'; bodyId: string; face: PlanarFaceDescriptor}
   | {status: 'unresolved'; reason: ResolutionFailure};
 
-const unresolved = (reason: ResolutionFailure): ExtrusionCapResolution => ({status: 'unresolved', reason});
+const unresolved = (reason: ResolutionFailure): Extract<ExtrusionCapResolution, {status: 'unresolved'}> => ({status: 'unresolved', reason});
 
 const PLANE_TOLERANCE = 1e-6; // mm. Keep below the minimum supported extrusion depth of 1e-5 mm.
 const NORMAL_TOLERANCE = 1e-9;
@@ -38,7 +38,22 @@ export async function resolveExtrusionCapReference(
   if (!reference || typeof reference.featureId !== 'string' || !reference.featureId.trim() ||
       (reference.role !== 'start-cap' && reference.role !== 'end-cap')) return unresolved('invalid-reference');
 
-  const {featureId, role} = reference;
+  const result = await inspectExtrusion(state, exact, reference.featureId, inspect);
+  if (result.status === 'unresolved') return result;
+  const {faceIndex, origin, normal} = reference.role === 'start-cap' ? result.start : result.end;
+  return {status: 'resolved', bodyId: result.bodyId, face: {faceIndex, origin: [...origin], normal: [...normal]}};
+}
+
+export async function inspectExtrusion(
+  state: SketchModelState,
+  exact: ExactModelState,
+  featureId: string,
+  inspect: (brep: string) => Promise<PlanarFaceInspection>,
+): Promise<
+  | {status: 'inspected'; bodyId: string; sketch: Sketch; start: PlanarFaceDescriptor;
+     end: PlanarFaceDescriptor; faces: PlanarFaceDescriptor[]}
+  | Extract<ExtrusionCapResolution, {status: 'unresolved'}>
+> {
   const feature = state.extrusions.find(item => item.id === featureId);
   if (!feature) return unresolved('missing-extrusion');
   if (state.suppressedFeatures?.some(record => record.featureId === featureId)) return unresolved('suppressed');
@@ -95,6 +110,5 @@ export async function resolveExtrusionCapReference(
   if (starts.length > 1 || ends.length > 1) return unresolved('ambiguous-cap');
   if (!starts.length || !ends.length) return unresolved('missing-cap');
 
-  const {faceIndex, origin, normal: faceNormal} = role === 'start-cap' ? starts[0] : ends[0];
-  return {status: 'resolved', bodyId, face: {faceIndex, origin: [...origin], normal: [...faceNormal]}};
+  return {status: 'inspected', bodyId, sketch, start: starts[0], end: ends[0], faces: result.faces};
 }

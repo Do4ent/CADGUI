@@ -116,14 +116,99 @@ async function testCaps(backend) {
   });
 }
 
+
+async function testSides(backend) {
+  const {createRectangleSketch} = load('model.ts');
+  const {createExactModelState} = load('../kernel/model.ts');
+  const {rebuildSketchBodies} = load('rebuild.ts');
+  const {resolveExtrusionSideReference} = load('extrusionSideReferences.ts');
+  const {createDocument, serializeDocument, parseDocument} = load('../documents/documentModel.ts');
+
+  const empty = createExactModelState();
+  const rebuild = (state, base) => rebuildSketchBodies(state, base, async request => backend.execute(request));
+  const inspect = async brep => backend.inspectPlanarFaces(brep);
+  const feature = {id: 'extrude', sketchId: 'side-profile', bodyId: 'native', depth: 5};
+  const right = {featureId: feature.id, sketchId: feature.sketchId, startId: 'p3', endId: 'p2'};
+  const closing = {...right, startId: 'p1', endId: 'p4'};
+  const origin = [4, 17, -3];
+
+  async function checkSide(state, exact, reference, axis, coordinate, direction) {
+    const result = await resolveExtrusionSideReference(state, exact, reference, inspect);
+    assert.equal(result.status, 'resolved', `${state.sketches[0].plane}: ${JSON.stringify(result)}`);
+    assert.equal(result.bodyId, feature.bodyId);
+    assert.ok(Number.isInteger(result.face.faceIndex) && result.face.faceIndex >= 0);
+    assert.ok(Math.abs(result.face.origin[axis] - coordinate) < 1e-8);
+    const normal = [0, 0, 0];
+    normal[axis] = direction;
+    assert.ok(Math.hypot(...result.face.normal.map((value, i) => value - normal[i])) < 1e-8);
+    return result.face;
+  }
+
+  for (const [plane, axis] of [['XY', 0], ['XZ', 0], ['YZ', 1]]) {
+    const sketch = {...createRectangleSketch(feature.sketchId, 2, 3), plane, origin};
+    for (const depth of [5, -5]) {
+      const source = {version: 1, units: 'mm', sketches: [sketch], extrusions: [{...feature, depth}]};
+      const original = await rebuild(source, empty);
+      const initialRight = await checkSide(source, original, right, axis, origin[axis] + 2, 1);
+      const initialClosing = await checkSide(source, original, closing, axis, origin[axis], -1);
+      assert.notEqual(initialRight.faceIndex, initialClosing.faceIndex);
+    }
+  }
+
+  const sketch = {...createRectangleSketch(feature.sketchId, 2, 3), plane: 'YZ', origin};
+  const source = {version: 1, units: 'mm', sketches: [sketch], extrusions: [feature]};
+  const original = await rebuild(source, empty);
+  const editedSketch = {
+    ...sketch,
+    points: [...sketch.points.slice(2), ...sketch.points.slice(0, 2)],
+    constraints: sketch.constraints.map(constraint => constraint.id === 'width'
+      ? {...constraint, value: 7}
+      : constraint),
+  };
+  const edited = {...source, sketches: [editedSketch], extrusions: [{...feature, depth: -8}]};
+  const rebuilt = await rebuild(edited, original);
+  assert.notEqual(rebuilt.bodies[0].brep, original.bodies[0].brep);
+  const editedRight = await checkSide(edited, rebuilt, right, 1, 24, 1);
+  await checkSide(source, original, right, 1, 19, 1);
+
+  const nativeDocument = {...createDocument('side-reference-test'), sketchModel: edited, exactModel: rebuilt};
+  const reopened = parseDocument(serializeDocument(nativeDocument));
+  await checkSide(reopened.sketchModel, reopened.exactModel, right, 1, 24, 1);
+
+  async function checkUnresolved(state, exact, reference, reason, inspector) {
+    const result = await resolveExtrusionSideReference(state, exact, reference, inspector);
+    assert.equal(result.status, 'unresolved');
+    assert.equal(result.reason, reason);
+  }
+
+  let inspectionCalls = 0;
+  await checkUnresolved(edited, rebuilt, {...right, startId: 'p4'}, 'missing-edge', async () => {
+    inspectionCalls++;
+    throw Error('A nonadjacent point pair reached inspection');
+  });
+  assert.equal(inspectionCalls, 0);
+
+  await checkUnresolved(edited, rebuilt, right, 'ambiguous-side', async brep => {
+    const catalog = await inspect(brep);
+    const duplicate = {...editedRight, faceIndex: Math.max(...catalog.faces.map(face => face.faceIndex)) + 1};
+    return {...catalog, faces: [...catalog.faces, duplicate]};
+  });
+  await checkUnresolved(edited, rebuilt, right, 'missing-side', async brep => {
+    const catalog = await inspect(brep);
+    return {...catalog, faces: catalog.faces.filter(face => face.faceIndex !== editedRight.faceIndex)};
+  });
+}
+
 (async () => {
   occt = await import('occt-wasm');
   const kernel = await occt.OcctKernel.init();
   try {
     const {ExactKernelBackend} = load('../kernel/backend.ts');
-    await testCaps(new ExactKernelBackend(kernel));
+    const backend = new ExactKernelBackend(kernel);
+    await testCaps(backend);
+    await testSides(backend);
     assert.equal(kernel.shapeCount, 0);
-    console.log('PASS semantic cap references across signed XZ rebuilds, profile edits, native reopen and ambiguity');
+    console.log('PASS semantic extrusion cap and side references across signed rebuilds, profile edits, native reopen and ambiguity');
   } finally {
     kernel[Symbol.dispose]();
   }
