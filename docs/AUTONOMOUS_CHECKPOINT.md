@@ -416,8 +416,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Branch `feat/bevel-main` at 5d2751131e00bd8a7698b1c4a4098f058c7f30ad on b32d615 passed production build, 93 check suites and five Chromium cases. Both OCCT modifiers use an unambiguous edge of a single solid. Verified cancel, edit invalidation, volume, source preservation, undo and native reopen. Product files verified identical on `feat/named-edge-modifiers` at 8e358490710749d6c4b3df62eb403f67c046ff78. [PR #134](https://github.com/Do4ent/CADGUI/pull/134). CI 49141532028 passed against f7c8e48. Squash merged as 7b08674 with identical tree. Check post-merge CI with `gh run view 49143686307`.
 - P1-06 milestones 02 and 03 remain partial. Outputs are independent bodies. Next, add linked history, editable parameters and rebuild handling. Five of eight packages and one of ten reuse milestones verified.
 
+## December 13 — Linked edge modifiers
+
+- [PR #135](https://github.com/Do4ent/CADGUI/pull/135) on `feat/linked-main` at `89b990846ba98896fe6bf8f2fd7de9e8b1d959eb` against `7b08674`. [CI](https://github.com/Do4ent/CADGUI/actions/runs/49161746976) in progress.
+- Schema 32 adds terminal fillet and chamfer features, parameter edits and deletion. OCCT rollback and both Chromium edit/reopen scenarios passed. Older independent outputs stay independent.
+- P1-06 milestones 02 and 03 remain partial. Five of eight packages and one of ten reuse milestones verified. Remaining work includes shell, draft and chained modifiers.
+
 ## Resume
 
-Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
-
-The worktrees for this stage use `/tmp` because the workspace overlay ran out of space. Fresh installs can use `npm ci --cache /tmp/cadgui-npm-cache`. Restore a missing worktree from the remote branch using Git. Preserve uncommitted changes and inspect actual agent status when resuming.
+Run `gh pr view 135 --json state,headRefOid,statusCheckRollup` and verify the current main SHA before integration. Check shell support using the installed occt-wasm kernel.
