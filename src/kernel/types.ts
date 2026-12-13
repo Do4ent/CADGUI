@@ -22,8 +22,24 @@ export type KernelRequest=
  |{op:'import-step';text:string}
  |{op:'export-step';brep:string};
 export type KernelOutput=KernelBodyResult|string;
-export type KernelWorkerRequest=KernelRequest|{op:'planar-faces';brep:string};
-export type KernelWorkerOutput=KernelOutput|PlanarFaceInspection;
+export type BooleanTopologyRequest = {
+  op: 'boolean-topology';
+  operation: 'fuse' | 'common' | 'cut';
+  a: string;
+  b: string;
+  result: string;
+};
+export type BooleanTopologyEntry = {
+  operand: 'a' | 'b';
+  kind: 'face' | 'edge';
+  index: number;
+  status: 'unchanged' | 'modified' | 'split' | 'merged' | 'deleted' | 'unknown';
+  targets: number[];
+  adjacentFaces?: number[];
+};
+export type BooleanTopologyInspection = {kind: 'boolean-topology'; entries: BooleanTopologyEntry[]};
+export type KernelWorkerRequest=KernelRequest|BooleanTopologyRequest|{op:'planar-faces';brep:string};
+export type KernelWorkerOutput=KernelOutput|PlanarFaceInspection|BooleanTopologyInspection;
 export type KernelWorkerReply={id:number;result:KernelWorkerOutput}|{id:number;error:string};
 /** Transient session-local reference, not persistent topology naming. */
 export type ExactSelection={reference:import('./references').GeometryReference;renderScope:string|null};

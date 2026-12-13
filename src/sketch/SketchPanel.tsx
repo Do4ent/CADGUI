@@ -1,3 +1,4 @@
+import {BooleanTopologyInspector} from './BooleanTopologyInspector';
 import {updateRootFeatureOrder} from './rootFeatureOrder';
 import {ExtrusionCapInspector} from './ExtrusionCapInspector';
 import {FeatureSuppressionControls} from './FeatureSuppressionControls';
@@ -1454,6 +1455,8 @@ export function SketchPanel({
         onSuppress={()=>void changeSuppression(false)}
         onResume={()=>void changeSuppression(true)}
       />}
+      {(historyFeature?.kind === 'fusion' || historyFeature?.kind === 'body-boolean') && !isSuppressed &&
+        <BooleanTopologyInspector key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel}/>}
       {historyFeature?.kind === 'extrusion' && <ExtrusionCapInspector
         key={historyFeature.sourceId}
         featureId={historyFeature.sourceId}

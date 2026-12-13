@@ -12,6 +12,16 @@ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleK
  const planeResult={kind:'planar-faces',brep:'a',faces:[]};workers[0].reply(planeResult);assert.equal(await planes,planeResult);
  assert.equal((await c.execute(request)).volume,24,'face inspection does not replace the mesh cache');
  const wrongPlanes=c.inspectPlanarFaces('a');workers[0].reply({...planeResult,brep:'b'});await assert.rejects(wrongPlanes,/ответ инспекции/);
+ const traceRequest={op:'boolean-topology',operation:'cut',a:'a',b:'b',result:'c'};
+ const trace=c.inspectBooleanTopology(traceRequest);
+ assert.deepEqual(workers[0].messages.at(-1).request,traceRequest);
+ const traceResult={kind:'boolean-topology',entries:[]};
+ workers[0].reply(traceResult);
+ assert.equal(await trace,traceResult);
+ const wrongTrace=c.inspectBooleanTopology(traceRequest);
+ workers[0].reply(planeResult);
+ await assert.rejects(wrongTrace,/ответ инспекции/);
+ assert.equal((await c.execute(request)).volume,24,'trace must not replace the mesh cache');
  const old=c.execute({op:'inspect',brep:'pending'});c.reset();await assert.rejects(old,/отменено/);assert.equal(workers[0].stopped,true);const fresh=c.execute(request);assert.equal(workers.length,2);workers[1].reply({brep:'a',volume:6});assert.equal((await fresh).volume,6,'reset invalidates prior geometry cache');c.reset();
  const timeoutClient=new KernelClient(()=>new FakeWorker(),5);await assert.rejects(timeoutClient.execute(request),/время/);assert.equal(workers.at(-1).stopped,true);
  const errorClient=new KernelClient(()=>new FakeWorker(),1000);const failed=errorClient.execute(request);workers.at(-1).onerror({preventDefault(){}});await assert.rejects(failed,/WebAssembly/);const retry=errorClient.execute(request);workers.at(-1).reply({brep:'a',volume:3});assert.equal((await retry).volume,3);errorClient.reset();
