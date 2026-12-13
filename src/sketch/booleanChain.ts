@@ -100,7 +100,7 @@ export async function traceBooleanChain(
     if (!a || (!b && node.kind !== 'cut') || !result || suppressed.has(feature.id)) {
       throw Error('Не удалось проверить цепочку. Восстановите отсутствующие или подавленные операции.');
     }
-    const {entries} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
+    const {entries, cutEndFace} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
       op: 'boolean-topology', operation: 'cut', a: a.brep, result: result.brep,
       b: await sketchCutTool(state, exact, node.feature, brep => client.inspectPlanarFaces(brep)),
     } : {
@@ -109,9 +109,21 @@ export async function traceBooleanChain(
     });
     const shared = sharedFaceEntries(entries);
     const output = new Map<string, ChainRow>();
+    if (node.kind === 'cut' && cutEndFace !== undefined) {
+      const floor = entries.find(e => e.operand === 'b' && e.kind === 'face' && e.index === cutEndFace);
+      if (floor?.targets.length) {
+        const cut = node.feature;
+        const key = 'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-floor']);
+        output.set(key, {
+          kind: 'face', key, label: result.name + ' · Дно вырезания', steps: 1,
+          status: floor.status, targets: floor.targets, partial: floor.status === 'unknown',
+          ...(shared.has(floor) && {hasMerge: true}),
+        });
+      }
+    }
     for (const slot of ['a', 'b'] as const) {
       const input = slot === 'a' ? a : b;
-      if (!input) continue; // A sketch tool contributes merge evidence but has no body references.
+      if (!input) continue;
       const prior = results.get(input.id);
       const local = entries.filter(entry => entry.operand === slot);
       let rows: ChainRow[];

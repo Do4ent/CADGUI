@@ -43,7 +43,7 @@ export type BooleanTopologyEntry = {
   targets: number[];
   adjacentFaces?: number[];
 };
-export type BooleanTopologyInspection = {kind: 'boolean-topology'; entries: BooleanTopologyEntry[]};
+export type BooleanTopologyInspection = {kind: 'boolean-topology'; entries: BooleanTopologyEntry[]; cutEndFace?: number};
 export type KernelWorkerRequest=KernelRequest|BooleanTopologyRequest|{op:'planar-faces';brep:string};
 export type KernelWorkerOutput=KernelOutput|PlanarFaceInspection|BooleanTopologyInspection;
 export type KernelWorkerReply={id:number;result:KernelWorkerOutput}|{id:number;error:string};
