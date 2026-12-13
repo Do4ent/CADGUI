@@ -28,6 +28,12 @@ export type BooleanTopologyRequest = {
   a: string;
   b: string;
   result: string;
+} | {
+  op: 'boolean-topology';
+  operation: 'cut';
+  a: string;
+  b: Omit<Extract<KernelRequest, {op: 'cut-region'}>, 'target'>;
+  result: string;
 };
 export type BooleanTopologyEntry = {
   operand: 'a' | 'b';

@@ -67,13 +67,57 @@ export class ExactKernelBackend{
   }finally{k.releaseSince(mark);}
  }
 
+ private regionFace(request: Pick<Extract<KernelRequest, {op: 'cut-region'}>, 'region' | 'plane' | 'origin'>) {
+  const k = this.kernel;
+  const origin = vector(request.origin);
+  const normal = sketchNormal(request.plane);
+  const region = validateSketchRegion(request.region);
+  const xyz = (point: [number, number]) => {
+   const [x, y, z] = sketchPointToWorld(request.plane, origin, point);
+   return {x, y, z};
+  };
+  const wire = (boundary: SketchRegionBoundary, inner = false) => {
+   const edges = boundary.kind === 'circle'
+    ? [k.makeCircleEdge(xyz(boundary.center), {x: normal[0], y: normal[1], z: normal[2]}, boundary.radius)]
+    : boundary.edges.map(edge => {
+     if (edge.kind === 'line') return k.makeLineEdge(xyz(edge.start), xyz(edge.end));
+     const at = (angle: number) => xyz([
+      edge.center[0] + edge.radius * Math.cos(angle),
+      edge.center[1] + edge.radius * Math.sin(angle),
+     ]);
+     return k.makeArcEdge(at(edge.startAngle), at(edge.startAngle + edge.sweep / 2), at(edge.startAngle + edge.sweep));
+    });
+   const result = k.makeWire(edges);
+   const positive = boundarySignedArea(boundary) > 0;
+   return positive === inner ? k.reverseShape(result) : result;
+  };
+  const outer = k.makeFace(wire(region.outer));
+  const face = region.holes.length ? k.addHolesInFace(outer, region.holes.map(boundary => wire(boundary, true))) : outer;
+  return {face, normal, region, xyz};
+ }
+
+ private extrudeRegion(request: Omit<Extract<KernelRequest, {op: 'cut-region'}>, 'op' | 'target'>): ShapeHandle {
+  const depth = number(request.depth);
+  if (Math.abs(depth) < 1e-5) throw Error('Глубина выдавливания должна быть ненулевой');
+  const {face, normal} = this.regionFace(request);
+  return this.kernel.extrude(face, normal[0] * depth, normal[1] * depth, normal[2] * depth);
+ }
+
  /** Replay on demand, without meshing or writing to the document. Ordinals
   * belong to this replay only. Never return them for a different snapshot. */
  inspectBooleanTopology(request: BooleanTopologyRequest): BooleanTopologyInspection {
   const k = this.kernel, mark = k.checkpoint();
   try {
    const expected = brep(request.result);
-   const a = this.read(request.a), b = this.read(request.b);
+   const a = this.read(request.a);
+   const operand = request.b;
+   let b: ShapeHandle;
+   if (typeof operand === 'string') {
+    b = this.read(operand);
+   } else {
+    if (request.operation !== 'cut' || operand?.op !== 'cut-region') throw Error('Некорректные операнды');
+    b = this.extrudeRegion(operand);
+   }
    if (!k.isValid(a) || !k.isValid(b) || !this.solidOnly(a) || !this.solidOnly(b)) {
     throw Error('Некорректные операнды');
    }
@@ -105,18 +149,17 @@ export class ExactKernelBackend{
    if(!request||typeof request!=='object')throw Error('Некорректный запрос ядра');
    let shape:ShapeHandle;
    switch(request.op){
-    case 'revolve-region':
+    case 'revolve-region': {
+     const {face, region, xyz} = this.regionFace(request);
+     const axis = revolutionAxis(region, request.axis, request.offset, request.angle);
+     const point = xyz(axis.point);
+     const [x, y, z] = sketchPointToWorld(request.plane, [0, 0, 0], axis.direction);
+     shape = k.revolve(face, {point, direction: {x, y, z}}, axis.radians);
+     break;
+    }
     case 'cut-region':
     case 'extrude-region':{
-     const origin=vector(request.origin),normal=sketchNormal(request.plane),depth=request.op==='revolve-region'?0:number(request.depth);if(request.op!=='revolve-region'&&Math.abs(depth)<1e-5)throw Error('Глубина выдавливания должна быть ненулевой');
-     const region=validateSketchRegion(request.region),xyz=(p:[number,number])=>{const w=sketchPointToWorld(request.plane,origin,p);return{x:w[0],y:w[1],z:w[2]}};
-     const wire=(boundary:SketchRegionBoundary,inner=false)=>{
-      const edges=boundary.kind==='circle'?[k.makeCircleEdge(xyz(boundary.center),{x:normal[0],y:normal[1],z:normal[2]},boundary.radius)]:boundary.edges.map(edge=>{if(edge.kind==='line')return k.makeLineEdge(xyz(edge.start),xyz(edge.end));const at=(a:number)=>xyz([edge.center[0]+edge.radius*Math.cos(a),edge.center[1]+edge.radius*Math.sin(a)]);return k.makeArcEdge(at(edge.startAngle),at(edge.startAngle+edge.sweep/2),at(edge.startAngle+edge.sweep));});
-      const result=k.makeWire(edges),positive=boundarySignedArea(boundary)>0;return positive===inner?k.reverseShape(result):result;
-     };
-     const outer=k.makeFace(wire(region.outer)),face=region.holes.length?k.addHolesInFace(outer,region.holes.map(boundary=>wire(boundary,true))):outer;
-     if(request.op==='revolve-region'){const axis=revolutionAxis(region,request.axis,request.offset,request.angle),point=xyz(axis.point),direction=sketchPointToWorld(request.plane,[0,0,0],axis.direction);shape=k.revolve(face,{point,direction:{x:direction[0],y:direction[1],z:direction[2]}},axis.radians);break;}
-     const tool=k.extrude(face,normal[0]*depth,normal[1]*depth,normal[2]*depth);
+     const tool = this.extrudeRegion(request);
      if(request.op==='cut-region'){
       const target=this.read(request.target);if(!k.isValid(target)||!this.solidOnly(target))throw Error('Нужно корректное исходное объёмное тело');
       const common=k.common(target,tool),kind=k.getShapeType(common),hasSolid=kind==='solid'||((kind==='compound'||kind==='compsolid')&&k.subShapeCount(common,'solid')>0);

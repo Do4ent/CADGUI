@@ -36,9 +36,6 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
   const [inspection, setInspection] = useState<{snapshot: typeof snapshot; result: InspectionState}>();
   const [selection, setSelection] = useState<{snapshot: typeof snapshot; value: string}>();
 
-  const [chainInspection, setChainInspection] = useState<{snapshot: typeof snapshot; result: ChainInspectionState}>();
-  const [chainSelection, setChainSelection] = useState<{featureId: string; key: string}>();
-
   const fusion = state.fusions?.find(feature => feature.id === featureId);
   const boolean = state.bodyBooleans?.find(feature => feature.id === featureId);
   const feature = fusion ?? boolean;
@@ -51,13 +48,7 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
 
   const isInput = (producer: {bodyId: string}) =>
     producer.bodyId === feature.aBodyId || producer.bodyId === feature.bBodyId;
-  const hasBooleanInput = state.fusions?.some(isInput) || state.bodyBooleans?.some(isInput);
-  const chain = chainInspection?.snapshot === snapshot ? chainInspection.result : undefined;
-  const chainRows = chain?.status === 'ready' ? chain.rows : [];
-  const selectedChainRow = chainSelection?.featureId === featureId
-    ? chainRows.find(row => row.key === chainSelection.key)
-    : undefined;
-
+  const hasBooleanInput = state.cuts?.some(isInput) || state.fusions?.some(isInput) || state.bodyBooleans?.some(isInput);
   const current = inspection?.snapshot === snapshot ? inspection.result : undefined;
   const entries = current?.status === 'ready' ? current.value.entries : [];
   const names = current?.status === 'ready' ? current.names : undefined;
@@ -88,22 +79,6 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
         booleanSourceNames(state, exact, slot, slot === 'a' ? a.id : b.id, value.entries,
           brep => kernelClient.inspectPlanarFaces(brep))));
       settle({status: 'ready', value, names: new Map([...sources[0], ...sources[1]])});
-    } catch (error) {
-      settle({status: 'error', message: error instanceof Error ? error.message : String(error)});
-    }
-  }
-
-  async function inspectChain() {
-    const pending = {snapshot, result: {status: 'pending'}} as const;
-    setChainInspection(pending);
-
-    function settle(result: ChainInspectionState) {
-      setChainInspection(previous => previous === pending ? {snapshot, result} : previous);
-    }
-
-    try {
-      const rows = await traceBooleanChain(state, exact, featureId, kernelClient);
-      settle({status: 'ready', rows});
     } catch (error) {
       settle({status: 'error', message: error instanceof Error ? error.message : String(error)});
     }
@@ -141,8 +116,40 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
             : 'Связанные элементы результата отсутствуют.'}</p>
       </div>}
     </>}
-    {hasBooleanInput && <section className="feature-suppression-controls" aria-label="Цепочка связей">
-      <button type="button" disabled={!a || !b || !result || chain?.status === 'pending'}
+    {hasBooleanInput && <ChainInspector featureId={featureId} state={state} exact={exact}
+      disabled={!a || !b || !result} />}
+  </section>;
+}
+
+export function ChainInspector({featureId, state, exact, disabled}: Props & {disabled: boolean}) {
+  const snapshot = useMemo(() => ({featureId, state, exact}), [featureId, state, exact]);
+  const [chainInspection, setChainInspection] = useState<{snapshot: typeof snapshot; result: ChainInspectionState}>();
+  const [chainSelection, setChainSelection] = useState<{featureId: string; key: string}>();
+
+  const chain = chainInspection?.snapshot === snapshot ? chainInspection.result : undefined;
+  const chainRows = chain?.status === 'ready' ? chain.rows : [];
+  const selectedChainRow = chainSelection?.featureId === featureId
+    ? chainRows.find(row => row.key === chainSelection.key)
+    : undefined;
+
+  async function inspectChain() {
+    const pending = {snapshot, result: {status: 'pending'}} as const;
+    setChainInspection(pending);
+
+    function settle(result: ChainInspectionState) {
+      setChainInspection(previous => previous === pending ? {snapshot, result} : previous);
+    }
+
+    try {
+      const rows = await traceBooleanChain(state, exact, featureId, kernelClient);
+      settle({status: 'ready', rows});
+    } catch (error) {
+      settle({status: 'error', message: error instanceof Error ? error.message : String(error)});
+    }
+  }
+
+  return <section className="feature-suppression-controls" aria-label="Цепочка связей">
+      <button type="button" disabled={disabled || chain?.status === 'pending'}
         onClick={inspectChain}>Проверить цепочку</button>
       {chain?.status === 'pending' && <p role="status">Проверка цепочки…</p>}
       {chain?.status === 'error' && <p role="alert">Не удалось проверить цепочку. {chain.message}</p>}
@@ -166,6 +173,5 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
             : 'Связанные элементы результата отсутствуют.'}</p>
         {selectedChainRow.partial && <p>Часть путей до результата не подтверждена.</p>}
       </div>}
-    </section>}
-  </section>;
+    </section>;
 }
