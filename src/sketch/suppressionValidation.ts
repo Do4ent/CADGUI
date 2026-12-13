@@ -1,13 +1,13 @@
-import {orderedRootFeatures} from './rootFeatureOrder';
 import type {SketchModelState,SuppressedFeatureRecord} from './types';
-import {orderedSketchBodyFeatures} from './cutGraph';
+import {featureInputs, orderedRebuildFeatures} from './cutGraph';
 
 export type SuppressibleFeatureKind='extrusion'|'revolution'|'cut'|'fusion'|'body-boolean';
 type Feature={id:string;bodyId:string;kind:SuppressibleFeatureKind;inputs:string[]};
-export function suppressionFeatures(state:SketchModelState):Feature[]{return [
- ...orderedRootFeatures(state).map(({kind,feature})=>({id:feature.id,bodyId:feature.bodyId,kind,inputs:[]})),
- ...orderedSketchBodyFeatures(state).map(n=>({id:n.feature.id,bodyId:n.feature.bodyId,kind:n.kind,inputs:n.kind==='cut'?[n.feature.targetBodyId]:[n.feature.aBodyId,n.feature.bBodyId]})),
- ];}
+export function suppressionFeatures(state: SketchModelState): Feature[] {
+ return orderedRebuildFeatures(state).map(node => ({
+  id: node.feature.id, bodyId: node.feature.bodyId, kind: node.kind, inputs: featureInputs(node),
+ }));
+}
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const keys=(v:Record<string,unknown>,expected:string[])=>Object.keys(v).length===expected.length&&expected.every(k=>Object.hasOwn(v,k));
 const text=(v:unknown,max:number):v is string=>typeof v==='string'&&!!v.trim()&&v.length<=max&&!/[\u0000-\u001f\u007f]/.test(v);

@@ -86,7 +86,7 @@ async function main() {
       });
       assert.deepEqual(dispatch.map(requestLabel), expectedDispatch);
       const brep = id => output.bodies.find(body => body.id === id).brep;
-      assert.equal(dispatch.at(-2).target, brep('prism-0'));
+      assert.equal(dispatch.find(request => request.op === 'cut-region').target, brep('prism-0'));
       assert.equal(dispatch.at(-1).a, brep('prism-0'));
       assert.equal(dispatch.at(-1).b, brep('lathe-2'));
       return output;
@@ -181,9 +181,15 @@ async function main() {
     }
 
     assert.equal(planSiblingFeatureMove(source, 'extrude-0', -1), null);
-    assert.equal(planSiblingFeatureMove(source, 'revolve-2', 1), null);
-    assert.equal(planAnchoredFeatureMove(source, 'revolve-0', 'cut', 'after'), null);
-    assert.equal(planAnchoredFeatureMove(source, 'cut', 'revolve-0', 'before'), null);
+    const interleaved = planSiblingFeatureMove(source, 'revolve-2', 1);
+    assert.deepEqual(Array.from(interleaved.featureRebuildOrder), [
+      'extrude-0', 'extrude-1', 'extrude-2', 'revolve-0', 'revolve-1', 'cut', 'revolve-2', 'common',
+    ]);
+    verifyGeometry(await rebuild(interleaved, createExactModelState(), [
+      ...defaultDispatch.slice(0, 5), 'cut-region', 'revolve:360', 'body-boolean',
+    ]));
+    assert.equal(planAnchoredFeatureMove(source, 'extrude-0', 'cut', 'after'), null);
+    assert.equal(planAnchoredFeatureMove(source, 'cut', 'extrude-0', 'before'), null);
     const suppressed = {
       ...source,
       suppressedFeatures: ['extrude-1', 'revolve-1'].map(featureId => ({

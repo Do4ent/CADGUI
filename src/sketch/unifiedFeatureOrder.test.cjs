@@ -13,11 +13,11 @@ function load(filename) {
   const code = ts.transpileModule(fs.readFileSync(target, 'utf8'), {
     compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
   }).outputText;
-  vm.runInNewContext(code, {exports, require: name => load(name.slice(2))}, {filename: target});
+  vm.runInNewContext(code, {exports, require: name => name.startsWith('.') ? load(name.slice(2)) : require(name)}, {filename: target});
   return exports;
 }
 
-const {orderedRebuildFeatures} = load('cutGraph');
+const {orderedRebuildFeatures, orderedSketchBodyFeatures, updateDerivedFeatureOrder, updateRebuildOrder, pruneDerivedCuts} = load('cutGraph');
 const {
   planAnchoredFeatureMove, planSiblingFeatureMove,
   planResetRebuildOrder, planResetRootFeatureOrder, planResetDerivedFeatureOrder,
@@ -73,6 +73,18 @@ assert.deepEqual(Array.from(withinDerived.featureRebuildOrder), [
   'separate', 'extrude', 'static-cut', 'rough', 'revolve', 'finish',
 ]);
 assert.strictEqual(withinDerived.derivedFeatureOrder, state.derivedFeatureOrder);
+assert.deepEqual(Array.from(orderedSketchBodyFeatures(withinDerived), n => n.feature.id), ['static-cut', 'rough', 'finish']);
+const appended = updateRebuildOrder({...withinDerived, extrusions: [
+  ...state.extrusions, {id: 'extra', bodyId: 'extra-body', sketchId: 'profile', depth: 2},
+]});
+assert.deepEqual(Array.from(appended.featureRebuildOrder), [...withinDerived.featureRebuildOrder, 'extra']);
+const pruned = pruneDerivedCuts(adjacent, ['prism']);
+assert.deepEqual(Array.from(pruned.featureRebuildOrder), ['separate', 'revolve', 'static-cut']);
+const retargeted = updateDerivedFeatureOrder({...withinDerived, cuts: withinDerived.cuts.map(
+  cut => cut.id === 'static-cut' ? {...cut, targetBodyId: 'rough-prism'} : cut,
+)});
+assert.deepEqual(Array.from(retargeted.featureRebuildOrder), ['separate', 'extrude', 'rough', 'static-cut', 'revolve', 'finish']);
+assert.deepEqual(Array.from(retargeted.derivedFeatureOrder), state.derivedFeatureOrder);
 
 assert.equal(planSiblingFeatureMove(adjacent, 'rough', -1), null);
 assert.equal(planAnchoredFeatureMove(state, 'rough', 'extrude', 'before'), null);

@@ -1,5 +1,5 @@
 import {orderedRootFeatures} from './rootFeatureOrder';
-import {orderedSketchBodyFeatures} from './cutGraph';
+import {orderedRebuildFeatures} from './cutGraph';
 import type {SketchModelState} from './types';
 import type {ExactModelState} from '../kernel/types';
 
@@ -16,11 +16,28 @@ export function buildFeatureHistory(state:SketchModelState,exactModel?:ExactMode
  const pending:Pending[]=[],diagnostics:FeatureHistoryDiagnostic[]=[],bad=new Set<string>();
  const add=(kind:FeatureHistoryKind,id:string,label:string,sketchInputs:string[]=[],bodyInputs:string[]=[],bodyId?:string,sketchId?:string)=>pending.push({node:{id:key(kind,id),sourceId:id,kind,label,...(bodyId?{bodyId}:{}),...(sketchId?{sketchId}:{})},sketchInputs:[...sketchInputs],bodyInputs:[...bodyInputs]});
  for(const s of state.sketches)add('sketch',s.id,s.name,s.holes??[]);
- for (const {kind,feature} of orderedRootFeatures(state)) {
-  add(kind,feature.id,kind==='extrusion'?'Выдавливание':'Вращение',[feature.sketchId],[],feature.bodyId,feature.sketchId);
+ let order;
+ try {
+  order = orderedRebuildFeatures(state);
+ } catch {
+  diagnostics.push({code:'cycle',message:'Циклические зависимости операций'});
+  const derived = [
+   ...(state.cuts??[]).map(feature=>({kind:'cut' as const,feature})),
+   ...(state.fusions??[]).map(feature=>({kind:'fusion' as const,feature})),
+   ...(state.bodyBooleans??[]).map(feature=>({kind:'body-boolean' as const,feature})),
+  ];
+  for (const n of derived) bad.add(key(n.kind,n.feature.id));
+  order = [...orderedRootFeatures(state), ...derived];
  }
- let derived;try{derived=orderedSketchBodyFeatures(state)}catch{diagnostics.push({code:'cycle',message:'Циклические зависимости операций'});derived=[...(state.cuts??[]).map(feature=>({kind:'cut' as const,feature})),...(state.fusions??[]).map(feature=>({kind:'fusion' as const,feature})),...(state.bodyBooleans??[]).map(feature=>({kind:'body-boolean' as const,feature}))];for(const n of derived)bad.add(key(n.kind,n.feature.id));}
- for(const n of derived){const f=n.feature;if(n.kind==='cut')add(n.kind,f.id,'Вырезание',[n.feature.sketchId],[n.feature.targetBodyId],f.bodyId,n.feature.sketchId);else add(n.kind,f.id,n.kind==='fusion'?'Объединение':n.feature.operation==='common'?'Пересечение':'Вычитание',[],[n.feature.aBodyId,n.feature.bBodyId],f.bodyId);}
+ for (const {kind, feature} of order) {
+  if (kind === 'extrusion' || kind === 'revolution') {
+   add(kind,feature.id,kind==='extrusion'?'Выдавливание':'Вращение',[feature.sketchId],[],feature.bodyId,feature.sketchId);
+  } else if (kind === 'cut') {
+   add(kind,feature.id,'Вырезание',[feature.sketchId],[feature.targetBodyId],feature.bodyId,feature.sketchId);
+  } else {
+   add(kind,feature.id,kind==='fusion'?'Объединение':feature.operation==='common'?'Пересечение':'Вычитание',[],[feature.aBodyId,feature.bBodyId],feature.bodyId);
+  }
+ }
  const outputs=new Map<string,string>(),sketches=new Map<string,string>(),identities=new Set<string>();
  for(const p of pending){const n=p.node;if(identities.has(n.id)){diagnostics.push({code:'duplicate-id',nodeId:n.id,sourceId:n.sourceId,message:'Повторный идентификатор источника'});bad.add(n.id);}identities.add(n.id);if(n.kind==='sketch')sketches.set(n.sourceId,n.id);if(n.bodyId){if(outputs.has(n.bodyId)){diagnostics.push({code:'duplicate-output',nodeId:n.id,sourceId:n.bodyId,message:'Несколько операций владеют одним телом'});bad.add(n.id);bad.add(outputs.get(n.bodyId)!);}else outputs.set(n.bodyId,n.id);}}
  if(exactModel){const actual=new Set(exactModel.bodies.map(body=>body.id));for(const p of pending)if(p.node.bodyId&&!suppressed.has(p.node.sourceId)&&!actual.has(p.node.bodyId)){diagnostics.push({code:'missing-result',nodeId:p.node.id,sourceId:p.node.bodyId,message:'Результирующее тело отсутствует'});bad.add(p.node.id);}}
