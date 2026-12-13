@@ -155,7 +155,7 @@ async function main() {
 
     const document = {...createDocument('root-order', 'Root feature order'), sketchModel: mixed, exactModel: initial};
     const reopened = parseDocument(serializeDocument(document));
-    assert.equal(reopened.schemaVersion, 31);
+    assert.equal(reopened.schemaVersion, 32);
     assert.deepEqual(Array.from(reopened.sketchModel.rootFeatureOrder), mixedOrder);
     verifyGeometry(await rebuild(reopened.sketchModel, reopened.exactModel, [
       'revolve:360', 'extrude:2', 'extrude:3', 'revolve:90', 'extrude:4', 'revolve:180', 'cut-region', 'body-boolean',

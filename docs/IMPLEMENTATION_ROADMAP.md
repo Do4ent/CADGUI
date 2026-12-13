@@ -57,7 +57,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Operation history, editable properties, dependency awareness, reliable undo/redo.
 - Exit: state persists and remains consistent across reload and editing.
 
-- Named-edge commands now use OCCT for a constant fillet or symmetric chamfer on a single solid. Verification returns volume and area before the user commits an independent exact body. Linked feature editing, shell and draft remain open.
+- Named-edge fillets and symmetric chamfers use OCCT on a single solid. Schema 32 links each terminal result to its source and edge key. History supports size edits, removal and undo. Rebuild and reopen require one unambiguous continuation. Chained modifiers, shell and draft remain open.
 
 ### P1-07 — Workspaces
 - Sketch UI, assembly relations UI, drawing layouts/annotations UI, sheet metal and tube workflow scaffolds.

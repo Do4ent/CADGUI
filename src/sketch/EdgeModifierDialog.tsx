@@ -5,10 +5,11 @@ import type {KernelBodyResult} from '../kernel/types';
 
 interface EdgeModifierDialogProps {
   kind: 'fillet' | 'chamfer';
+  initialSize?: number;
   edgeLabel: string;
   bodyName: string;
   preview: (size: number) => Promise<KernelBodyResult>;
-  onConfirm: (result: KernelBodyResult, size: number) => void;
+  onConfirm: (result: KernelBodyResult, size: number) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -24,8 +25,8 @@ export function EdgeModifierDialog(props: EdgeModifierDialogProps) {
   return <EdgeModifierForm key={JSON.stringify([props.kind, props.bodyName, props.edgeLabel])} {...props}/>;
 }
 
-function EdgeModifierForm({kind, edgeLabel, bodyName, preview, onConfirm, onCancel}: EdgeModifierDialogProps) {
-  const [value, setValue] = useState('0.25');
+function EdgeModifierForm({kind, initialSize, edgeLabel, bodyName, preview, onConfirm, onCancel}: EdgeModifierDialogProps) {
+  const [value, setValue] = useState(String(initialSize ?? 0.25));
   const [verification, setVerification] = useState<Verification>({status: 'idle'});
   const request = useRef(0);
   const size = Number(value.trim().replace(',', '.'));
@@ -67,16 +68,18 @@ function EdgeModifierForm({kind, edgeLabel, bodyName, preview, onConfirm, onCanc
 
   return <Dialog open title={fillet ? 'Скругление ребра' : 'Фаска ребра'}
     onCancel={cancel} confirmDisabled={!verified}
-    onConfirm={() => {
+    onConfirm={async () => {
       if (!verified) return;
       try {
-        onConfirm(verified.result, verified.size);
+        await onConfirm(verified.result, verified.size);
       } catch (error) {
         setVerification({status: 'error', message: error instanceof Error ? error.message : String(error)});
       }
     }}>
     <div>Тело «{bodyName}» · {edgeLabel}</div>
-    <div>Результат создаётся как независимое тело. Исходное тело будет скрыто.</div>
+    <div>{initialSize === undefined
+      ? 'Операция появится в истории построения. Исходное тело будет скрыто.'
+      : 'Изменение обновит существующую операцию и её результат.'}</div>
     <ParameterField label={fillet ? 'Радиус, мм' : 'Размер фаски, мм'} icon="length"
       value={value} onChange={changeValue} error={valid ? undefined : 'Введите положительное конечное число.'}/>
     <div><button type="button" disabled={!valid || pending} onClick={verify}>Проверить</button></div>

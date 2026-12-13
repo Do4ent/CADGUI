@@ -23,8 +23,9 @@ const fingerprint=(doc:CadDocument)=>JSON.stringify([doc.name,doc.items,doc.draw
 const makeTab=(document:CadDocument,saved:string|null=null):EditorTab=>({document,saved,history:[],future:[],drawingHistory:[],drawingFuture:[],drawingSelection:[],selection:{selectedIds:[],anchorId:null}});
 const isDirty=(tab:EditorTab)=>tab.saved!==fingerprint(tab.document);
 
-function needsCapCutRebuild({document}:EditorTab):boolean{
- const {cuts,suppressedFeatures}=document.sketchModel;
+function needsFeatureRebuild({document}:EditorTab):boolean{
+ const {cuts,suppressedFeatures,edgeModifiers}=document.sketchModel;
+ if(edgeModifiers?.length)return true;
  return cuts?.some(cut=>cut.targetCap!==undefined&&!suppressedFeatures?.some(record=>record.featureId===cut.id))??false;
 }
 
@@ -34,7 +35,7 @@ async function rebuildRecoveredTabs(source:Workspace):Promise<EditorTab[]>{
  const {kernelClient}=await import('../kernel/client');
  const tabs:EditorTab[]=[];
  for(const tab of source.tabs){
-  if(!needsCapCutRebuild(tab)){tabs.push(tab);continue;}
+  if(!needsFeatureRebuild(tab)){tabs.push(tab);continue;}
   const exactModel=await rebuildSketchBodies(tab.document.sketchModel,tab.document.exactModel);
   const document=validateDocument({...tab.document,exactModel});
   await verifyImportedPlanarMates(document,brep=>kernelClient.inspectPlanarFaces(brep));
@@ -81,7 +82,7 @@ function decodeWorkspace(raw:string):Workspace{
 function loadWorkspace(initial:()=>CadItem[]):Workspace{
  const recovered=(()=>{try{return readWorkspaceRecovery(localStorage,decodeWorkspace)}catch{return {status:'unrecoverable' as const,value:null}}})();
  if(recovered.status==='primary'||recovered.status==='backup'){
-  const workspace={...recovered.value,recoveryPending:recovered.value.tabs.some(needsCapCutRebuild)};
+  const workspace={...recovered.value,recoveryPending:recovered.value.tabs.some(needsFeatureRebuild)};
   return recovered.status==='primary'?workspace:{...workspace,recoveryCanResume:true,recoveryError:'Вкладки восстановлены из резервной записи. Автоматическое сохранение отключено, чтобы не перезаписать исходные данные. Экспортируйте восстановленные документы в JSON.'};
  }
  if(recovered.status==='unrecoverable'){
@@ -239,6 +240,7 @@ export function useEditorDocuments(initial:()=>CadItem[]){
   })();
  };
  const bodyDependencies=(state:SketchModelState)=>[
+  ...(state.edgeModifiers??[]).map(feature=>({id:feature.id,inputs:[feature.sourceBodyId]})),
   ...(state.cuts??[]).map(feature=>({id:feature.id,inputs:[feature.targetBodyId]})),
   ...[...(state.fusions??[]),...(state.bodyBooleans??[])].map(feature=>({id:feature.id,inputs:[feature.aBodyId,feature.bBodyId]}))
  ];

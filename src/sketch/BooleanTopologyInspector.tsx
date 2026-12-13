@@ -1,18 +1,18 @@
 import {EdgeModifierDialog} from './EdgeModifierDialog';
-import {modifierEdge, stageModifiedBody, type EdgeModifier} from './edgeModifier';
+import {modifierEdge, type EdgeModifier} from './edgeModifier';
 import {useMemo, useState} from 'react';
 import {traceBooleanChain, type ChainRow} from './booleanChain';
 import {booleanSourceNames} from './booleanSourceNames';
 import {kernelClient} from '../kernel/client';
-import type {BooleanTopologyInspection, ExactModelState} from '../kernel/types';
-import type {SketchModelState} from './types';
+import type {KernelBodyResult, BooleanTopologyInspection, ExactModelState} from '../kernel/types';
+import type {EdgeModifierFeature, SketchModelState} from './types';
 
 interface Props {
   featureId: string;
   state: SketchModelState;
   exact: ExactModelState;
   revision: object;
-  onCommit: (next: ExactModelState, id: string) => void;
+  onCommit: (feature: EdgeModifierFeature, result: KernelBodyResult) => Promise<void>;
 }
 
 type Entry = BooleanTopologyInspection['entries'][number];
@@ -207,9 +207,9 @@ export function ChainInspector({featureId, state, exact, disabled, revision, onC
           if (typeof result === 'string') throw Error('Ядро не вернуло тело.');
           return result;
         }}
-        onConfirm={(result, size) => {
-          const id = crypto.randomUUID();
-          onCommit(stageModifiedBody(exact, body.id, active.kind, size, result, id), id);
+        onConfirm={async (result, size) => {
+          await onCommit({id: crypto.randomUUID(), bodyId: crypto.randomUUID(), sourceBodyId: body.id,
+            edgeKey: active.row.key, kind: active.kind, size}, result);
           setCommand(undefined);
         }}
         onCancel={() => setCommand(undefined)} />}

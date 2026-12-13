@@ -18,8 +18,9 @@ export type SketchCut={id:string;sketchId:string;bodyId:string;targetBodyId:stri
 export type SketchRevolution={id:string;sketchId:string;bodyId:string;axis:'u'|'v';offset:number;angle:number};
 export type SketchFusion={id:string;bodyId:string;aBodyId:string;bBodyId:string};
 export type BodyBooleanFeature={id:string;bodyId:string;aBodyId:string;bBodyId:string;operation:'common'|'cut'};
+export type EdgeModifierFeature={id:string;bodyId:string;sourceBodyId:string;edgeKey:string;kind:'fillet'|'chamfer';size:number};
 export type SuppressedFeatureRecord={featureId:string;groupId?:string;output:{name:string;color:string;visible:boolean}};
-export type SketchModelState={version:1;units:'mm';sketches:Sketch[];extrusions:SketchExtrusion[];cuts?:SketchCut[];revolutions?:SketchRevolution[];fusions?:SketchFusion[];bodyBooleans?:BodyBooleanFeature[];suppressedFeatures?:SuppressedFeatureRecord[];derivedFeatureOrder?:string[];rootFeatureOrder?:string[];featureRebuildOrder?:string[]};
+export type SketchModelState={version:1;units:'mm';sketches:Sketch[];extrusions:SketchExtrusion[];cuts?:SketchCut[];revolutions?:SketchRevolution[];fusions?:SketchFusion[];bodyBooleans?:BodyBooleanFeature[];edgeModifiers?:EdgeModifierFeature[];suppressedFeatures?:SuppressedFeatureRecord[];derivedFeatureOrder?:string[];rootFeatureOrder?:string[];featureRebuildOrder?:string[]};
 export type SketchSolveResult={status:'fully-constrained'|'under-constrained'|'inconsistent';dof:number;rank:number;points:SketchPoint[];residual:number;redundant:number;message?:string};
 
 export type SketchCurveProfile={kind:'circle';center:[number,number];radius:number}|{kind:'arc';center:[number,number];radius:number;startAngle:number;sweep:number};
