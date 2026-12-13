@@ -17,7 +17,27 @@ from test_sketch import create_sketch, extrude, inspect, panel
 from test_split_mate import select_planar_face
 
 
-def test_cut_top_face_mate_follows_extrusion_depth_and_survives_reopen(page, tmp_path):
+def assert_cut_face_trace(page, cut_id, source_label, face_index):
+    history = page.get_by_role('tree', name='Объекты истории построения', exact=True)
+    history.locator(f'[data-history-id="cut:{cut_id}"]').click()
+    trace = page.get_by_role('region', name='Цепочка связей', exact=True)
+    trace.get_by_role('button', name='Проверить цепочку', exact=True).click()
+    source = trace.get_by_role('combobox', name='Исходный элемент вырезания', exact=True)
+    expect(source).to_be_enabled(timeout=120000)
+    face = source.locator('option[value^="face:"]').filter(has_text=source_label)
+    expect(face).to_have_count(1)
+    source.select_option(value=face.get_attribute('value'))
+    expect(trace.get_by_role('status')).to_contain_text(f'Грани результата: №{face_index}.')
+    expect(source.locator('option[value^="edge:"]').first).to_be_attached()
+
+
+@pytest.mark.parametrize(
+    'pocket_floor',
+    [pytest.param(False, id='top-face'), pytest.param(True, id='pocket-floor')],
+)
+def test_cut_face_mate_follows_depth_edit_and_survives_reopen(page, tmp_path, pocket_floor):
+    original_z, rebuilt_z = (2, 1) if pocket_floor else (4, 7)
+    trace_label = 'Дно вырезания' if pocket_floor else 'Конечная грань'
     prepare(page)
     create_sketch(page, width=10, height=10)
     extrude(page, depth=4)
@@ -58,36 +78,37 @@ def test_cut_top_face_mate_follows_extrusion_depth_and_survives_reopen(page, tmp
     dialog = page.get_by_role('dialog', name='Совмещение плоских граней', exact=True)
     dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
     dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
-    top_options = dialog.get_by_label('Ведущая грань', exact=True).locator('option')
-    # Both the pocket floor and the top of the plate face up. The top of the plate lies at Z=4.
-    top = top_options.filter(has_text='n(0.000, 0.000, 1.000)').filter(has_text=', 4.000)')
-    expect(top).to_have_count(1, timeout=120000)
-    top_index = top.get_attribute('value')
-    dialog.get_by_label('Ведущая грань', exact=True).select_option(top_index)
+    leader_face = dialog.get_by_label('Ведущая грань', exact=True)
+    # Both faces point up, so their heights distinguish the top from the pocket floor.
+    face = leader_face.locator('option').filter(
+        has_text='n(0.000, 0.000, 1.000)',
+    ).filter(has_text=f', {original_z:.3f})')
+    expect(face).to_have_count(1, timeout=120000)
+    face_index = int(face.get_attribute('value'))
+    leader_face.select_option(str(face_index))
     select_planar_face(dialog, 'Ведомая грань', -1)
     dialog.get_by_role('button', name='ОК', exact=True).click()
     expect(dialog).not_to_be_visible(timeout=120000)
-    assert_world_pose(page, follower, [1, 2, 4], 0)
+    assert_world_pose(page, follower, [1, 2, original_z], 0)
     before = save_document(page, tmp_path, 'cut-mate-before.json')
     original_mate, = before['assemblyFixedMates']
-    assert original_mate['leaderFace']['faceIndex'] == int(top_index)
+    assert original_mate['leaderFace']['faceIndex'] == face_index
 
-    page.get_by_role('button', name='Модель', exact=True).click()
+    model_button = page.get_by_role('button', name='Модель', exact=True)
+    model_button.click()
+    assert_cut_face_trace(page, cut['id'], trace_label, face_index)
     history = page.get_by_role('tree', name='Объекты истории построения', exact=True)
-    history.locator(f'[data-history-id="cut:{cut["id"]}"]').click()
-    trace = page.get_by_role('region', name='Цепочка связей', exact=True)
-    trace.get_by_role('button', name='Проверить цепочку', exact=True).click()
-    source = trace.get_by_role('combobox', name='Элемент исходного выдавливания', exact=True)
-    expect(source).to_be_enabled(timeout=120000)
-    cap = source.locator('option[value^="face:"]').filter(has_text='Конечная грань')
-    expect(cap).to_have_count(1)
-    source.select_option(value=cap.get_attribute('value'))
-    expect(trace.get_by_role('status')).to_contain_text(f'Грани результата: №{top_index}.')
-    expect(source.locator('option[value^="edge:"]').first).to_be_attached()
-    history.locator(f'[data-history-id="extrusion:{extrusion["id"]}"]').click()
-    panel(page).get_by_role('button', name='Изменить выдавливание', exact=True).click()
-    edit = page.get_by_role('dialog', name='Выдавливание эскиза', exact=True)
-    edit.get_by_label('Глубина выдавливания', exact=True).fill('7')
+    if pocket_floor:
+        panel(page).get_by_role('button', name='Изменить вырезание', exact=True).click()
+        edit = page.get_by_role('dialog', name='Вырезание по эскизу', exact=True)
+        edit.get_by_label('Глубина вырезания', exact=True).fill('3')
+        expected_extrusion, expected_cut = extrusion, {**cut, 'depth': 3}
+    else:
+        history.locator(f'[data-history-id="extrusion:{extrusion["id"]}"]').click()
+        panel(page).get_by_role('button', name='Изменить выдавливание', exact=True).click()
+        edit = page.get_by_role('dialog', name='Выдавливание эскиза', exact=True)
+        edit.get_by_label('Глубина выдавливания', exact=True).fill('7')
+        expected_extrusion, expected_cut = {**extrusion, 'depth': 7}, cut
     edit.get_by_role('button', name='ОК', exact=True).click()
     expect(edit).not_to_be_visible(timeout=120000)
 
@@ -95,15 +116,16 @@ def test_cut_top_face_mate_follows_extrusion_depth_and_survives_reopen(page, tmp
     rebuilt_mate, = after['assemblyFixedMates']
     rebuilt_body = next(body for body in after['exactModel']['bodies'] if body['id'] == cut['bodyId'])
     rebuilt_face = rebuilt_mate['leaderFace']
-    assert after['sketchModel']['extrusions'] == [{**extrusion, 'depth': 7}]
-    assert after['sketchModel']['cuts'] == [cut]
+    assert after['sketchModel']['extrusions'] == [expected_extrusion]
+    assert after['sketchModel']['cuts'] == [expected_cut]
     assert rebuilt_face['sourceBodyId'] == cut['bodyId']
     assert rebuilt_face['occurrenceId'] == leader
     assert rebuilt_face['snapshotDigest'] == sha256(rebuilt_body['brep'].encode()).hexdigest()
     assert rebuilt_face['snapshotDigest'] != original_mate['leaderFace']['snapshotDigest']
     assert rebuilt_mate['followerFace'] == original_mate['followerFace']
-    assert rebuilt_mate['translation'] == pytest.approx([1, 2, 7])
-    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(700 - 2 * math.pi, rel=1e-7)
+    assert rebuilt_mate['translation'] == pytest.approx([1, 2, rebuilt_z])
+    expected_volume = 100 * expected_extrusion['depth'] - math.pi * expected_cut['depth']
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(expected_volume, rel=1e-7)
 
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+z')
@@ -111,7 +133,7 @@ def test_cut_top_face_mate_follows_extrusion_depth_and_survives_reopen(page, tmp
     for key in ('sketchModel', 'exactModel', 'assemblyFixedMates', 'assemblyInstances'):
         assert undone[key] == before[key]
     assembly_button.click()
-    assert_world_pose(page, follower, [1, 2, 4], 0)
+    assert_world_pose(page, follower, [1, 2, original_z], 0)
 
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     original_count = tabs.count()
@@ -120,6 +142,9 @@ def test_cut_top_face_mate_follows_extrusion_depth_and_survives_reopen(page, tmp
     )
     expect(tabs).to_have_count(original_count + 1, timeout=120000)
     expect(tabs.last).to_have_attribute('aria-selected', 'true')
-    assert_world_pose(page, follower, [1, 2, 7], 0)
+    assert_world_pose(page, follower, [1, 2, rebuilt_z], 0)
     reopened = save_document(page, tmp_path, 'cut-mate-reopened.json')
     assert reopened['assemblyFixedMates'] == [rebuilt_mate]
+    if pocket_floor:
+        model_button.click()
+        assert_cut_face_trace(page, cut['id'], trace_label, rebuilt_face['faceIndex'])
