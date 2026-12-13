@@ -362,6 +362,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - #124 at 683bf87 passed [CI 49074527070](https://github.com/Do4ent/CADGUI/actions/runs/49074527070) against main 0ca8423. Merged as c299880 with identical tree. Main #123 also passed 49074477728. Inspect the new post-merge check using `gh run view 49076863046`.
 - Continue P1-06 milestone 02 with durable source edge keys and explicit split, merge and deletion behavior across Boolean rebuilds. Keep OCCT face positions scoped to their original snapshot. One of ten milestones verified, five of eight packages closed.
 
+## December 13 — Single-operation topology inspection
+
+- Main c299880 passed CI 49076863046. Branch `feat/boolean-topology` at a7f907f, [PR #125](https://github.com/Do4ent/CADGUI/pull/125), [CI 49099788499](https://github.com/Do4ent/CADGUI/actions/runs/49099788499). Check `gh run view 49099788499` and PR head before merging.
+- The production build and 90 locally discovered suites passed. The added malformed-history suite passed separately. Both Chromium cases in test_boolean_topology.py passed. Native OCCT checks include merged origins, split results, deleted and unchanged elements, replay mismatch and handle cleanup.
+- P1-06 milestone 02 is partial. Inspection covers a single fusion, intersection or body subtraction. Extrusion walls use point pairs and uniquely named adjacent faces identify edges. No automatic downstream rebinding. Remaining work includes carrying keys along multi-step histories and diagnosing ambiguous or lost continuations. Five of eight packages and one of ten milestones verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
