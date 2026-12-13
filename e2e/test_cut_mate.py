@@ -22,7 +22,7 @@ def assert_cut_face_trace(page, cut_id, source_label, face_index):
     history.locator(f'[data-history-id="cut:{cut_id}"]').click()
     trace = page.get_by_role('region', name='Цепочка связей', exact=True)
     trace.get_by_role('button', name='Проверить цепочку', exact=True).click()
-    source = trace.get_by_role('combobox', name='Элемент исходного выдавливания', exact=True)
+    source = trace.get_by_role('combobox', name='Исходный элемент вырезания', exact=True)
     expect(source).to_be_enabled(timeout=120000)
     face = source.locator('option[value^="face:"]').filter(has_text=source_label)
     expect(face).to_have_count(1)

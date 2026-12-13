@@ -128,6 +128,8 @@ export function ChainInspector({featureId, state, exact, disabled}: Props & {dis
 
   const chain = chainInspection?.snapshot === snapshot ? chainInspection.result : undefined;
   const chainRows = chain?.status === 'ready' ? chain.rows : [];
+  const sourceLabel = state.cuts?.some(cut => cut.id === featureId)
+    ? 'Исходный элемент вырезания' : 'Элемент исходного выдавливания';
   const selectedChainRow = chainSelection?.featureId === featureId
     ? chainRows.find(row => row.key === chainSelection.key)
     : undefined;
@@ -154,11 +156,11 @@ export function ChainInspector({featureId, state, exact, disabled}: Props & {dis
       {chain?.status === 'pending' && <p role="status">Проверка цепочки…</p>}
       {chain?.status === 'error' && <p role="alert">Не удалось проверить цепочку. {chain.message}</p>}
       {chain?.status === 'ready' && chainRows.length === 0 &&
-        <p role="status">Именованные грани и рёбра исходных выдавливаний не найдены.</p>}
-      {chainRows.length > 0 && <select aria-label="Элемент исходного выдавливания"
+        <p role="status">Именованные грани и рёбра не найдены.</p>}
+      {chainRows.length > 0 && <select aria-label={sourceLabel}
         style={{borderRadius: 0, maxWidth: '100%'}} value={selectedChainRow?.key ?? ''}
         onChange={event => setChainSelection({featureId, key: event.target.value})}>
-        <option value="">Элемент исходного выдавливания</option>
+        <option value="">{sourceLabel}</option>
         {chainRows.map(row => <option key={row.key} value={row.key}>
           {row.label} · {row.kind === 'face' ? 'грань' : 'ребро'} — {statusLabels[row.status]}
         </option>)}

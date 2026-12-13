@@ -137,7 +137,26 @@ export class ExactKernelBackend{
    if (!k.isValid(history.result) || !this.solidOnly(history.result) || k.toBREP(history.result) !== expected) {
     throw Error('Результат операции изменился. Перестройте модель и повторите проверку.');
    }
-   return booleanTopology(k, [a, b], history);
+   const inspection = booleanTopology(k, [a, b], history);
+   if (typeof operand !== 'string') {
+    // Identify the tool end on the same OCCT shape used by indexed history.
+    // Its position in the subshape list can change as the profile changes.
+    const [nx, ny, nz] = sketchNormal(operand.plane);
+    const [x, y, z] = operand.origin;
+    const end = nx*x + ny*y + nz*z + operand.depth;
+    const caps: number[] = [];
+    for (const [index, face] of k.getSubShapes(b, 'face').entries()) {
+     if (k.surfaceType(face) !== 'plane') continue;
+     const center = k.getSurfaceCenterOfMass(face);
+     if (Math.abs(nx*center.x + ny*center.y + nz*center.z - end) > 1e-6) continue;
+     const {u, v} = k.uvFromPoint(face, center);
+     const n = k.surfaceNormal(face, u, v);
+     const alignment = (nx*n.x + ny*n.y + nz*n.z) * Math.sign(operand.depth);
+     if (alignment >= 1 - 1e-9) caps.push(index);
+    }
+    if (caps.length === 1) inspection.cutEndFace = caps[0];
+   }
+   return inspection;
   } finally {
    k.releaseSince(mark);
   }
