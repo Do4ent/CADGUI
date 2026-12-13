@@ -1,4 +1,5 @@
 import {useMemo, useState} from 'react';
+import {traceBooleanChain, type ChainRow} from './booleanChain';
 import {booleanSourceNames} from './booleanSourceNames';
 import {kernelClient} from '../kernel/client';
 import type {BooleanTopologyInspection, ExactModelState} from '../kernel/types';
@@ -16,6 +17,11 @@ type InspectionState =
   | {status: 'ready'; value: BooleanTopologyInspection; names: Awaited<ReturnType<typeof booleanSourceNames>>}
   | {status: 'error'; message: string};
 
+type ChainInspectionState =
+  | {status: 'pending'}
+  | {status: 'ready'; rows: ChainRow[]}
+  | {status: 'error'; message: string};
+
 const statusLabels = {
   unchanged: 'Без изменений',
   modified: 'Изменено',
@@ -30,6 +36,9 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
   const [inspection, setInspection] = useState<{snapshot: typeof snapshot; result: InspectionState}>();
   const [selection, setSelection] = useState<{snapshot: typeof snapshot; value: string}>();
 
+  const [chainInspection, setChainInspection] = useState<{snapshot: typeof snapshot; result: ChainInspectionState}>();
+  const [chainSelection, setChainSelection] = useState<{featureId: string; key: string}>();
+
   const fusion = state.fusions?.find(feature => feature.id === featureId);
   const boolean = state.bodyBooleans?.find(feature => feature.id === featureId);
   const feature = fusion ?? boolean;
@@ -39,6 +48,15 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
   const a = exact.bodies.find(body => body.id === feature.aBodyId);
   const b = exact.bodies.find(body => body.id === feature.bBodyId);
   const result = exact.bodies.find(body => body.id === feature.bodyId);
+
+  const isInput = (producer: {bodyId: string}) =>
+    producer.bodyId === feature.aBodyId || producer.bodyId === feature.bBodyId;
+  const hasBooleanInput = state.fusions?.some(isInput) || state.bodyBooleans?.some(isInput);
+  const chain = chainInspection?.snapshot === snapshot ? chainInspection.result : undefined;
+  const chainRows = chain?.status === 'ready' ? chain.rows : [];
+  const selectedChainRow = chainSelection?.featureId === featureId
+    ? chainRows.find(row => row.key === chainSelection.key)
+    : undefined;
 
   const current = inspection?.snapshot === snapshot ? inspection.result : undefined;
   const entries = current?.status === 'ready' ? current.value.entries : [];
@@ -70,6 +88,22 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
         booleanSourceNames(state, exact, slot, slot === 'a' ? a.id : b.id, value.entries,
           brep => kernelClient.inspectPlanarFaces(brep))));
       settle({status: 'ready', value, names: new Map([...sources[0], ...sources[1]])});
+    } catch (error) {
+      settle({status: 'error', message: error instanceof Error ? error.message : String(error)});
+    }
+  }
+
+  async function inspectChain() {
+    const pending = {snapshot, result: {status: 'pending'}} as const;
+    setChainInspection(pending);
+
+    function settle(result: ChainInspectionState) {
+      setChainInspection(previous => previous === pending ? {snapshot, result} : previous);
+    }
+
+    try {
+      const rows = await traceBooleanChain(state, exact, featureId, kernelClient);
+      settle({status: 'ready', rows});
     } catch (error) {
       settle({status: 'error', message: error instanceof Error ? error.message : String(error)});
     }
@@ -107,5 +141,31 @@ export function BooleanTopologyInspector({featureId, state, exact}: Props) {
             : 'Связанные элементы результата отсутствуют.'}</p>
       </div>}
     </>}
+    {hasBooleanInput && <section className="feature-suppression-controls" aria-label="Цепочка связей">
+      <button type="button" disabled={!a || !b || !result || chain?.status === 'pending'}
+        onClick={inspectChain}>Проверить цепочку</button>
+      {chain?.status === 'pending' && <p role="status">Проверка цепочки…</p>}
+      {chain?.status === 'error' && <p role="alert">Не удалось проверить цепочку. {chain.message}</p>}
+      {chain?.status === 'ready' && chainRows.length === 0 &&
+        <p role="status">Именованные грани и рёбра исходных выдавливаний не найдены.</p>}
+      {chainRows.length > 0 && <select aria-label="Элемент исходного выдавливания"
+        style={{borderRadius: 0, maxWidth: '100%'}} value={selectedChainRow?.key ?? ''}
+        onChange={event => setChainSelection({featureId, key: event.target.value})}>
+        <option value="">Элемент исходного выдавливания</option>
+        {chainRows.map(row => <option key={row.key} value={row.key}>
+          {row.label} · {row.kind === 'face' ? 'грань' : 'ребро'} — {statusLabels[row.status]}
+        </option>)}
+      </select>}
+      {selectedChainRow && <div role="status">
+        <p>{selectedChainRow.label} · {selectedChainRow.kind === 'face' ? 'грань' : 'ребро'}. {statusLabels[selectedChainRow.status]}.</p>
+        <p>Шагов: {selectedChainRow.steps}.</p>
+        <p>{selectedChainRow.targets.length > 0
+          ? `${selectedChainRow.kind === 'face' ? 'Грани' : 'Рёбра'} результата: ${selectedChainRow.targets.map(target => `№${target}`).join(', ')}.`
+          : selectedChainRow.status === 'unknown'
+            ? 'Связь с результатом не подтверждена.'
+            : 'Связанные элементы результата отсутствуют.'}</p>
+        {selectedChainRow.partial && <p>Часть путей до результата не подтверждена.</p>}
+      </div>}
+    </section>}
   </section>;
 }
