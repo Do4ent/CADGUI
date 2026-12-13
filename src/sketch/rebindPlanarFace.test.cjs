@@ -338,6 +338,35 @@ async function testSketchCutWallRebind(backend) {
     return walls[0].faceIndex;
   };
 
+  const {traceBooleanChain} = load('booleanChain.ts');
+  const {createMixedSketch, createArcSketch} = load('model.ts');
+  const ring = {...createRectangleSketch('ring', 8, 8), origin: [1,1,10], holes: ['island']};
+  const island = {...createRectangleSketch('island', 2, 2), origin: [4,4,10]};
+  const slot = {...createMixedSketch('slot', 3, 1), origin: [3,4,10]};
+  const sector = {...createArcSketch('sector', 2), origin: [5,5,10]};
+  for (const [cutter, holes, expected] of [[ring, [island], 8], [slot, [], 2], [sector, [], 2]]) {
+    const cut = {id: 'cut', sketchId: cutter.id, bodyId: 'pocket', targetBodyId: 'plate', depth: -2};
+    const state = {version: 1, units: 'mm', sketches: [profile, cutter, ...holes],
+      extrusions: [extrusion], cuts: [cut]};
+    const exact = await rebuild(state, base);
+    const rows = await traceBooleanChain(state, exact, cut.id, client);
+    const walls = rows.filter(row => row.key.includes('"cut-wall"'));
+    assert.equal(walls.length, expected, cutter.id);
+    assert.equal(new Set(walls.map(row => row.targets[0])).size, expected);
+    if (cutter === ring) assert.equal(walls.filter(row => row.key.includes('"island"')).length, 4);
+  }
+
+  for (const [plane, origin] of [['XY',[2,2,0]], ['XZ',[2,0,2]], ['YZ',[0,2,2]]]) {
+    const cutter = {...createRectangleSketch('through', 3, 3), plane, origin};
+    const cut = {id: 'through-cut', sketchId: cutter.id, bodyId: 'window', targetBodyId: 'plate', depth: 12};
+    const state = {version: 1, units: 'mm', sketches: [{...profile, plane}, cutter],
+      extrusions: [extrusion], cuts: [cut]};
+    const exact = await rebuild(state, base);
+    const rows = await traceBooleanChain(state, exact, cut.id, client);
+    assert.equal(rows.filter(row => row.key.includes('"cut-wall"')).length, 4, plane);
+    assert.equal(rows.some(row => row.key.includes('"cut-floor"')), false);
+  }
+
   for (const anchored of [false, true]) {
     const cut = {
       id: 'pocket-cut', sketchId: 'pocket-profile', bodyId: 'pocket', targetBodyId: 'plate',

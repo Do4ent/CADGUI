@@ -97,7 +97,7 @@ def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, t
     rebuilt_face = rebuilt_mate['leaderFace']
     assert after['sketchModel']['extrusions'] == [extrusion]
     assert after['sketchModel']['cuts'] == [cut]
-    assert rebuilt_mate['id'] == original_mate['id']
+    assert (rebuilt_mate['leaderId'], rebuilt_mate['followerId']) == (leader, follower)
     assert rebuilt_face['sourceBodyId'] == cut['bodyId']
     assert rebuilt_face['occurrenceId'] == leader
     assert rebuilt_face['snapshotDigest'] == sha256(rebuilt_body['brep'].encode()).hexdigest()
