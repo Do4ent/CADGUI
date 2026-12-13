@@ -17,7 +17,7 @@ async function namedFaces(
   client: Client,
 ): Promise<ChainRow[]> {
   const extrusion = state.extrusions.find(feature => feature.bodyId === bodyId);
-  const boolean = [...(state.fusions ?? []), ...(state.bodyBooleans ?? [])]
+  const derived = [...(state.cuts ?? []), ...(state.fusions ?? []), ...(state.bodyBooleans ?? [])]
     .find(feature => feature.bodyId === bodyId);
   if (extrusion) {
     // Present the extrusion itself as an identity mapping so its cap and wall
@@ -31,9 +31,9 @@ async function namedFaces(
       steps: 0, status: entry.status, targets: entry.targets, partial: false,
     }));
   }
-  if (boolean) {
+  if (derived) {
     try {
-      return (await traceBooleanChain(state, exact, boolean.id, client))
+      return (await traceBooleanChain(state, exact, derived.id, client))
         .filter(row => row.kind === 'face');
     } catch (error) {
       throw rebindError('Не удалось подтвердить историю булевых операций для опорной грани.', error);

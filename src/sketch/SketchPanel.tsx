@@ -1,6 +1,6 @@
 import type {ChooseSplitFace, SplitFaceRequest} from '../documents/rebuildPlanarMates';
 import {SplitFaceDialog} from './SplitFaceDialog';
-import {BooleanTopologyInspector} from './BooleanTopologyInspector';
+import {BooleanTopologyInspector, ChainInspector} from './BooleanTopologyInspector';
 import {updateRootFeatureOrder} from './rootFeatureOrder';
 import {ExtrusionCapInspector} from './ExtrusionCapInspector';
 import {FeatureSuppressionControls} from './FeatureSuppressionControls';
@@ -1478,6 +1478,9 @@ export function SketchPanel({
         onSuppress={()=>void changeSuppression(false)}
         onResume={()=>void changeSuppression(true)}
       />}
+      {historyFeature?.kind === 'cut' && !isSuppressed && <ChainInspector
+        key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel}
+        disabled={!exactModel.bodies.some(body => body.id === historyFeature.bodyId)} />}
       {(historyFeature?.kind === 'fusion' || historyFeature?.kind === 'body-boolean') && !isSuppressed &&
         <BooleanTopologyInspector key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel}/>}
       {historyFeature?.kind === 'extrusion' && <ExtrusionCapInspector

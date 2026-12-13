@@ -2,7 +2,8 @@ import type {BooleanTopologyEntry, ExactModelState} from '../kernel/types';
 import type {KernelClient} from '../kernel/client';
 import type {SketchModelState} from './types';
 import {booleanSourceNames} from './booleanSourceNames';
-import {orderedSketchBodyFeatures} from './cutGraph';
+import {sketchCutTool} from './cutTool';
+import {featureInputs, orderedSketchBodyFeatures} from './cutGraph';
 
 type Client = Pick<KernelClient, 'inspectBooleanTopology' | 'inspectPlanarFaces'>;
 type Entry = BooleanTopologyEntry;
@@ -77,35 +78,40 @@ export function advanceChain(
 export async function traceBooleanChain(
   state: SketchModelState, exact: ExactModelState, featureId: string, client: Client,
 ): Promise<ChainRow[]> {
-  const order = orderedSketchBodyFeatures(state).filter(node => node.kind !== 'cut');
+  const order = orderedSketchBodyFeatures(state);
   const selected = order.find(node => node.feature.id === featureId);
   if (!selected) throw Error('Булева операция отсутствует.');
   const required = new Set([selected.feature.bodyId]);
-  for (const {feature} of [...order].reverse()) {
-    if (required.has(feature.bodyId)) {
-      required.add(feature.aBodyId);
-      required.add(feature.bBodyId);
+  for (const node of [...order].reverse()) {
+    if (required.has(node.feature.bodyId)) {
+      for (const id of featureInputs(node)) required.add(id);
     }
   }
 
   const bodies = new Map(exact.bodies.map(body => [body.id, body]));
   const suppressed = new Set(state.suppressedFeatures?.map(record => record.featureId));
   const results = new Map<string, ChainRow[]>();
-  for (const {feature} of order) {
+  for (const node of order) {
+    const {feature} = node;
     if (!required.has(feature.bodyId)) continue;
-    const a = bodies.get(feature.aBodyId), b = bodies.get(feature.bBodyId);
+    const [first, second] = featureInputs(node);
+    const a = bodies.get(first), b = bodies.get(second);
     const result = bodies.get(feature.bodyId);
-    if (!a || !b || !result || suppressed.has(feature.id)) {
+    if (!a || (!b && node.kind !== 'cut') || !result || suppressed.has(feature.id)) {
       throw Error('Не удалось проверить цепочку. Восстановите отсутствующие или подавленные операции.');
     }
-    const {entries} = await client.inspectBooleanTopology({
-      op: 'boolean-topology', operation: 'operation' in feature ? feature.operation : 'fuse',
-      a: a.brep, b: b.brep, result: result.brep,
+    const {entries} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
+      op: 'boolean-topology', operation: 'cut', a: a.brep, result: result.brep,
+      b: await sketchCutTool(state, exact, node.feature, brep => client.inspectPlanarFaces(brep)),
+    } : {
+      op: 'boolean-topology', operation: node.kind === 'fusion' ? 'fuse' : node.feature.operation,
+      a: a.brep, b: b!.brep, result: result.brep,
     });
     const shared = sharedFaceEntries(entries);
     const output = new Map<string, ChainRow>();
     for (const slot of ['a', 'b'] as const) {
       const input = slot === 'a' ? a : b;
+      if (!input) continue; // A sketch tool contributes merge evidence but has no body references.
       const prior = results.get(input.id);
       const local = entries.filter(entry => entry.operand === slot);
       let rows: ChainRow[];
