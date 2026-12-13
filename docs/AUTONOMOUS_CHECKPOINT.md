@@ -376,7 +376,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 13 — Rebuild planar assembly mates
 
-- Main 86058cb passed CI 49110403717. Branch `feat/rebind-main` at dbe2d040981aab9d261de1687ae7874393c0b431, [PR #127](https://github.com/Do4ent/CADGUI/pull/127), [CI 49121539320](https://github.com/Do4ent/CADGUI/actions/runs/49121539320). Check with `gh run view 49121539320` and `gh pr view 127` before merging.
+- Main 86058cb passed CI 49110403717. Branch `feat/rebind-main` at dbe2d040981aab9d261de1687ae7874393c0b431, [PR #127](https://github.com/Do4ent/CADGUI/pull/127), [CI 49121539320](https://github.com/Do4ent/CADGUI/actions/runs/49121539320). Full PR CI passed against 86058cb. Squash merged as 267fa57 with identical tree. Check post-merge CI with `gh run view 49123609497`.
 - Production build, all 93 local suites and both focused Chromium cases passed. Verified native ordinal changes, unique Boolean continuation, split rejection across multiple mates, follower placement, undo, redo, reopen and rejection of tampered files.
 - P1-06 milestone 02 remains partial. Rebuilds can update uniquely named planar extrusion and Boolean faces. An ambiguous edit rolls back. Next, support explicit replacement of a split reference without detaching the mate. Five of eight packages and one of ten reuse milestones verified.
 
