@@ -388,9 +388,15 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 13 — Sketch cut history and planar mate rebuild
 
-- Base cafa9b3. Branch `feat/cutref-main` at e29c94a0cb77582d13f04d60efdc96941112490e, [PR #129](https://github.com/Do4ent/CADGUI/pull/129), [CI 49128249933](https://github.com/Do4ent/CADGUI/actions/runs/49128249933). Verify `gh pr view 129` and `gh run view 49128249933` before merging.
+- Base cafa9b3. Branch `feat/cutref-main` at e29c94a0cb77582d13f04d60efdc96941112490e, [PR #129](https://github.com/Do4ent/CADGUI/pull/129), [CI 49128249933](https://github.com/Do4ent/CADGUI/actions/runs/49128249933). PR CI passed. Squash merged as 065721d with identical tree. Post-merge CI 49129985474.
 - Production build, 93 local suites and three Chromium cases passed. Verified a preserved cap on a blind pocket, inspection of named source faces and edges, assembly placement, undo, reopening and mixed history. Native tests reject stale intermediate geometry and avoid assigning source names to pocket floors.
 - P1-06 milestone 02 remains partial. Next, identify newly generated pocket floors separately from inherited target surfaces and test their behavior after depth changes. Five of eight packages and one of ten reuse milestones verified.
+
+## December 13 — Blind pocket floor references
+
+- Branch `feat/pocket-floor` at a4af260a0ad14776bec9157cdb2e78069840aad0, [PR #130](https://github.com/Do4ent/CADGUI/pull/130), [CI 49130026195](https://github.com/Do4ent/CADGUI/actions/runs/49130026195). Verify `gh pr view 130` and `gh run view 49130026195` before merging.
+- Production build, 93 local suites and three Chromium cases passed on tree 48ad1f2, verified identical after moving the changes onto main 065721d. Checked floor and surrounding plate separately, depth change from 2 to 3 mm, mate placement, undo and reopening. Native tests cover a through cut, subsequent subtraction, signed placement and a replacement sketch.
+- P1-06 milestone 02 remains partial. Next, extend cut naming to planar walls using stable cutter segment identities. Five of eight packages and one of ten reuse milestones verified.
 
 ## Resume
 
