@@ -352,6 +352,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - #123 `feat/unified-history` at 8b0960d schedules independent roots and consumers in schema 31. npm test (89 suites), npm run build and three Chromium cases passed locally. Check CI 49072216373.
 - #124 `feat/indexed-occt-faces` at d9f7120 starts milestone 02 with indexed planar picking and compatible OCCT 5.15 to 5.27 recovery. npm test (90 suites), npm run build and five Chromium cases passed locally. CI 49072961340 targets the feature branch. Retarget to main after #123, verify the new base and check CI before merging. General persistent edge and Boolean lineage remain open.
 
+## December 13 — Main delivery and cross-version check
+
+- #122 merged as 410d525 after successful CI 49071951731. #123 merged as 0ca8423 after successful CI 49072216373. Milestone 01 of ten verified. P1-06 remains open. Five out of eight packages complete.
+- #124 was retargeted to main at 0ca8423. The current head `683bf87` retains the tested source, dependency pins and tests from d9f7120. Check `gh run view 49074527070` before merging. An additional local Chromium check generated a native 10 × 20 × 30 mm box and saved tab with the real 5.15 build, then restored it in 5.27 with both clean and modified variants. Both preserved BREP, body ID, expected tab status and volume of 6000 mm³.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
