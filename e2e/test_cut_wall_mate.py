@@ -1,4 +1,4 @@
-"""A planar mate follows a named rectangular cut wall across a sketch edit."""
+"""A planar mate and a named pocket edge follow a rectangular cutter edit."""
 
 import re
 from hashlib import sha256
@@ -14,6 +14,21 @@ from test_drawing import save_document
 from test_kernel import create_box, prepare
 from test_regression import browser, page
 from test_sketch import create_sketch, edit_width, extrude, inspect, sketch_rows, start_sketch
+
+
+def inspect_wall_floor_edge(page, cut_id, wall_index):
+    wall_label = re.compile(r'(?=.*Стенка вырезания)(?=.*p2 → p3)')
+    assert_cut_face_trace(page, cut_id, wall_label, wall_index)
+    trace = page.get_by_role('region', name='Цепочка связей', exact=True)
+    source = trace.get_by_role('combobox', name='Исходный элемент вырезания', exact=True)
+    edge = source.locator('option[value^="edge:"]').filter(
+        has_text='Дно вырезания',
+    ).filter(has_text=wall_label)
+    expect(edge).to_have_count(1)
+    key = edge.get_attribute('value')
+    source.select_option(value=key)
+    expect(trace.get_by_role('status')).to_contain_text(re.compile(r'Рёбра результата: №\d+\.'))
+    return key
 
 
 def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, tmp_path):
@@ -86,8 +101,7 @@ def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, t
     assert original_mate['leaderFace']['faceIndex'] == wall_index
 
     model_button.click()
-    trace_label = re.compile(r'(?=.*Стенка вырезания)(?=.*p2 → p3)')
-    assert_cut_face_trace(page, cut['id'], trace_label, wall_index)
+    edge_key = inspect_wall_floor_edge(page, cut['id'], wall_index)
     edit_width(page, cutter['id'], 4)
 
     rebuilt_filename = 'cut-wall-rebuilt.json'
@@ -108,6 +122,7 @@ def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, t
     assembly_button.click()
     assert_world_pose(page, follower, [7, 3, 2], 0)
     model_button.click()
+    assert inspect_wall_floor_edge(page, cut['id'], rebuilt_face['faceIndex']) == edge_key
 
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+z')
@@ -128,4 +143,4 @@ def test_cut_wall_mate_follows_cutter_width_and_survives_undo_and_reopen(page, t
     reopened = save_document(page, tmp_path, 'cut-wall-reopened.json')
     assert reopened['assemblyFixedMates'] == [rebuilt_mate]
     model_button.click()
-    assert_cut_face_trace(page, cut['id'], trace_label, rebuilt_face['faceIndex'])
+    assert inspect_wall_floor_edge(page, cut['id'], rebuilt_face['faceIndex']) == edge_key
