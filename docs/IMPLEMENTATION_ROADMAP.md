@@ -67,7 +67,26 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Static tests, functional tests, browser E2E, theme/visual snapshots, invalid-data cases and CI artifacts.
 - Update README and documentation after each completed package.
 
+## Reuse-first implementation sequence
+
+These ten milestones refine the three active packages in delivery order. The project denominator stays at eight packages, with P0-01 through P0-05 verified. Each milestone needs integration, tests and a reviewed delivery before its status can change to verified. A library probe alone does not count. See [component assessment and experiments](https://github.com/Do4ent/CADGUI/pull/121).
+
+| Step | Package | Deliverable and first candidate | Acceptance evidence | Status |
+| --- | --- | --- | --- | --- |
+| 01 | P1-06 | Unified rebuild order using Graphlib and TinyQueue | Interleave independent roots and consumers, reject invalid moves, preserve suppression, Undo/Redo, legacy load and native reopen | In progress |
+| 02 | P1-06 | Persistent face and edge references using indexed OCCT history, evaluate occt-wasm 5.27 | Resolve edits and Boolean lineage, report splits, deletions and ambiguity, migrate existing BREP documents safely | Planned |
+| 03 | P1-06 | Fillet, chamfer, shell and draft using OCCT modifiers | Select valid topology, edit dimensions, rebuild or roll back atomically, verify solids and reopen | Planned |
+| 04 | P1-07 | Advanced parametric sketch constraints using PlaneGCS | Compare signed dimensions, angles, tangency, degrees of freedom and conflict diagnostics with saved sketches | Planned |
+| 05 | P1-07 | Assembly constraint solver using Ansatz, with OndselSolver as a fallback | Browser worker, rigid mates, driven joints, loops, residuals, conflict handling and legacy placements | Planned |
+| 06 | P1-07 | Extended drawing exchange using dxf-parser and DXF Writer | Round-trip curves, dimensions and supported tables against external fixtures, warn on omissions and preserve BOM semantics | Planned |
+| 07 | P1-07 | Surface modeling and tubing using OCCT loft and sweep | Validate surfaces, section orientation, hollow tube volume, bend path and cut length after edits | Planned |
+| 08 | P1-07 | Sheet metal and flat patterns using FreeCAD SheetMetal reference parts and OCCT | Verify bend allowances, K-factor, bend marks, measured flat lengths and DXF output | Planned |
+| 09 | P1-08 | Large assemblies and history trees using three-mesh-bvh and TanStack Virtual | Compare clipped face picks, latency, memory and keyboard navigation on representative models and a 10,000-row tree | Planned |
+| 10 | P1-08 | Large document recovery using IndexedDB via idb | Recover multiple large BREP tabs, migrate old snapshots and survive quota errors or interrupted transactions | Planned |
+
 ## Delivery rules
+- Search existing code, installed APIs and upstream solutions before writing new algorithms. Record fit, license, tests and limitations. Reuse or adapt suitable components. Write only the missing parts from scratch when no suitable solution exists.
+
 1. Implement one bounded feature set per commit/PR.
 2. Run automated checks; record exact CI run and result.
 3. Do not mark an item complete before verification.
