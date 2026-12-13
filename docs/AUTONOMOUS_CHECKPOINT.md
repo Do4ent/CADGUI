@@ -386,6 +386,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Production build, 93 local suites and three Chromium cases passed. Verified selection by planar center, cancel and retry, digest update, undo, automatic mate rebuild and import validation. Native tests cover independent choices for two attachments to one split cap, cancellation of the second choice and hidden merge evidence.
 - P1-06 milestone 02 remains partial. Verified split continuations are selectable. Merged, missing and unverified sources block the edit. Next, extend reference tracking across sketch cuts. Five of eight packages and one of ten reuse milestones verified.
 
+## December 13 — Sketch cut history and planar mate rebuild
+
+- Base cafa9b3. Branch `feat/cutref-main` at e29c94a0cb77582d13f04d60efdc96941112490e, [PR #129](https://github.com/Do4ent/CADGUI/pull/129), [CI 49128249933](https://github.com/Do4ent/CADGUI/actions/runs/49128249933). Verify `gh pr view 129` and `gh run view 49128249933` before merging.
+- Production build, 93 local suites and three Chromium cases passed. Verified a preserved cap on a blind pocket, inspection of named source faces and edges, assembly placement, undo, reopening and mixed history. Native tests reject stale intermediate geometry and avoid assigning source names to pocket floors.
+- P1-06 milestone 02 remains partial. Next, identify newly generated pocket floors separately from inherited target surfaces and test their behavior after depth changes. Five of eight packages and one of ten reuse milestones verified.
+
 ## Resume
 
 Run `git fetch origin` and `git log -1 --oneline origin/main` to verify the starting commit. Verify current main and its CI before the next drawing delivery. For every finished plan item report its name and the current rounded v1 product readiness, even if the maturity level is unchanged. Use the nested assembly and fixed mate browser tests as regression coverage.
