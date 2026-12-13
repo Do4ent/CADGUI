@@ -364,7 +364,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 13 — Single-operation topology inspection
 
-- Main c299880 passed CI 49076863046. Branch `feat/boolean-topology` at a7f907f, [PR #125](https://github.com/Do4ent/CADGUI/pull/125), [CI 49099788499](https://github.com/Do4ent/CADGUI/actions/runs/49099788499). Check `gh run view 49099788499` and PR head before merging.
+- Main c299880 passed CI 49076863046. Branch `feat/boolean-topology` at a7f907f, [PR #125](https://github.com/Do4ent/CADGUI/pull/125), [CI 49099788499](https://github.com/Do4ent/CADGUI/actions/runs/49099788499). CI passed against main c299880. Squash merged as 4729976 with identical tree. Check post-merge CI with `gh run view 49102388091`.
 - The production build and 90 locally discovered suites passed. The added malformed-history suite passed separately. Both Chromium cases in test_boolean_topology.py passed. Native OCCT checks include merged origins, split results, deleted and unchanged elements, replay mismatch and handle cleanup.
 - P1-06 milestone 02 is partial. Inspection covers a single fusion, intersection or body subtraction. Extrusion walls use point pairs and uniquely named adjacent faces identify edges. No automatic downstream rebinding. Remaining work includes carrying keys along multi-step histories and diagnosing ambiguous or lost continuations. Five of eight packages and one of ten milestones verified.
 
