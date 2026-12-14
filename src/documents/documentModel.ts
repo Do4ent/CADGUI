@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 34;
+export const DOCUMENT_SCHEMA_VERSION = 35;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -76,6 +76,12 @@ export function validateDocument(value: unknown): CadDocument {
   if(Number(value.schemaVersion)<28 && sketchModel.derivedFeatureOrder!==undefined) throw new Error('Порядок перестроения требует схему 28');
   if(Number(value.schemaVersion)<29 && sketchModel.cuts?.some(cut=>cut.targetCap!==undefined)) throw new Error('Вырез от грани выдавливания требует схему 29');
   if(Number(value.schemaVersion)<14 && sketchModel.suppressedFeatures?.some(item=>item.groupId)) throw new Error('Grouped suppression requires document schema 14');
+  if(value.schemaVersion<35 && sketchModel.edgeModifiers?.length) {
+    const extrudedBodyIds = new Set(sketchModel.extrusions.map(feature => feature.bodyId));
+    if(sketchModel.edgeModifiers.some(feature => extrudedBodyIds.has(feature.sourceBodyId))) {
+      throw new Error('Обработка рёбер выдавливания требует схему 35');
+    }
+  }
   validateSketchReferences(sketchModel,exactModel);
   const hasAssembly = Object.hasOwn(value,'assemblyInstances');
   if (hasAssembly && Number(value.schemaVersion) < 15) throw Error('Вхождения требуют схему 15');

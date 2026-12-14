@@ -11,7 +11,7 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  try{
  const box=request({op:'box',size:[2,3,4],origin:[0,0,0]});near(box.volume,24);near(box.area,52);equal(box.topology.solids,1);equal(box.topology.faces,6);for(let i=0;i<3;i++){near(box.bounds[0][i],0);near(box.bounds[1][i],[2,3,4][i]);}mesh(box);
  const cylinder=request({op:'cylinder',radius:2,height:5,origin:[0,0,0]});near(cylinder.volume,20*Math.PI);for(let i=0;i<3;i++){near(cylinder.bounds[0][i],[-2,-2,0][i]);near(cylinder.bounds[1][i],[2,2,5][i]);}mesh(cylinder);
- function planarFaces(brep){const count=kernel.shapeCount;try{return backend.inspectPlanarFaces(brep);}finally{equal(kernel.shapeCount,count);}}
+ function planarFaces(brep, includeEdges){const count=kernel.shapeCount;try{return backend.inspectPlanarFaces(brep, includeEdges);}finally{equal(kernel.shapeCount,count);}}
  const boxPlanes=planarFaces(box.brep);
  equal(boxPlanes.kind,'planar-faces');equal(boxPlanes.brep,box.brep);equal(planarFaces(box.brep),boxPlanes);
  equal(boxPlanes.faces.map(face=>face.faceIndex),[0,1,2,3,4,5]);
@@ -20,6 +20,25 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   const normal=boxNormals[face.faceIndex];equal(face.normal,normal);
   const axis=normal.findIndex(Boolean);near(face.origin[axis],normal[axis]<0?0:[2,3,4][axis]);
  }
+ assert.equal('edgeFaces' in boxPlanes, false);
+ const boxCatalog=planarFaces(box.brep, true);
+ equal(boxCatalog.faces, boxPlanes.faces);
+ equal(boxCatalog.edgeFaces.length, box.topology.edges);
+ equal(boxCatalog.edgeFaces.slice(0, 2), [[0,2],[0,5]]);
+ equal(new Set(boxCatalog.edgeFaces.map(pair=>pair.join(','))).size, box.topology.edges);
+ for (const pair of boxCatalog.edgeFaces) {
+  equal(pair.length, 2);
+  const [a,b]=pair.map(index=>boxNormals[index]);
+  equal(a.reduce((sum,value,axis)=>sum+value*b[axis],0),0);
+ }
+ ok(planarFaces(cylinder.brep, true).edgeFaces.some(row=>row.includes(0)));
+ const readAncestors=kernel.ancestorsIndexed;
+ try {
+  kernel.ancestorsIndexed=()=>({offsets:new Int32Array(13),values:Int32Array.of(0)});
+  assert.throws(()=>planarFaces(box.brep,true),/некорректные связи/);
+  kernel.ancestorsIndexed=()=>({offsets:Int32Array.from({length:13},(_,i)=>i),values:new Int32Array(12).fill(6)});
+  assert.throws(()=>planarFaces(box.brep,true),/некорректные связи/);
+ } finally {kernel.ancestorsIndexed=readAncestors;}
  const cylinderPlanes=planarFaces(cylinder.brep);equal(cylinderPlanes.faces.map(face=>face.faceIndex),[1,2]);
  for(const face of cylinderPlanes.faces){near(face.origin[0],0);near(face.origin[1],0);near(face.origin[2],face.faceIndex===1?5:0);equal(face.normal,[0,0,face.faceIndex===1?1:-1]);}
  const translatedPlanes=planarFaces(request({op:'box',size:[2,3,4],origin:[7,-4,5]}).brep);

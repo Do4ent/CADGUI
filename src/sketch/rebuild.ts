@@ -9,12 +9,12 @@ import {suppressedOutputIds} from './suppressionValidation';
 import {sketchRegion} from './region';
 import {kernelClient} from '../kernel/client';
 import {validateExactModelState,upsertExactBody} from '../kernel/model';
-import type {ExactModelState,KernelRequest,KernelOutput,PlanarFaceInspection} from '../kernel/types';
+import type {ExactModelState,KernelRequest,KernelOutput} from '../kernel/types';
 import {mixedProfile,curvedProfile,profilePoints,validateSketchModelState,ownedSketchBodyIds} from './model';
 import type {SketchModelState} from './types';
 function derivedBodyName(name:string,operation:string){const suffix=` · ${operation}`;const prefix=name.trim().slice(0,200-suffix.length).replace(/[\uD800-\uDBFF]$/,'').trimEnd();return prefix+suffix;}
 export type SketchExecutor=(request:KernelRequest)=>Promise<KernelOutput>;
-type InspectPlanarFaces = (brep: string) => Promise<PlanarFaceInspection>;
+type InspectPlanarFaces = KernelClient['inspectPlanarFaces'];
 
 /** Build into a detached result and let the document hook atomically commit
  * the linked features and every BREP, or neither. */
@@ -22,7 +22,7 @@ export async function rebuildSketchBodies(
   source: SketchModelState,
   base: ExactModelState,
   execute: SketchExecutor = request => kernelClient.execute(request),
-  inspectPlanarFaces: InspectPlanarFaces = brep => kernelClient.inspectPlanarFaces(brep),
+  inspectPlanarFaces: InspectPlanarFaces = (brep, includeEdges) => kernelClient.inspectPlanarFaces(brep, includeEdges),
   inspectBooleanTopology: KernelClient['inspectBooleanTopology'] = request => kernelClient.inspectBooleanTopology(request),
 ): Promise<ExactModelState> {
  const state=validateSketchModelState(source);let exact=validateExactModelState(base);

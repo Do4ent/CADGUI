@@ -52,6 +52,18 @@ function parseEdgeModifier(value: unknown): EdgeModifierFeature {
  if(size<1e-5)return fail('размер обработки ребра должен быть не меньше 0.00001 мм');
  return {id:text(raw.id),bodyId:text(raw.bodyId),sourceBodyId:text(raw.sourceBodyId),edgeKey,kind,size};
 }
+function matchesExtrusionEdge(key: string, extrusion: SketchExtrusion, sketch: Sketch): boolean {
+ if(sketch.geometry||!sketch.closed)return false;
+ const faceKey=(...parts:string[])=>JSON.stringify([extrusion.id,sketch.id,...parts]);
+ const start=faceKey('start-cap'),end=faceKey('end-cap');
+ const sides=sketch.points.map(({id},index)=>faceKey(
+  'side',...[id,sketch.points[(index+1)%sketch.points.length].id].sort(),
+ ));
+ const matchesPair=(a:string,b:string)=>key==='edge:'+JSON.stringify([a,b].sort());
+ return sides.some((side,index)=>
+  matchesPair(start,side)||matchesPair(end,side)||matchesPair(side,sides[(index+1)%sides.length]),
+ );
+}
 function parseShellFeature(value: unknown): ShellFeature {
  const raw=obj(value,['id','bodyId','sourceBodyId','role','thickness','direction']);
  const {role,direction}=raw;
@@ -119,8 +131,14 @@ if(hasRebuildOrder){
 if(edgeModifiers?.length){
  const eligibleSources=new Set(derivedFeatures.map(feature=>feature.bodyId));
  const modifierOutputs=new Set(edgeModifiers.map(feature=>feature.bodyId));
- if(edgeModifiers.some(feature=>!eligibleSources.has(feature.sourceBodyId))){
-  fail('обработка ребра требует результата связанной булевой операции');
+ for(const feature of edgeModifiers){
+  if(eligibleSources.has(feature.sourceBodyId))continue;
+  const extrusion=extrusions.find(item=>item.bodyId===feature.sourceBodyId);
+  if(!extrusion)return fail('обработка ребра требует связанного выдавливания или булевой операции');
+  const sketch=sketches.find(item=>item.id===extrusion.sketchId)!;
+  if(!matchesExtrusionEdge(feature.edgeKey,extrusion,sketch)){
+   fail('некорректный ключ ребра многоугольного выдавливания');
+  }
  }
  if(resolvedOrder.some(node=>featureInputs(node).some(id=>modifierOutputs.has(id)))){
   fail('результат обработки ребра нельзя использовать в другой операции');

@@ -32,11 +32,15 @@ This command opens one end of a single extrusion and uses sharp wall intersectio
 
 ### Fillet and chamfer a named edge
 
-Select a sketch cut or a linked Boolean with a traceable input in feature history. Choose **Проверить цепочку**, pick a named edge with one confirmed continuation, then choose **Скругление ребра** or **Фаска ребра**. Enter a constant radius or symmetric setback in millimeters. **Проверить** builds the exact solid and reports its volume and surface area. Editing the dimension invalidates the check. **ОК** adds a linked feature and hides its input in one undo step. Cancel leaves the model unchanged.
+For a closed polygon extrusion, select the extrusion in feature history and choose **Проверить рёбра**. Under **Ребро выдавливания**, select a rim by cap and wall or a corner by its two walls. A rectangular prism exposes 12 distinct edges. Only unique outer edges are available. Inner loops and curved profiles are outside this selector.
+
+For a sketch cut or a linked Boolean with a traceable input, choose **Проверить цепочку** and pick a named edge with one confirmed continuation.
+
+Choose **Скругление ребра** or **Фаска ребра**. Enter a constant radius or symmetric setback in millimeters. **Проверить** builds the exact solid and reports its volume and surface area. Editing the dimension invalidates the check. **ОК** adds a linked feature and hides its input in one undo step. Cancel leaves the model unchanged.
 
 Select the feature in history and choose **Изменить скругление** or **Изменить фаску** to verify a new size and update the same result body. **Удалить обработку ребра** removes the result and reveals the input if no other feature consumes it. Editing the input or reopening the document resolves the named edge again. A missing, split or merged edge blocks the rebuild before any changes are committed.
 
-Schema 32 stores the edge key, source, result, operation and size. Older independent results have no recorded edge key and stay independent. Each command processes one edge of one solid. Its output is terminal in the parametric graph. Existing assembly occurrences retain their original body references.
+Schema 32 introduced linked edge modifiers for derived bodies. Schema 35 adds direct extrusion sources. The saved key identifies a pair of named faces. The kernel resolves the current edge index on each rebuild. Older independent results have no recorded edge key and stay independent. Each command processes one edge of one solid. Its output is terminal in the parametric graph. Existing assembly occurrences retain their original body references.
 
 Merged workflows include exact primitives and boolean snapshots, STEP geometry exchange, constrained sketches, source-linked extrusion/revolution/cuts/fusion, drawing text/tables/dimensions, visual 3D notes, document tabs and recovery. Shared parameter dialogs, keyboard-accessible Ribbon menus and a cancellable Ribbon editor are available. See [delivery status](docs/DELIVERY_STATUS.md), [parallel delivery plan](docs/PARALLEL_DELIVERY_PLAN.md) and [completion specification](docs/PROJECT_COMPLETION_SPEC.md) for scope and acceptance limits.
 
