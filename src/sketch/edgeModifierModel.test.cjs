@@ -69,7 +69,7 @@ for (const edgeModifiers of [undefined, null, {}, new Array(1), Array(51).fill(f
 }
 for (const patch of [
   {id: ''}, {id: 'cut'}, {bodyId: 'cut-body'}, {bodyId: 'static-a'},
-  {sourceBodyId: 'missing'}, {sourceBodyId: 'root'}, {sourceBodyId: 'static-a'}, {sourceBodyId: 'beveled'},
+  {sourceBodyId: 'missing'}, {sourceBodyId: 'static-a'}, {sourceBodyId: 'beveled'},
   {kind: 'shell'}, {edgeIndex: 0}, {edgeKey: ''}, {edgeKey: 'bad\u0000key'}, {edgeKey: 0},
   {edgeKey: 'x'.repeat(16385)}, {size: Infinity}, {size: 0}, {size: -1}, {size: 1e-6},
   {size: 1000001}, {size: '2'},
@@ -108,5 +108,43 @@ assert.deepEqual(plain(removed.featureRebuildOrder), ['extrude', 'cut']);
 assert.deepEqual(plain(model.removeSketchCut(state, 'cut').edgeModifiers), []);
 assert.deepEqual(plain(model.removeSketch(state, 'sketch').edgeModifiers), []);
 assert.deepEqual(plain(state.edgeModifiers), source.edgeModifiers);
+
+const directBase = {version: 1, units: 'mm', sketches: [rectangularSketch], extrusions: [extrusion]};
+const directFillet = {...fillet, sourceBodyId: 'root'};
+const directSource = {...directBase, edgeModifiers: [directFillet]};
+const direct = validate(directSource);
+const face = (...parts) => JSON.stringify(['extrude', 'sketch', ...parts]);
+const edge = (...faces) => 'edge:' + JSON.stringify(faces.sort());
+const side = (a, b) => face('side', a, b);
+const start = face('start-cap');
+const end = face('end-cap');
+for (const edgeKey of [
+  edge(start, side('p1', 'p4')),
+  edge(end, side('p3', 'p4')),
+  edge(side('p1', 'p4'), side('p3', 'p4')),
+]) {
+  const modifier = {...directFillet, edgeKey, kind: 'chamfer'};
+  assert.deepEqual(plain(validate({...directBase, edgeModifiers: [modifier]}).edgeModifiers), [modifier]);
+}
+for (const edgeKey of [
+  edge(start, end),
+  edge(start, start),
+  edge(end, side('p1', 'p3')),
+  edge(end, side('p2', 'p1')),
+  edge(side('p1', 'p2'), side('p3', 'p4')),
+  edge(end, JSON.stringify(['other-extrusion', 'sketch', 'side', 'p1', 'p2'])),
+  'edge:' + JSON.stringify([side('p1', 'p2'), end]),
+  'arbitrary derived key',
+]) {
+  assert.throws(() => validate({...directBase, edgeModifiers: [{...directFillet, edgeKey}]}), /ключ ребра/);
+}
+assert.throws(() => validate({...directSource, sketches: [model.createCircleSketch('sketch')]}), /ключ ребра/);
+assert.throws(() => validate({...directSource, suppressedFeatures: [{featureId: 'extrude', output}]}), /исходное тело/);
+assert.throws(() => validate({...directSource, cuts: [{...cut, targetBodyId: directFillet.bodyId}]}),
+  /нельзя использовать в другой операции/);
+assert.deepEqual(plain(model.removeSketchEdgeModifier(direct, directFillet.id).edgeModifiers), []);
+assert.deepEqual(plain(model.pruneSketchExtrusions(direct, ['root']).edgeModifiers), []);
+assert.deepEqual(plain(model.removeSketch(direct, 'sketch').edgeModifiers), []);
+model.validateSketchReferences(direct, {bodies: [{id: 'root'}, {id: directFillet.bodyId}]});
 
 console.log('PASS: linked edge modifier records, terminal dependencies, suppression, and pruning');
