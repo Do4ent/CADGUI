@@ -92,7 +92,7 @@ def test_cut_moves_between_extrusions_and_unified_order_survives_native_reopen(p
 
     moved_path = tmp_path / 'unified-order.json'
     moved = save_document(page, tmp_path, moved_path.name)
-    assert moved['schemaVersion'] == 34
+    assert moved['schemaVersion'] == 35
     assert moved['sketchModel'] == {
         **before['sketchModel'],
         'featureRebuildOrder': [producer['id'], cut['id'], independent['id']],
@@ -116,7 +116,7 @@ def test_cut_moves_between_extrusions_and_unified_order_survives_native_reopen(p
     expect(tabs.last).to_have_attribute('aria-selected', 'true')
     expect_order(moved_order)
     reopened = save_document(page, tmp_path, 'unified-order-reopened.json')
-    assert reopened['schemaVersion'] == 34
+    assert reopened['schemaVersion'] == 35
     assert reopened['sketchModel'] == moved['sketchModel']
     assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(400 - 2 * math.pi)
     assert inspect(page, independent['bodyId'])['volume'] == pytest.approx(36)
