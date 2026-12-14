@@ -425,6 +425,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - All five focused Chromium cases passed on the final build. An earlier concurrent rebuild replaced a lazy chunk during the mate test. Keep preview output stable during browser runs.
 - Installed occt-wasm 5.27 shell probe passed for a 20 × 12 × 8 mm box opened at +Z. Intersection joins and +1 mm inward yielded 660 mm³, −1 mm outward yielded 852 mm³. Both survived BREP round trips. This was an API probe only.
 
+## December 14 — Single-opening extrusion shells
+
+- Main `a3c5b21` passed post-merge CI 49164190936. [PR #136](https://github.com/Do4ent/CADGUI/pull/136) on `feat/shell-main` at `332d3f5379dac913dab2523368cbbe01152afe79` adds named-cap shells, thickness and direction editing, schema 33, atomic rebuild and deletion. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/49217568155) is running.
+- Local production build, 95 suites and five focused Chromium cases passed. Review fixes cover default cut targets and hidden sources during sibling suppression. Shells support one cap and remain terminal. P1-06 milestones 02 and 03 remain partial. Five of eight packages and one of ten reuse milestones verified.
+- A draft API probe on a translated 10 × 20 × 30 mm prism passed both ±5° angles and both neutral caps with BREP and STEP round trips. Use a side face from the current BREP, plus an explicit neutral plane and pull vector.
+
 ## Resume
 
-Run `git fetch origin main`, `git log -1 --oneline origin/main` and `gh run view 49164190936`. Continue P1-06 milestone 03 with single-face shell, thickness validation and atomic rollback.
+Run `gh pr view 136 --json state,headRefOid,statusCheckRollup` and check current main before merging. Next P1-06 step is a linked draft on a named polygon side with explicit neutral cap.
