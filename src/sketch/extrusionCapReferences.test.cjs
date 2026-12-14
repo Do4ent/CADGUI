@@ -192,6 +192,29 @@ async function testSides(backend) {
   const editedRight = await checkSide(edited, rebuilt, right, 1, 24, 1);
   await checkSide(source, original, right, 1, 19, 1);
 
+  // Rebind a reversed polygon edge after cycling vertices and reversing the extrusion.
+  const draft = {id: 'taper', bodyId: 'drafted', sourceBodyId: feature.bodyId,
+    sketchId: feature.sketchId, startId: right.startId, endId: right.endId,
+    angle: 5, neutralRole: 'end-cap'};
+  const withDraft = state => ({...state, draftFeatures: [draft]});
+  const buildDraft = (state, base, inspector = inspect) => rebuildSketchBodies(
+    withDraft(state), base, async request => backend.execute(request), inspector);
+  const initialDraft = await buildDraft(source, original);
+  let inspections = 0;
+  const tapered = await buildDraft(edited, initialDraft, brep => { inspections++; return inspect(brep); });
+  assert.equal(inspections, 1);
+  const drafted = tapered.bodies.find(body => body.id === draft.bodyId);
+  const result = backend.execute({op: 'inspect', brep: drafted.brep});
+  const expected = 7 * 3 * 8 - 3 * 8 ** 2 * Math.tan(Math.PI / 36) / 2;
+  assert.ok(Math.abs(result.volume - expected) < 1e-6);
+  const persisted = parseDocument(serializeDocument({...createDocument('draft-test'),
+    sketchModel: withDraft(edited), exactModel: tapered}));
+  assert.deepEqual({...persisted.sketchModel.draftFeatures[0]}, draft);
+  const snapshot = JSON.stringify(tapered);
+  await assert.rejects(buildDraft(edited, tapered, async () => ({faces: []})), /грань/);
+  await assert.rejects(buildDraft({...edited, extrusions: [{...feature, depth: -100}]}, tapered));
+  assert.equal(JSON.stringify(tapered), snapshot);
+
   const nativeDocument = {...createDocument('side-reference-test'), sketchModel: edited, exactModel: rebuilt};
   const reopened = parseDocument(serializeDocument(nativeDocument));
   await checkSide(reopened.sketchModel, reopened.exactModel, right, 1, 24, 1);

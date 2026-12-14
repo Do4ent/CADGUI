@@ -1,3 +1,4 @@
+import {terminalModifiers} from '../sketch/cutGraph';
 import type {ChooseSplitFace} from '../documents/rebuildPlanarMates';
 import {assertAssemblyPlanarFaceSource,captureAssemblyPlanarFaceReference,resolveAssemblyPlanarFaceReference,type InspectPlanarFaces} from '../documents/assemblyFaceReferences';
 import {verifyImportedPlanarMates} from '../documents/assemblyPlanarMateImport';
@@ -24,8 +25,8 @@ const makeTab=(document:CadDocument,saved:string|null=null):EditorTab=>({documen
 const isDirty=(tab:EditorTab)=>tab.saved!==fingerprint(tab.document);
 
 function needsFeatureRebuild({document}:EditorTab):boolean{
- const {cuts,suppressedFeatures,edgeModifiers}=document.sketchModel;
- if(edgeModifiers?.length||document.sketchModel.shellFeatures?.length)return true;
+ const {cuts,suppressedFeatures}=document.sketchModel;
+ if(terminalModifiers(document.sketchModel).length)return true;
  return cuts?.some(cut=>cut.targetCap!==undefined&&!suppressedFeatures?.some(record=>record.featureId===cut.id))??false;
 }
 
@@ -240,7 +241,7 @@ export function useEditorDocuments(initial:()=>CadItem[]){
   })();
  };
  const bodyDependencies=(state:SketchModelState)=>[
-  ...[...(state.edgeModifiers??[]),...(state.shellFeatures??[])].map(feature=>({id:feature.id,inputs:[feature.sourceBodyId]})),
+  ...terminalModifiers(state).map(feature=>({id:feature.id,inputs:[feature.sourceBodyId]})),
   ...(state.cuts??[]).map(feature=>({id:feature.id,inputs:[feature.targetBodyId]})),
   ...[...(state.fusions??[]),...(state.bodyBooleans??[])].map(feature=>({id:feature.id,inputs:[feature.aBodyId,feature.bBodyId]}))
  ];

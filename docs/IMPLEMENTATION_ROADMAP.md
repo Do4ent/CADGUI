@@ -57,8 +57,9 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Operation history, editable properties, dependency awareness, reliable undo/redo.
 - Exit: state persists and remains consistent across reload and editing.
 
-- Named-edge fillets and symmetric chamfers use OCCT on a single solid. Schema 32 links each terminal result to its source and edge key. History supports size edits, removal and undo. Rebuild and reopen require one unambiguous continuation. Chained modifiers and draft remain open.
+- Named-edge fillets and symmetric chamfers use OCCT on a single solid. Schema 32 links each terminal result to its source and edge key. History supports size edits, removal and undo. Rebuild and reopen require one unambiguous continuation. Chained modifiers remain open.
 - Single-opening shells use OCCT intersection joins and a named start or end cap of an extrusion. Schema 33 records the cap role, thickness and offset direction. History supports editing, undo and removal. Rebuild resolves the opening again when the profile or signed depth changes. The result is terminal. Multiple openings and side-wall selection remain outside this command.
+- Schema 34 adds signed draft on one named outer polygon wall. The selected neutral cap fixes the cross-section. Positive angles remove material toward the opposite end. History supports angle and cap edits, undo and removal. Rebuild uses a fresh face catalog for both references and rejects invalid geometry before committing. The result is terminal.
 
 ### P1-07 — Workspaces
 - Sketch UI, assembly relations UI, drawing layouts/annotations UI, sheet metal and tube workflow scaffolds.
@@ -80,7 +81,7 @@ These ten milestones refine the three active packages in delivery order. The pro
 | --- | --- | --- | --- | --- |
 | 01 | P1-06 | Unified rebuild order using Graphlib and TinyQueue | Interleave independent roots and consumers, reject invalid moves, preserve suppression, Undo/Redo, legacy load and native reopen | [Verified #123](https://github.com/Do4ent/CADGUI/pull/123) |
 | 02 | P1-06 | Persistent face and edge references using indexed OCCT history, evaluate occt-wasm 5.27 | Resolve edits and Boolean lineage, report splits, deletions and ambiguity, migrate existing BREP documents safely | In progress |
-| 03 | P1-06 | Fillet, chamfer, shell and draft using OCCT modifiers | Select valid topology, edit dimensions, rebuild or roll back atomically, verify solids and reopen | In progress |
+| 03 | P1-06 | Fillet, chamfer, shell and draft using OCCT modifiers | Select valid topology, edit dimensions, rebuild or roll back atomically, verify solids and reopen | Verified for single-edge and single-face commands |
 | 04 | P1-07 | Advanced parametric sketch constraints using PlaneGCS | Compare signed dimensions, angles, tangency, degrees of freedom and conflict diagnostics with saved sketches | Planned |
 | 05 | P1-07 | Assembly constraint solver using Ansatz, with OndselSolver as a fallback | Browser worker, rigid mates, driven joints, loops, residuals, conflict handling and legacy placements | Planned |
 | 06 | P1-07 | Extended drawing exchange using dxf-parser and DXF Writer | Round-trip curves, dimensions and supported tables against external fixtures, warn on omissions and preserve BOM semantics | Planned |

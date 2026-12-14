@@ -17,6 +17,7 @@ interface Props {
   featureId: string;
   state: SketchModelState;
   exact: ExactModelState;
+  onDraft?: (edge: Edge, sourceBodyId: string) => void;
   onShell?: (role: Role, sourceBodyId: string) => void;
 }
 
@@ -35,7 +36,7 @@ const descriptions: Record<Extract<Resolution, {status: 'unresolved'}>['reason']
   'ambiguous-side': 'В ожидаемом положении найдено несколько боковых граней.',
 };
 
-export function ExtrusionCapInspector({featureId, state, exact, onShell}: Props) {
+export function ExtrusionCapInspector({featureId, state, exact, onShell, onDraft}: Props) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [result, setResult] = useState<{
     featureId: string;
@@ -98,5 +99,7 @@ export function ExtrusionCapInspector({featureId, state, exact, onShell}: Props)
     </div>}
     {onShell && role && resolution?.status === 'resolved' &&
       <button type="button" onClick={() => onShell(role, resolution.bodyId)}>Оболочка</button>}
+    {onDraft && selectedEdge && resolution?.status === 'resolved' &&
+      <button type="button" onClick={() => onDraft(selectedEdge, resolution.bodyId)}>Уклон</button>}
   </section>;
 }
