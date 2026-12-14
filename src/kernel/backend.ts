@@ -5,7 +5,7 @@ import {validateSketchRegion,boundarySignedArea} from '../sketch/region';
 import type {SketchRegionBoundary} from '../sketch/types';
 import {validateMixedEdges} from '../sketch/mixed';
 import {profilePoints,sketchPointToWorld,sketchNormal} from '../sketch/model';
-import {OcctKernel,type ShapeHandle} from 'occt-wasm';
+import {JoinType,OcctKernel,type ShapeHandle} from 'occt-wasm';
 import {MAX_BREP_LENGTH} from './model';
 import type {KernelBodyResult,KernelOutput,KernelRequest,PlanarFaceDescriptor,PlanarFaceInspection,Vec3} from './types';
 const MAX_TRIANGLES=200_000,MAX_COORDINATE=1_000_000;
@@ -53,6 +53,39 @@ export class ExactKernelBackend{
   const resultSolid = k.getShapeType(result) === 'solid' ? result : k.getSubShapes(result, 'solid')[0];
   if (k.isSame(solid, resultSolid) || k.toBREP(resultSolid) === source) {
    throw Error('Операция над ребром не изменила тело');
+  }
+  return result;
+ }
+
+ private shell(request: Extract<KernelRequest, {op: 'shell'}>): ShapeHandle {
+  const k = this.kernel;
+  const {faceIndex, direction} = request;
+  if (direction !== 'inward' && direction !== 'outward') throw Error('Неизвестное направление оболочки');
+  const thickness = number(request.thickness, true);
+  const shape = this.read(request.brep);
+  if (k.isNull(shape) || !k.isValid(shape) || this.solidOnly(shape) !== 1) {
+   throw Error('Оболочка требует одного корректного объёмного тела');
+  }
+  const faceCount = k.subShapeCount(shape, 'face');
+  if (!Number.isInteger(faceIndex) || faceIndex < 0 || faceIndex >= faceCount || faceCount > MAX_TRIANGLES) {
+   throw Error('Недопустимый индекс грани или слишком много граней в теле');
+  }
+  // Match inspectPlanarFaces on the request snapshot before unwrapping its solid.
+  const face = k.getSubShapes(shape, 'face')[faceIndex];
+  if (k.surfaceType(face) !== 'plane') throw Error('Для отверстия оболочки требуется плоская грань');
+  const solid = k.getShapeType(shape) === 'solid' ? shape : k.getSubShapes(shape, 'solid')[0];
+  const sourceVolume = k.getVolume(solid);
+  if (!Number.isFinite(sourceVolume) || sourceVolume <= 0) throw Error('Некорректный объём исходного тела');
+
+  const offset = direction === 'inward' ? thickness : -thickness;
+  const result = k.shell(solid, [face], offset, 1e-6, JoinType.Intersection);
+  if (k.isNull(result) || !k.isValid(result) || this.solidOnly(result) !== 1) {
+   throw Error('Ядро не смогло построить корректную оболочку');
+  }
+  const resultSolid = k.getShapeType(result) === 'solid' ? result : k.getSubShapes(result, 'solid')[0];
+  if (k.isSame(resultSolid, solid) || k.toBREP(resultSolid) === k.toBREP(solid) ||
+      (direction === 'inward' && k.getVolume(resultSolid) >= sourceVolume)) {
+   throw Error('Ядро не смогло построить отверстие оболочки');
   }
   return result;
  }
@@ -269,6 +302,7 @@ export class ExactKernelBackend{
     }
     case 'box':{const size=vector(request.size);size.forEach(v=>number(v,true));const origin=vector(request.origin);shape=k.makeBox(...size);if(origin.some(Boolean))shape=k.translate(shape,...origin);break;}
     case 'cylinder':{const radius=number(request.radius,true),height=number(request.height,true),origin=vector(request.origin);shape=k.makeCylinder(radius,height);if(origin.some(Boolean))shape=k.translate(shape,...origin);break;}
+    case 'shell':shape=this.shell(request);break;
     case 'edge-modifier':shape=this.modifyEdge(request);break;
     case 'body-boolean':{const a=this.read(request.a),b=this.read(request.b);if(!k.isValid(a)||!k.isValid(b)||!this.solidOnly(a)||!this.solidOnly(b))throw Error('Некорректные операнды');if(request.kind!=='cut'&&request.kind!=='common')throw Error('Неизвестная булева операция');const overlap=k.common(a,b),solids=k.getSubShapes(overlap,'solid');if(!solids.some(s=>k.isValid(s)&&Number.isFinite(k.getVolume(s))&&k.getVolume(s)>0))throw Error('Операнды не имеют общего объёмного материала; документ не изменён');shape=request.kind==='common'?overlap:k.cut(a,b);break;}
     case 'boolean':{const a=this.read(request.a),b=this.read(request.b);if(!k.isValid(a)||!k.isValid(b))throw Error('Некорректный источник булевой операции');this.solidOnly(a);this.solidOnly(b);if(!['fuse','cut','common'].includes(request.kind))throw Error('Неизвестная булева операция');shape=k[request.kind](a,b);break;}
