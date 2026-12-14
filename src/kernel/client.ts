@@ -31,9 +31,10 @@ export class KernelClient{
       !Array.isArray(result.entries)) throw Error('Неожиданный ответ инспекции связей');
   return result;
  }
- inspectPlanarFaces(brep:string):Promise<PlanarFaceInspection>{
-  return this.dispatch({op:'planar-faces',brep}).then(result=>{
-   if(typeof result==='string'||!('kind' in result)||result.kind!=='planar-faces'||result.brep!==brep)throw Error('Неожиданный ответ инспекции граней');
+ inspectPlanarFaces(brep:string,includeEdges=false):Promise<PlanarFaceInspection>{
+  return this.dispatch(includeEdges ? {op:'planar-faces',brep,includeEdges} : {op:'planar-faces',brep}).then(result=>{
+   if(typeof result==='string'||!('kind' in result)||result.kind!=='planar-faces'||result.brep!==brep ||
+       (includeEdges && !Array.isArray(result.edgeFaces))) throw Error('Неожиданный ответ инспекции граней');
    return result;
   });
  }

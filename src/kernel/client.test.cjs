@@ -12,6 +12,15 @@ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleK
  const planeResult={kind:'planar-faces',brep:'a',faces:[]};workers[0].reply(planeResult);assert.equal(await planes,planeResult);
  assert.equal((await c.execute(request)).volume,24,'face inspection does not replace the mesh cache');
  const wrongPlanes=c.inspectPlanarFaces('a');workers[0].reply({...planeResult,brep:'b'});await assert.rejects(wrongPlanes,/ответ инспекции/);
+ assert.equal('includeEdges' in workers[0].messages.at(-1).request,false);
+ const withEdges=c.inspectPlanarFaces('a',true);
+ assert.equal(workers[0].messages.at(-1).request.includeEdges,true);
+ const edgeResult={...planeResult,edgeFaces:[[0,1]]};
+ workers[0].reply(edgeResult);
+ assert.equal(await withEdges,edgeResult);
+ const missingEdges=c.inspectPlanarFaces('a',true);
+ workers[0].reply(planeResult);
+ await assert.rejects(missingEdges,/ответ инспекции/);
  const traceRequest={op:'boolean-topology',operation:'cut',a:'a',b:'b',result:'c'};
  const trace=c.inspectBooleanTopology(traceRequest);
  assert.deepEqual(workers[0].messages.at(-1).request,traceRequest);

@@ -12,7 +12,7 @@ self.onmessage=(event:MessageEvent<{id:number;request:KernelWorkerRequest}>)=>{
  queue=queue.then(async()=>{
   try{
    const kernel=await backend();
-   const result = request.op === 'planar-faces' ? kernel.inspectPlanarFaces(request.brep)
+   const result = request.op === 'planar-faces' ? kernel.inspectPlanarFaces(request.brep, request.includeEdges)
     : request.op === 'boolean-topology' ? kernel.inspectBooleanTopology(request)
     : kernel.execute(request);
    self.postMessage({id,result} satisfies KernelWorkerReply);
