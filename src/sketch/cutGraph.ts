@@ -81,7 +81,7 @@ export function orderedSketchCuts(state:SketchModelState):SketchCut[]{return ord
 export function ownedSketchBodyIds(state: SketchModelState): string[] {
   return [
     ...state.extrusions, ...(state.revolutions ?? []), ...(state.cuts ?? []),
-    ...(state.fusions ?? []), ...(state.bodyBooleans ?? []), ...(state.edgeModifiers ?? []),
+    ...(state.fusions ?? []), ...(state.bodyBooleans ?? []), ...(state.edgeModifiers ?? []), ...(state.shellFeatures ?? []),
   ].map(feature => feature.bodyId);
 }
 /** Deleting either operand invalidates its derived output and all descendants.
@@ -94,6 +94,11 @@ export function pruneDerivedCuts(state:SketchModelState,removedIds:readonly stri
   ...(state.cuts!==undefined?{cuts}:{}),
   ...(state.fusions!==undefined?{fusions}:{}),
   ...(state.bodyBooleans!==undefined?{bodyBooleans}:{}),
+  ...(state.shellFeatures !== undefined ? {
+    shellFeatures: state.shellFeatures
+      .filter(feature => !removed.has(feature.bodyId) && !removed.has(feature.sourceBodyId))
+      .map(feature => ({...feature})),
+  } : {}),
   ...(state.edgeModifiers !== undefined ? {
     edgeModifiers: state.edgeModifiers
       .filter(feature => !removed.has(feature.bodyId) && !removed.has(feature.sourceBodyId))
