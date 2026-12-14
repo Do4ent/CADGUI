@@ -70,6 +70,42 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  const originalFillet=kernel.fillet;
  kernel.fillet=function(solid){return this.fromBREP(this.toBREP(solid));};
  try{reject({...bevel,kind:'fillet'});}finally{kernel.fillet=originalFillet;}
+ const draftStock=request({op:'box',size:[10,20,30],origin:[11,-7,13]});
+ const draftFaces=planarFaces(draftStock.brep).faces;
+ const side=draftFaces.find(face=>face.normal[0]===1);
+ const caps=draftFaces.filter(face=>Math.abs(face.normal[2])===1);
+ const draft={op:'draft',brep:draftStock.brep,faceIndex:side.faceIndex,neutralFaceIndex:caps[0].faceIndex,angle:5};
+ for(const cap of caps){
+  for(const angle of [5,-5]){
+   const result=request({...draft,neutralFaceIndex:cap.faceIndex,angle});
+   const taper=30*Math.tan(angle*Math.PI/180);
+   near(result.volume,6000-taper*20*30/2);
+   equal(result.topology.solids,1);equal(result.topology.faces,6);mesh(result);
+   const reopened=request({op:'inspect',brep:result.brep});
+   near(reopened.volume,result.volume);
+   // Both caps keep their Z position, and the neutral cap keeps its X extent.
+   for(const capZ of [13,43]){
+    const coordinates=reopened.mesh.positions;
+    const edgeX=[];
+    for(let i=0;i<coordinates.length;i+=3){
+     if(Math.abs(coordinates[i+2]-capZ)<1e-6)edgeX.push(coordinates[i]);
+    }
+    near(Math.max(...edgeX),Math.abs(cap.origin[2]-capZ)<1e-6?21:21-taper);
+   }
+  }
+ }
+ near(request({op:'inspect',brep:draftStock.brep}).volume,6000);
+ for(const angle of [0,90,-90,Infinity,NaN])reject({...draft,angle});
+ for(const index of [-1,.5,Infinity,NaN,draftStock.topology.faces]){
+  reject({...draft,faceIndex:index});
+  reject({...draft,neutralFaceIndex:index});
+ }
+ reject({...draft,neutralFaceIndex:draft.faceIndex});
+ reject({...draft,faceIndex:caps[1].faceIndex});
+ reject({...draft,brep:cylinder.brep,faceIndex:0,neutralFaceIndex:1});
+ reject({...draft,brep:cylinder.brep,faceIndex:1,neutralFaceIndex:0});
+ reject({...draft,brep:disjoint.brep});
+ reject({...draft,brep:'bad'});
  function booleanTopology(operation,a,b,result){
   const count=kernel.shapeCount;
   try{
@@ -166,6 +202,6 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  for(const input of [{op:'box',size:[0,3,4],origin:[0,0,0]},{op:'box',size:[NaN,3,4],origin:[0,0,0]},{op:'cylinder',radius:0,height:5,origin:[0,0,0]},{op:'cylinder',radius:2,height:Infinity,origin:[0,0,0]},{op:'inspect',brep:'bad'},{op:'inspect',brep:'CASCADE Topology V3\nmalformed'},{op:'import-step',text:'bad'},{op:'import-step',text:'ISO-10303-21;\nnot a STEP file\nEND-ISO-10303-21;'},{op:'boolean',kind:'common',a:box.brep,b:distant.brep}])reject(input);
  // Repeated deserialize/tessellate requests must not retain temporary native handles.
  for(let i=0;i<12;i++){const result=request({op:'inspect',brep:box.brep});near(result.volume,24);}equal(kernel.shapeCount,0);
- console.log(`PASS: ${checks} actual OCCT WASM backend analytic geometry, booleans, edge modifiers, shells, mesh ranges, BREP/STEP and arena cleanup checks`);
+ console.log(`PASS: ${checks} actual OCCT WASM backend analytic geometry, booleans, edge modifiers, shells, drafts, mesh ranges, BREP/STEP and arena cleanup checks`);
  }finally{kernel[Symbol.dispose]();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

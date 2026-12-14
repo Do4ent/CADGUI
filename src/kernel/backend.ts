@@ -57,6 +57,48 @@ export class ExactKernelBackend{
   return result;
  }
 
+ private draft(request: Extract<KernelRequest, {op: 'draft'}>): ShapeHandle {
+  const k = this.kernel;
+  const {faceIndex, neutralFaceIndex} = request;
+  const angle = number(request.angle);
+  if (angle === 0 || Math.abs(angle) >= 90) throw Error('Модуль угла уклона должен быть больше 0° и меньше 90°');
+
+  const shape = this.read(request.brep);
+  if (k.isNull(shape) || !k.isValid(shape) || this.solidOnly(shape) !== 1) {
+   throw Error('Уклон требует одного корректного объёмного тела');
+  }
+  const faceCount = k.subShapeCount(shape, 'face');
+  if (faceCount > MAX_TRIANGLES || faceIndex === neutralFaceIndex ||
+      ![faceIndex, neutralFaceIndex].every(index => Number.isInteger(index) && index >= 0 && index < faceCount)) {
+   throw Error('Для уклона требуются две разные грани исходного тела');
+  }
+  const faces = k.getSubShapes(shape, 'face');
+  const face = faces[faceIndex], neutral = faces[neutralFaceIndex];
+  if (k.surfaceType(face) !== 'plane' || k.surfaceType(neutral) !== 'plane') {
+   throw Error('Для уклона требуются плоские грани');
+  }
+  const {normal: sideNormal} = this.describePlanarFace(face, faceIndex);
+  const {origin: [x, y, z], normal: [nx, ny, nz]} = this.describePlanarFace(neutral, neutralFaceIndex);
+  if (Math.abs(sideNormal[0]*nx + sideNormal[1]*ny + sideNormal[2]*nz) > 1e-9) {
+   throw Error('Боковая грань и нейтральное основание должны быть перпендикулярны');
+  }
+
+  const solid = k.getShapeType(shape) === 'solid' ? shape : k.getSubShapes(shape, 'solid')[0];
+  const sourceVolume = k.getVolume(solid);
+  if (!Number.isFinite(sourceVolume) || sourceVolume <= 0) throw Error('Некорректный объём исходного тела');
+  // Pull inward from either cap so positive angles always remove material.
+  const pull = {x: -nx, y: -ny, z: -nz};
+  const result = k.draft(solid, face, angle * Math.PI / 180, pull, {origin: {x, y, z}, normal: pull});
+  if (k.isNull(result) || !k.isValid(result) || this.solidOnly(result) !== 1) {
+   throw Error('Ядро не смогло построить корректный уклон');
+  }
+  const resultVolume = k.getVolume(result);
+  if (!Number.isFinite(resultVolume) || resultVolume <= 0 || (sourceVolume - resultVolume) * Math.sign(angle) <= 0) {
+   throw Error('Уклон не изменил объём тела в заданном направлении');
+  }
+  return result;
+ }
+
  private shell(request: Extract<KernelRequest, {op: 'shell'}>): ShapeHandle {
   const k = this.kernel;
   const {faceIndex, direction} = request;
@@ -125,18 +167,23 @@ export class ExactKernelBackend{
   const faces: PlanarFaceDescriptor[] = [];
   for (const [faceIndex, face] of k.getSubShapes(shape, 'face').entries()) {
    if (k.surfaceType(face) !== 'plane') continue;
-   // Evaluate the analytic surface at its projected area center. OCCT's
-   // surfaceNormal already includes the face orientation and location.
-   const {u, v} = k.uvFromPoint(face, k.getSurfaceCenterOfMass(face));
-   const {x, y, z} = k.pointOnSurface(face, u, v);
-   const {x: nx, y: ny, z: nz} = k.surfaceNormal(face, u, v);
-   if (![x, y, z].every(Number.isFinite)) throw Error('Некорректный центр плоской грани');
-   if (![nx, ny, nz].every(Number.isFinite) || Math.abs(Math.hypot(nx, ny, nz) - 1) > 1e-9) {
-    throw Error('Некорректная нормаль плоской грани');
-   }
-   faces.push({faceIndex, origin: [x, y, z], normal: [nx || 0, ny || 0, nz || 0]});
+   faces.push(this.describePlanarFace(face, faceIndex));
   }
   return faces;
+ }
+
+ private describePlanarFace(face: ShapeHandle, faceIndex: number): PlanarFaceDescriptor {
+  const k = this.kernel;
+  // Evaluate the analytic surface at its projected area center. OCCT's
+  // surfaceNormal already includes the face orientation and location.
+  const {u, v} = k.uvFromPoint(face, k.getSurfaceCenterOfMass(face));
+  const {x, y, z} = k.pointOnSurface(face, u, v);
+  const {x: nx, y: ny, z: nz} = k.surfaceNormal(face, u, v);
+  if (![x, y, z].every(Number.isFinite)) throw Error('Некорректный центр плоской грани');
+  if (![nx, ny, nz].every(Number.isFinite) || Math.abs(Math.hypot(nx, ny, nz) - 1) > 1e-9) {
+   throw Error('Некорректная нормаль плоской грани');
+  }
+  return {faceIndex, origin: [x, y, z], normal: [nx || 0, ny || 0, nz || 0]};
  }
 
  private regionFace(request: Pick<Extract<KernelRequest, {op: 'cut-region'}>, 'region' | 'plane' | 'origin'>) {
@@ -302,6 +349,7 @@ export class ExactKernelBackend{
     }
     case 'box':{const size=vector(request.size);size.forEach(v=>number(v,true));const origin=vector(request.origin);shape=k.makeBox(...size);if(origin.some(Boolean))shape=k.translate(shape,...origin);break;}
     case 'cylinder':{const radius=number(request.radius,true),height=number(request.height,true),origin=vector(request.origin);shape=k.makeCylinder(radius,height);if(origin.some(Boolean))shape=k.translate(shape,...origin);break;}
+    case 'draft':shape=this.draft(request);break;
     case 'shell':shape=this.shell(request);break;
     case 'edge-modifier':shape=this.modifyEdge(request);break;
     case 'body-boolean':{const a=this.read(request.a),b=this.read(request.b);if(!k.isValid(a)||!k.isValid(b)||!this.solidOnly(a)||!this.solidOnly(b))throw Error('Некорректные операнды');if(request.kind!=='cut'&&request.kind!=='common')throw Error('Неизвестная булева операция');const overlap=k.common(a,b),solids=k.getSubShapes(overlap,'solid');if(!solids.some(s=>k.isValid(s)&&Number.isFinite(k.getVolume(s))&&k.getVolume(s)>0))throw Error('Операнды не имеют общего объёмного материала; документ не изменён');shape=request.kind==='common'?overlap:k.cut(a,b);break;}

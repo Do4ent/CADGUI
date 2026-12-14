@@ -1,3 +1,4 @@
+import {resolveDraft} from './draft';
 import {resolveShell} from './shell';
 import {resolveModifier, stageModifiedBody} from './edgeModifier';
 import type {ChainRow} from './booleanChain';
@@ -89,6 +90,10 @@ export async function rebuildSketchBodies(
  }
  for (const feature of state.shellFeatures ?? []) {
   const result = await resolveShell(state, exact, feature, {execute, inspectPlanarFaces});
+  exact = stageModifiedBody(exact, feature, result);
+ }
+ for (const feature of state.draftFeatures ?? []) {
+  const result = await resolveDraft(state, exact, feature, {execute, inspectPlanarFaces});
   exact = stageModifiedBody(exact, feature, result);
  }
  return validateExactModelState(exact);

@@ -14,6 +14,14 @@ For a straight profile segment, choose **Стенка вырезания** in th
 
 Undo restores both the geometry and the placement. If a support face splits, **Выбор опорной грани** lists verified planar fragments by center coordinates in local millimeters. Choose a fragment for each affected mate and check its normal before confirming. Cancel returns to the draft without changing the assembly. Previously split faces require confirmation on subsequent geometry changes. Merged, missing or unverified references block the edit. Reopening a file still checks the saved geometry and placement.
 
+### Draft a side of a polygon extrusion
+
+Select the extrusion in feature history. Under **Грани выдавливания**, choose **Боковая грань** by its sketch endpoints. Click **Уклон** once the side resolves. Choose the start or end cap under **Нейтральная грань**. The section there stays fixed. A positive angle narrows the body toward the opposite cap. A negative angle widens it. Use a nonzero angle strictly between −90° and 90°.
+
+**Проверить** computes the solid, volume and area. **ОК** commits one linked operation. Select it in history to **Изменить уклон** or **Удалить уклон**. Schema 34 records the source body, polygon sketch, endpoint IDs, neutral cap role and angle. Rebuild and reopen resolve both faces on the current solid. An ambiguous reference or failed draft cancels the edit.
+
+The command handles one planar outer wall of a closed polygon extrusion. Its result is terminal. Multiple walls, curved profiles and arbitrary neutral planes remain outside this command.
+
 ### Hollow an extrusion
 
 Select an extrusion in feature history. Under **Грани выдавливания**, choose **Начальная грань** or **Конечная грань** to identify the face to remove. Once the face resolves, click **Оболочка**. Set the wall thickness in millimeters and choose **Внутрь** to preserve the outside dimensions or **Наружу** to build outside the source. **Проверить** computes the exact solid, volume and surface area. Changing either parameter requires another check. **ОК** creates the linked result and hides the source in one undo step.

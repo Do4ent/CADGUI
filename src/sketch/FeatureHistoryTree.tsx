@@ -9,8 +9,8 @@ export interface FeatureHistoryTreeProps {
  onSelect:(nodeId:string,bodyId?:string)=>void;
  disabled?:boolean;
 }
-const kindNames:Record<FeatureHistoryKind,string>={shell:'Оболочка','edge-modifier':'Обработка ребра',sketch:'Эскиз',body:'Статическое тело',extrusion:'Выдавливание',revolution:'Вращение',cut:'Вырезание',fusion:'Объединение','body-boolean':'Булева операция'};
-const kindIcons:Record<FeatureHistoryKind,TechnicalIconKind>={shell:'thickness','edge-modifier':'length',sketch:'profile',body:'material',extrusion:'direction',revolution:'angle',cut:'thickness',fusion:'material','body-boolean':'thickness'};
+const kindNames:Record<FeatureHistoryKind,string>={draft:'Уклон',shell:'Оболочка','edge-modifier':'Обработка ребра',sketch:'Эскиз',body:'Статическое тело',extrusion:'Выдавливание',revolution:'Вращение',cut:'Вырезание',fusion:'Объединение','body-boolean':'Булева операция'};
+const kindIcons:Record<FeatureHistoryKind,TechnicalIconKind>={draft:'angle',shell:'thickness','edge-modifier':'length',sketch:'profile',body:'material',extrusion:'direction',revolution:'angle',cut:'thickness',fusion:'material','body-boolean':'thickness'};
 
 /** Flat inspection tree: a shared DAG source occurs once, not once per consumer. */
 export function FeatureHistoryTree({history,selectedId=null,onSelect,disabled=false}:FeatureHistoryTreeProps){

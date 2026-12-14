@@ -1,20 +1,35 @@
 import {TechnicalIcon} from "../components/icons/TechnicalIcon";
-import type {ShellFeature} from "./types";
+import type {DraftFeature, ShellFeature} from "./types";
 import {useEffect, useId, useRef, useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import {ParameterField} from '../components/dialog/ParameterField';
 import type {KernelBodyResult} from '../kernel/types';
 
-interface ModifierDialogProps {
-  kind: 'fillet' | 'chamfer' | 'shell';
-  initialDirection?: ShellFeature['direction'];
+interface ModifierOptions<T extends string> {
+  initialOption: T;
+  preview: (size: number, option: T) => Promise<KernelBodyResult>;
+  onConfirm: (result: KernelBodyResult, size: number, option: T) => Promise<void>;
+}
+
+type ModifierDialogProps = {
   initialSize?: number;
   targetLabel: string;
   bodyName: string;
-  preview: (size: number, direction: ShellFeature['direction']) => Promise<KernelBodyResult>;
-  onConfirm: (result: KernelBodyResult, size: number, direction: ShellFeature['direction']) => Promise<void>;
   onCancel: () => void;
-}
+} & (
+  | ({kind: 'shell'} & ModifierOptions<ShellFeature['direction']>)
+  | ({kind: 'draft'} & ModifierOptions<DraftFeature['neutralRole']>)
+  | {kind: 'fillet' | 'chamfer';
+     preview: (size: number) => Promise<KernelBodyResult>;
+     onConfirm: (result: KernelBodyResult, size: number) => Promise<void>}
+);
+
+const fields = {
+  shell: {title: 'Оболочка', label: 'Толщина, мм', icon: 'thickness', defaultSize: 1},
+  draft: {title: 'Уклон', label: 'Угол, °', icon: 'angle', defaultSize: 5},
+  fillet: {title: 'Скругление ребра', label: 'Радиус, мм', icon: 'length', defaultSize: 0.25},
+  chamfer: {title: 'Фаска ребра', label: 'Размер фаски, мм', icon: 'length', defaultSize: 0.25},
+} as const;
 
 type Verification =
   | {status: 'idle'}
@@ -28,18 +43,24 @@ export function ModifierDialog(props: ModifierDialogProps) {
   return <ModifierForm key={JSON.stringify([props.kind, props.bodyName, props.targetLabel])} {...props}/>;
 }
 
-function ModifierForm({kind, initialDirection = 'inward', initialSize, targetLabel, bodyName, preview, onConfirm, onCancel}: ModifierDialogProps) {
-  const shell = kind === 'shell';
-  const directionId = useId();
-  const [direction, setDirection] = useState(initialDirection);
-  const [value, setValue] = useState(String(initialSize ?? (shell ? 1 : 0.25)));
+function ModifierForm(props: ModifierDialogProps) {
+  const {kind, initialSize, targetLabel, bodyName, onCancel} = props;
+  const field = fields[kind];
+  const optionId = useId();
+  const [second, setSecond] = useState(
+    (props.kind === 'shell' && props.initialOption === 'outward') ||
+    (props.kind === 'draft' && props.initialOption === 'end-cap'));
+  const direction = second ? 'outward' : 'inward';
+  const neutralRole = second ? 'end-cap' : 'start-cap';
+  const [value, setValue] = useState(String(initialSize ?? field.defaultSize));
   const [verification, setVerification] = useState<Verification>({status: 'idle'});
   const request = useRef(0);
   const size = Number(value.trim().replace(',', '.'));
-  const valid = Number.isFinite(size) && (shell ? size >= 1e-5 && size <= 1e6 : size > 0);
+  const valid = Number.isFinite(size) && (kind === 'draft' ? size !== 0 && Math.abs(size) < 90
+    : kind === 'shell' ? size >= 1e-5 && size <= 1e6 : size > 0);
   const pending = verification.status === 'pending';
   const verified = verification.status === 'verified' && valid && verification.size === size ? verification : null;
-  const fillet = kind === 'fillet';
+
 
   useEffect(() => () => { request.current++; }, []);
 
@@ -54,7 +75,8 @@ function ModifierForm({kind, initialDirection = 'inward', initialSize, targetLab
     const current = ++request.current;
     setVerification({status: 'pending'});
     try {
-      const result = await preview(size, direction);
+      const result = await (props.kind === 'draft' ? props.preview(size, neutralRole)
+        : props.kind === 'shell' ? props.preview(size, direction) : props.preview(size));
       if (request.current === current) setVerification({status: 'verified', size, result});
     } catch (error) {
       if (request.current === current) {
@@ -72,12 +94,14 @@ function ModifierForm({kind, initialDirection = 'inward', initialSize, targetLab
     onCancel();
   }
 
-  return <Dialog open title={shell ? 'Оболочка' : fillet ? 'Скругление ребра' : 'Фаска ребра'}
+  return <Dialog open title={field.title}
     onCancel={cancel} confirmDisabled={!verified}
     onConfirm={async () => {
       if (!verified) return;
       try {
-        await onConfirm(verified.result, verified.size, direction);
+        if (props.kind === 'draft') await props.onConfirm(verified.result, verified.size, neutralRole);
+        else if (props.kind === 'shell') await props.onConfirm(verified.result, verified.size, direction);
+        else await props.onConfirm(verified.result, verified.size);
       } catch (error) {
         setVerification({status: 'error', message: error instanceof Error ? error.message : String(error)});
       }
@@ -86,21 +110,30 @@ function ModifierForm({kind, initialDirection = 'inward', initialSize, targetLab
     <div>{initialSize === undefined
       ? 'Операция появится в истории построения. Исходное тело будет скрыто.'
       : 'Изменение обновит существующую операцию и её результат.'}</div>
-    {shell && <div className="bc-parameter">
-      <label htmlFor={directionId} title="С какой стороны от исходной поверхности строить стенки">
-        <span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>Направление
+    {(kind === 'draft' || kind === 'shell') && <div className="bc-parameter">
+      <label htmlFor={optionId} title={kind === 'draft' ? 'Сечение на этой грани останется неизменным'
+        : 'С какой стороны от исходной поверхности строить стенки'}>
+        <span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>
+        {kind === 'draft' ? 'Нейтральная грань' : 'Направление'}
       </label>
-      <select id={directionId} value={direction} onChange={event => {
+      <select id={optionId} value={kind === 'draft' ? neutralRole : direction} onChange={event => {
         request.current++;
-        setDirection(event.target.value === 'outward' ? 'outward' : 'inward');
+        setSecond(event.target.selectedIndex === 1);
         setVerification({status: 'idle'});
       }}>
-        <option value="inward">Внутрь</option>
-        <option value="outward">Наружу</option>
+        {kind === 'draft' ? <>
+          <option value="start-cap">Начальная грань</option>
+          <option value="end-cap">Конечная грань</option>
+        </> : <>
+          <option value="inward">Внутрь</option>
+          <option value="outward">Наружу</option>
+        </>}
       </select>
     </div>}
-    <ParameterField label={shell ? 'Толщина, мм' : fillet ? 'Радиус, мм' : 'Размер фаски, мм'} icon={shell ? 'thickness' : 'length'}
-      value={value} onChange={changeValue} error={valid ? undefined : shell ? 'Допустимая толщина от 0,00001 до 1 000 000 мм.' : 'Введите положительное конечное число.'}/>
+    <ParameterField label={field.label} icon={field.icon} value={value} onChange={changeValue}
+      help={kind === 'draft' ? 'Положительный угол сужает тело от нейтральной грани, отрицательный расширяет.' : undefined}
+      error={valid ? undefined : kind === 'draft' ? 'Введите ненулевой угол между −90° и 90°.'
+        : kind === 'shell' ? 'Допустимая толщина от 0,00001 до 1 000 000 мм.' : 'Введите положительное конечное число.'}/>
     <div><button type="button" disabled={!valid || pending} onClick={verify}>Проверить</button></div>
     {pending && <div role="status">Выполняется проверка…</div>}
     {verified && <div role="status">
