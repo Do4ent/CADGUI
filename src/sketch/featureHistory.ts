@@ -4,7 +4,7 @@ import {orderedRebuildFeatures} from './cutGraph';
 import type {SketchModelState} from './types';
 import type {ExactModelState} from '../kernel/types';
 
-export type FeatureHistoryKind='sketch'|'extrusion'|'revolution'|'cut'|'fusion'|'body-boolean'|'edge-modifier'|'body';
+export type FeatureHistoryKind='sketch'|'extrusion'|'revolution'|'cut'|'fusion'|'body-boolean'|'edge-modifier'|'shell'|'body';
 export type FeatureHistoryNode=Readonly<{id:string;sourceId:string;kind:FeatureHistoryKind;label:string;bodyId?:string;sketchId?:string;upstream:readonly string[];downstream:readonly string[];status:'ready'|'broken'|'suppressed'}>;
 export type FeatureHistoryDiagnostic=Readonly<{code:'missing-source'|'missing-result'|'duplicate-id'|'duplicate-output'|'cycle';nodeId?:string;sourceId?:string;message:string}>;
 export type FeatureHistory=Readonly<{nodes:readonly FeatureHistoryNode[];diagnostics:readonly FeatureHistoryDiagnostic[]}>;
@@ -41,6 +41,9 @@ export function buildFeatureHistory(state:SketchModelState,exactModel?:ExactMode
  }
  for (const modifier of state.edgeModifiers ?? []) {
   add('edge-modifier',modifier.id,modifierTitle(modifier),[],[modifier.sourceBodyId],modifier.bodyId);
+ }
+ for (const shell of state.shellFeatures ?? []) {
+  add('shell',shell.id,modifierTitle(shell),[],[shell.sourceBodyId],shell.bodyId);
  }
  const outputs=new Map<string,string>(),sketches=new Map<string,string>(),identities=new Set<string>();
  for(const p of pending){const n=p.node;if(identities.has(n.id)){diagnostics.push({code:'duplicate-id',nodeId:n.id,sourceId:n.sourceId,message:'Повторный идентификатор источника'});bad.add(n.id);}identities.add(n.id);if(n.kind==='sketch')sketches.set(n.sourceId,n.id);if(n.bodyId){if(outputs.has(n.bodyId)){diagnostics.push({code:'duplicate-output',nodeId:n.id,sourceId:n.bodyId,message:'Несколько операций владеют одним телом'});bad.add(n.id);bad.add(outputs.get(n.bodyId)!);}else outputs.set(n.bodyId,n.id);}}

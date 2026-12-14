@@ -1,3 +1,4 @@
+import {terminalModifiers} from './cutGraph';
 import {validateSketchModelState,validateSketchReferences} from './model';
 import {suppressionFeatures} from './suppressionValidation';
 import type {SketchModelState,SuppressedFeatureRecord} from './types';
@@ -46,6 +47,7 @@ export function planBranchSuppression(state: SketchModelState, exact: ExactModel
   const suppressed = [...state.suppressedFeatures??[], ...records];
   const suppressedIds = new Set(suppressed.map(record => record.featureId));
   const consumed = new Set(features.filter(feature => !suppressedIds.has(feature.id)).flatMap(feature => feature.inputs));
+  for (const modifier of terminalModifiers(state)) consumed.add(modifier.sourceBodyId);
   const outputs = new Set(branch.map(feature => feature.bodyId));
   const next = validateSketchModelState({...state,suppressedFeatures:suppressed});
   const bodies = model.bodies.filter(body => !outputs.has(body.id)).map(body =>

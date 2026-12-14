@@ -2,7 +2,7 @@ import type {ExactBody,ExactModelState} from '../kernel/types';
 import {validateExactModelState} from '../kernel/model';
 import type {SketchModelState,SuppressedFeatureRecord} from './types';
 import {validateSketchModelState,validateSketchReferences} from './model';
-import {ownedSketchBodyIds} from './cutGraph';
+import {ownedSketchBodyIds,terminalModifiers} from './cutGraph';
 import {suppressionFeatures,validateSuppressedFeatureRecords,type SuppressibleFeatureKind} from './suppressionValidation';
 export {validateSuppressedFeatureRecords} from './suppressionValidation';
 export type {SuppressibleFeatureKind} from './suppressionValidation';
@@ -15,7 +15,8 @@ export type ResumePlan=SuppressionPlan&{restoreOutput:{bodyId:string;name:string
 export function getFeatureSuppressionEligibility(state:SketchModelState,featureId:string):SuppressionEligibility{
  const source=validateSketchModelState(state),all=suppressionFeatures(source),feature=all.find(f=>f.id===featureId);
  if(!feature)return {eligible:false,reason:'Операция отсутствует',consumerIds:[]};
- const consumerIds=all.filter(f=>f.inputs.includes(feature.bodyId)).map(f=>f.id);
+ const consumers = [...all, ...terminalModifiers(source).map(f => ({id: f.id, inputs: [f.sourceBodyId]}))];
+ const consumerIds=consumers.filter(f=>f.inputs.includes(feature.bodyId)).map(f=>f.id);
  return {eligible:consumerIds.length===0,...(consumerIds.length?{reason:'Результат используется другими сохранёнными операциями'}:{}),consumerIds,bodyId:feature.bodyId,kind:feature.kind};
 }
 function context(state:SketchModelState,exact:ExactModelState,records:unknown){
@@ -33,6 +34,7 @@ export function planFeatureSuppression(state:SketchModelState,exact:ExactModelSt
  const output=model.bodies.find(b=>b.id===leaf.bodyId);if(!output)throw Error('Результат операции отсутствует');
  const feature=all.find(f=>f.id===featureId)!,suppressed=new Set([...saved.map(r=>r.featureId),featureId]);
  const consumed=new Set(all.filter(f=>!suppressed.has(f.id)).flatMap(f=>f.inputs));
+ for(const modifier of terminalModifiers(source))consumed.add(modifier.sourceBodyId);
  for(const input of feature.inputs)if(!model.bodies.some(b=>b.id===input))throw Error('Исходное тело отсутствует');
  const bodies=model.bodies.filter(b=>b.id!==output.id).map(b=>feature.inputs.includes(b.id)&&!consumed.has(b.id)?{...b,visible:true}:b);
  return {state:source,exact:{...model,bodies},records:[...saved,{featureId,output:{name:output.name,color:output.color,visible:output.visible}}],reservedBodyIds:ownedSketchBodyIds(source)};

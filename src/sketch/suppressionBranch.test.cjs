@@ -54,3 +54,17 @@ assert.deepEqual(resumed.state.suppressedFeatures,[]);
 assert.deepEqual([...resumed.restored.keys()],['base','a','b','result','terminal-result']);
 assert.deepEqual(resumed.exact,grouped.exact);
 console.log('PASS suppression branch order, shared descendant deduplication and existing suppression');
+
+const {planFeatureSuppression, getFeatureSuppressionEligibility} = require('./featureSuppression.ts');
+const shellSource = {
+  ...source, cuts: [source.cuts[0]], fusions: [], suppressedFeatures: [],
+  shellFeatures: [{id:'shell',bodyId:'hollow',sourceBodyId:'base',role:'end-cap',direction:'inward',thickness:0.25}],
+};
+const shellExact = {...exact, bodies:[body('base'), body('a', true), body('hollow', true)]};
+assert.deepEqual(getFeatureSuppressionEligibility(shellSource, 'root').consumerIds, ['left', 'shell']);
+const leaf = planFeatureSuppression(shellSource, shellExact, [], 'left');
+assert.deepEqual(leaf.exact.bodies, [body('base'), body('hollow', true)]);
+const chain = {...shellSource, cuts:[...shellSource.cuts, {...source.cuts[1],targetBodyId:'a'}]};
+const hidden = planBranchSuppression(chain, {...shellExact, bodies:[...shellExact.bodies,body('b')]}, 'left');
+assert.deepEqual(hidden.exact.bodies, leaf.exact.bodies);
+console.log('PASS suppressing a sibling cut or branch keeps the shell source hidden');

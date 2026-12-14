@@ -70,6 +70,27 @@ async function testCaps(backend) {
   const nextEnd = await checkCap(edited, rebuilt, end, 25, 1);
   assert.ok(nextStart.faceIndex !== initialStart.faceIndex || nextEnd.faceIndex !== initialEnd.faceIndex);
 
+  // The opening follows its cap through a topology and extrusion sign change.
+  const shell = {id: 'shell', bodyId: 'hollow', sourceBodyId: feature.bodyId,
+    role: 'start-cap', thickness: 0.25, direction: 'inward'};
+  const withShell = state => ({...state, shellFeatures: [shell]});
+  const buildShell = (state, base, inspector = inspect) => rebuildSketchBodies(
+    withShell(state), base, async request => backend.execute(request), inspector);
+  const hollow = await buildShell(source, original);
+  const cylinder = await buildShell(edited, hollow);
+  const shellBody = exact => exact.bodies.find(body => body.id === shell.bodyId);
+  const inside = (await inspect(shellBody(cylinder).brep)).faces;
+  assert.ok(inside.some(face => Math.abs(face.origin[1] - 24.75) < 1e-6 && face.normal[1] < -0.99));
+  const volume = backend.execute({op: 'inspect', brep: shellBody(cylinder).brep}).volume;
+  assert.ok(Math.abs(volume - Math.PI * (4 * 8 - 1.75 ** 2 * 7.75)) < 1e-6);
+  const roundTrip = parseDocument(serializeDocument({...createDocument('shell-test'),
+    sketchModel: withShell(edited), exactModel: cylinder}));
+  assert.deepEqual({...roundTrip.sketchModel.shellFeatures[0]}, shell);
+  const snapshot = JSON.stringify(cylinder);
+  await assert.rejects(buildShell({...edited, extrusions: [{...feature, depth: 0.2}]}, cylinder), /глубины/);
+  await assert.rejects(buildShell(edited, cylinder, async () => ({faces: []})), /грань/);
+  assert.equal(JSON.stringify(cylinder), snapshot);
+
   const nativeDocument = {...createDocument('cap-reference-test'), sketchModel: edited, exactModel: rebuilt};
   const reopened = parseDocument(serializeDocument(nativeDocument));
   await checkCap(reopened.sketchModel, reopened.exactModel, start, 17, -1);

@@ -1,7 +1,7 @@
 import {upsertExactBody} from '../kernel/model';
 import type {ExactModelState, KernelBodyResult} from '../kernel/types';
 import {traceBooleanChain, type ChainRow} from './booleanChain';
-import type {EdgeModifierFeature, SketchModelState} from './types';
+import type {EdgeModifierFeature, ShellFeature, SketchModelState} from './types';
 import type {KernelClient} from '../kernel/client';
 
 export type EdgeModifier = 'fillet' | 'chamfer';
@@ -16,7 +16,10 @@ export function modifierEdge(rows: ChainRow[], selected: ChainRow): number | und
   return index;
 }
 
-export function modifierTitle(feature: EdgeModifierFeature) {
+export function modifierTitle(feature: EdgeModifierFeature | ShellFeature) {
+  if ('thickness' in feature) {
+    return 'Оболочка ' + feature.thickness + ' мм ' + (feature.direction === 'inward' ? 'внутрь' : 'наружу');
+  }
   return (feature.kind === 'fillet' ? 'Скругление' : 'Фаска') + ' ' + feature.size + ' мм';
 }
 
@@ -46,7 +49,7 @@ export async function resolveModifier(
 }
 
 export function stageModifiedBody(
-  exact: ExactModelState, feature: EdgeModifierFeature, result: KernelBodyResult, creating = false,
+  exact: ExactModelState, feature: EdgeModifierFeature | ShellFeature, result: KernelBodyResult, creating = false,
 ): ExactModelState {
   const source = exact.bodies.find(body => body.id === feature.sourceBodyId);
   const previous = exact.bodies.find(body => body.id === feature.bodyId);

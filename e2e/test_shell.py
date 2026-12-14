@@ -7,7 +7,7 @@ from test_drawing import save_document
 from test_kernel import prepare
 from test_named_extrusion_caps import resolved_face
 from test_regression import browser, page
-from test_sketch import create_sketch, edit_width, extrude, inspect
+from test_sketch import create_sketch, edit_width, extrude, inspect, panel, select_sketch
 
 
 def test_named_extrusion_cap_shell_lifecycle(page, tmp_path):
@@ -36,6 +36,10 @@ def test_named_extrusion_cap_shell_lifecycle(page, tmp_path):
     expect(direction).to_have_value('inward')
     expect(confirm).to_be_disabled()
     thickness.fill('0')
+    expect(check).to_be_disabled()
+    thickness.fill('8')
+    check.click()
+    expect(dialog.get_by_role('alert')).to_contain_text('меньше глубины')
     expect(confirm).to_be_disabled()
     dialog.get_by_role('button', name='Отмена', exact=True).click()
     expect(dialog).not_to_be_visible()
@@ -75,11 +79,26 @@ def test_named_extrusion_cap_shell_lifecycle(page, tmp_path):
     expect(tabs.last).to_have_attribute('aria-selected', 'true')
     assert inspect(page, result_id)['volume'] == pytest.approx(660)
 
+    # The visible shell is terminal. A new cut must default to the hidden extrusion.
+    select_sketch(page, sketch_id)
+    panel(page).get_by_role('button', name='Вырезать по эскизу', exact=True).click()
+    cut = page.get_by_role('dialog', name='Вырезание по эскизу', exact=True)
+    expect(cut.get_by_label('Исходное тело', exact=True)).to_have_value(source_id)
+    expect(cut.get_by_label('Опора вырезания', exact=True)).to_be_visible()
+    cut.get_by_role('button', name='Отмена', exact=True).click()
+
     shell_row = history.locator(f'[data-history-id="shell:{shell["id"]}"]')
     shell_row.click()
     page.get_by_role('button', name='Изменить оболочку', exact=True).click()
     expect(thickness).to_have_value('1')
     expect(direction).to_have_value('inward')
+    thickness.fill('0,5')
+    check.click()
+    expect(confirm).to_be_enabled(timeout=120000)
+    thickness.fill('1')
+    expect(confirm).to_be_disabled()
+    check.click()
+    expect(confirm).to_be_enabled(timeout=120000)
     direction.select_option('outward')
     expect(confirm).to_be_disabled()
     check.click()
