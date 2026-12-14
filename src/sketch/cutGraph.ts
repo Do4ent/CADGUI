@@ -78,10 +78,15 @@ export function updateDerivedFeatureOrder(state: SketchModelState): SketchModelS
     : state);
 }
 export function orderedSketchCuts(state:SketchModelState):SketchCut[]{return orderedSketchBodyFeatures(state).filter((n):n is Extract<SketchBodyFeature,{kind:'cut'}>=>n.kind==='cut').map(n=>n.feature);}
+/** Terminal operations consume bodies without participating in reorder or suppression. */
+export function terminalModifiers(state: SketchModelState) {
+  return [...(state.edgeModifiers ?? []), ...(state.shellFeatures ?? [])];
+}
+
 export function ownedSketchBodyIds(state: SketchModelState): string[] {
   return [
     ...state.extrusions, ...(state.revolutions ?? []), ...(state.cuts ?? []),
-    ...(state.fusions ?? []), ...(state.bodyBooleans ?? []), ...(state.edgeModifiers ?? []),
+    ...(state.fusions ?? []), ...(state.bodyBooleans ?? []), ...terminalModifiers(state),
   ].map(feature => feature.bodyId);
 }
 /** Deleting either operand invalidates its derived output and all descendants.
@@ -94,6 +99,11 @@ export function pruneDerivedCuts(state:SketchModelState,removedIds:readonly stri
   ...(state.cuts!==undefined?{cuts}:{}),
   ...(state.fusions!==undefined?{fusions}:{}),
   ...(state.bodyBooleans!==undefined?{bodyBooleans}:{}),
+  ...(state.shellFeatures !== undefined ? {
+    shellFeatures: state.shellFeatures
+      .filter(feature => !removed.has(feature.bodyId) && !removed.has(feature.sourceBodyId))
+      .map(feature => ({...feature})),
+  } : {}),
   ...(state.edgeModifiers !== undefined ? {
     edgeModifiers: state.edgeModifiers
       .filter(feature => !removed.has(feature.bodyId) && !removed.has(feature.sourceBodyId))

@@ -25,6 +25,19 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  const translatedPlanes=planarFaces(request({op:'box',size:[2,3,4],origin:[7,-4,5]}).brep);
  for(const face of translatedPlanes.faces){equal(face.normal,boxNormals[face.faceIndex]);face.origin.forEach((value,i)=>near(value,boxPlanes.faces[face.faceIndex].origin[i]+[7,-4,5][i]));}
  assert.throws(()=>planarFaces('bad'),/BREP/);
+ const extrusion=request({op:'extrude-sketch',points:[[0,0],[20,0],[20,12],[0,12]],plane:'XY',origin:[3,4,5],depth:8});
+ const opening=planarFaces(extrusion.brep).faces.find(face=>face.normal[2]===1);
+ const shellRequest={op:'shell',brep:extrusion.brep,faceIndex:opening.faceIndex,thickness:1,direction:'inward'};
+ const inward=request(shellRequest),outward=request({...shellRequest,direction:'outward'});
+ for(const [result,volume,bounds] of [[inward,660,[[3,4,5],[23,16,13]]],[outward,852,[[2,3,4],[24,17,13]]]]){
+  near(result.volume,volume);equal(result.topology.solids,1);equal(result.bounds,bounds);mesh(result);
+  near(request({op:'inspect',brep:result.brep}).volume,volume);
+ }
+ for(const thickness of [0,1e-6,-1,Infinity,NaN,1_000_001,7])reject({...shellRequest,thickness});
+ for(const faceIndex of [-1,0.5,extrusion.topology.faces])reject({...shellRequest,faceIndex});
+ reject({...shellRequest,direction:'sideways'});
+ reject({...shellRequest,brep:cylinder.brep,faceIndex:0});
+ near(request({op:'inspect',brep:extrusion.brep}).volume,1920);
  const tool=request({op:'cylinder',radius:1,height:5,origin:[0,0,0]}),bore=request({op:'boolean',kind:'cut',a:cylinder.brep,b:tool.brep});near(bore.volume,15*Math.PI);equal(bore.topology.solids,1);ok(bore.topology.faces>=4);mesh(bore);
  const shifted=request({op:'box',size:[2,3,4],origin:[1,0,0]});for(const [kind,value] of [['fuse',36],['common',12],['cut',12]]){const result=request({op:'boolean',kind,a:box.brep,b:shifted.brep});near(result.volume,value);mesh(result);}
  const distant=request({op:'box',size:[2,3,4],origin:[10,0,0]}),disjoint=request({op:'boolean',kind:'fuse',a:box.brep,b:distant.brep});near(disjoint.volume,48);equal(disjoint.topology.solids,2);mesh(disjoint);
@@ -153,6 +166,6 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  for(const input of [{op:'box',size:[0,3,4],origin:[0,0,0]},{op:'box',size:[NaN,3,4],origin:[0,0,0]},{op:'cylinder',radius:0,height:5,origin:[0,0,0]},{op:'cylinder',radius:2,height:Infinity,origin:[0,0,0]},{op:'inspect',brep:'bad'},{op:'inspect',brep:'CASCADE Topology V3\nmalformed'},{op:'import-step',text:'bad'},{op:'import-step',text:'ISO-10303-21;\nnot a STEP file\nEND-ISO-10303-21;'},{op:'boolean',kind:'common',a:box.brep,b:distant.brep}])reject(input);
  // Repeated deserialize/tessellate requests must not retain temporary native handles.
  for(let i=0;i<12;i++){const result=request({op:'inspect',brep:box.brep});near(result.volume,24);}equal(kernel.shapeCount,0);
- console.log(`PASS: ${checks} actual OCCT WASM backend analytic geometry, booleans, edge modifiers, mesh ranges, BREP/STEP and arena cleanup checks`);
+ console.log(`PASS: ${checks} actual OCCT WASM backend analytic geometry, booleans, edge modifiers, shells, mesh ranges, BREP/STEP and arena cleanup checks`);
  }finally{kernel[Symbol.dispose]();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

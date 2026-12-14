@@ -1,7 +1,8 @@
 import {kernelClient} from '../kernel/client';
 import type {KernelBodyResult} from '../kernel/types';
-import type {EdgeModifierFeature} from './types';
-import {EdgeModifierDialog} from './EdgeModifierDialog';
+import {resolveShell} from './shell';
+import type {EdgeModifierFeature, ShellFeature} from './types';
+import {ModifierDialog} from './ModifierDialog';
 import {resolveModifier, stageModifiedBody} from './edgeModifier';
 import type {ChooseSplitFace, SplitFaceRequest} from '../documents/rebuildPlanarMates';
 import {SplitFaceDialog} from './SplitFaceDialog';
@@ -10,7 +11,7 @@ import {updateRootFeatureOrder} from './rootFeatureOrder';
 import {ExtrusionCapInspector} from './ExtrusionCapInspector';
 import {FeatureSuppressionControls} from './FeatureSuppressionControls';
 import {planAnchoredFeatureMove,planResetDerivedFeatureOrder,planResetRebuildOrder,planResetRootFeatureOrder,planSiblingFeatureMove} from './featureOrder';
-import {updateDerivedFeatureOrder,updateRebuildOrder} from './cutGraph';
+import {terminalModifiers,updateDerivedFeatureOrder,updateRebuildOrder} from './cutGraph';
 import {describeSuppressionBranch,planBranchSuppression,planBranchResume} from './suppressionBranch';
 import {getFeatureSuppressionEligibility,planFeatureSuppression,planFeatureResume} from './featureSuppression';
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -38,6 +39,7 @@ import {
   upsertSketch,
   removeSketch,
   removeSketchEdgeModifier,
+  removeSketchShell,
   removeSketchCut,
   removeSketchRevolution,
   removeSketchFusion,
@@ -128,7 +130,7 @@ export function updateSketchDimension(
 function featureInputs(state: SketchModelState) {
   const suppressed=new Set(state.suppressedFeatures?.map(record=>record.featureId));
   return [
-    ...(state.edgeModifiers ?? []).map(f => ({id: f.id, bodyId: f.bodyId, inputs: [f.sourceBodyId]})),
+    ...terminalModifiers(state).map(f => ({id: f.id, bodyId: f.bodyId, inputs: [f.sourceBodyId]})),
     ...(state.cuts ?? []).map((c) => ({
       id: c.id,
       bodyId: c.bodyId,
@@ -301,7 +303,7 @@ export function availableFusionBodies(
   feature?: Pick<SketchFusion,"bodyId">,
 ) {
   const blocked = new Set<string>(feature ? [feature.bodyId] : []);
-  for (const modifier of state.edgeModifiers ?? []) blocked.add(modifier.bodyId);
+  for (const modifier of terminalModifiers(state)) blocked.add(modifier.bodyId);
   let changed = true;
   while (changed) {
     changed = false;
@@ -324,18 +326,28 @@ export function SketchPanel({
   onFusionRequestHandled,
 }: SketchPanelProps) {
   const [modifierEdit, setModifierEdit] = useState<{feature: EdgeModifierFeature; revision: object}>();
-  async function commitModifier(feature: EdgeModifierFeature, result: KernelBodyResult) {
-    const features = state.edgeModifiers ?? [];
-    const editing = features.some(f => f.id === feature.id);
-    const edgeModifiers = editing ? features.map(f => f.id === feature.id ? feature : f) : [...features, feature];
+  const [shellEdit, setShellEdit] = useState<{feature: ShellFeature; revision: object}>();
+  const shellDraft = shellEdit?.revision === revision ? shellEdit.feature : undefined;
+  const draftSource = shellDraft && exactModel.bodies.find(body => body.id === shellDraft.sourceBodyId);
+
+  async function commitModifier(feature: EdgeModifierFeature | ShellFeature, result: KernelBodyResult) {
+    const shell = 'thickness' in feature;
+    const features = shell ? state.shellFeatures : state.edgeModifiers;
+    const editing = features?.some(f => f.id === feature.id) ?? false;
+    const update = <T extends {id: string},>(items: T[] = [], item: T) =>
+      editing ? items.map(f => f.id === item.id ? item : f) : [...items, item];
+    const updated = shell
+      ? {...state, shellFeatures: update(state.shellFeatures, feature)}
+      : {...state, edgeModifiers: update(state.edgeModifiers, feature)};
     const next = stageModifiedBody(exactModel, feature, result, !editing);
     const token = generation.current;
     const valid = () => live.current && token === generation.current && current.current.revision === revision;
     if (!valid()) throw Error('Документ изменился. Повторите проверку.');
-    await onChange({...state, edgeModifiers}, next, valid, chooser(token));
+    await onChange(updated, next, valid, chooser(token));
     if (live.current && token === generation.current) {
       setModifierEdit(undefined);
-      setHistoryId('edge-modifier:' + feature.id);
+      setShellEdit(undefined);
+      setHistoryId((shell ? 'shell:' : 'edge-modifier:') + feature.id);
       setHistoryOnly(true);
       onSelectBody(feature.bodyId);
     }
@@ -408,9 +420,10 @@ export function SketchPanel({
       setPrompt({id: ++promptId.current, request, choose: resolve, cancel});
     });
   }
-  const modifier = state.edgeModifiers?.find(f => 'edge-modifier:' + f.id === historyId);
+  const modifier = state.edgeModifiers?.find(f => 'edge-modifier:' + f.id === historyId)
+    ?? state.shellFeatures?.find(f => 'shell:' + f.id === historyId);
   const modifierSource = modifier && exactModel.bodies.find(body => body.id === modifier.sourceBodyId);
-  const historyFeature=history.nodes.find(node=>node.id===historyId&&node.kind!=='body'&&node.kind!=='sketch'&&node.kind!=='edge-modifier');
+  const historyFeature=history.nodes.find(node=>node.id===historyId&&node.kind!=='body'&&node.kind!=='sketch'&&node.kind!=='edge-modifier'&&node.kind!=='shell');
   const suppression=useMemo(()=>historyFeature?getFeatureSuppressionEligibility(state,historyFeature.sourceId):null,[state,historyFeature]);
   const suppressionRecord=state.suppressedFeatures?.find(record=>record.featureId===historyFeature?.sourceId);
   const isSuppressed=!!suppressionRecord;
@@ -418,7 +431,8 @@ export function SketchPanel({
   const branchSize=suppressionRecord?.groupId
     ?state.suppressedFeatures!.filter(record=>record.groupId===suppressionRecord.groupId).length
     :branch.length;
-  const blocksModifier = branch.some(member => state.edgeModifiers?.some(f => f.sourceBodyId === member.bodyId));
+  const blocksShell = branch.some(member => state.shellFeatures?.some(f => f.sourceBodyId === member.bodyId));
+  const blocksModifier = blocksShell || branch.some(member => state.edgeModifiers?.some(f => f.sourceBodyId === member.bodyId));
   const canSuppress=!blocksModifier && (!!suppression?.eligible||!!suppressionRecord?.groupId||
     (branch.length>1&&!branch.some(member=>member.alreadySuppressed)));
 
@@ -596,8 +610,8 @@ export function SketchPanel({
     generation.current++;
     setRaw({ cutDepth: String(existing?.depth ?? 20) });
     setError("");
-    const target =
-      exactModel.bodies.find((b) => b.visible) ?? exactModel.bodies[0];
+    const targets = availableCutTargets(state, exactModel);
+    const target = targets.find(b => b.visible) ?? targets[0];
     if (!existing && !target) return;
     setSession({
       kind: "cut",
@@ -1495,12 +1509,15 @@ export function SketchPanel({
               ? "Выдавливания снова будут перестраиваться перед вращениями. Исходные тела и связи сохранятся."
               : "Соседние операции поменяются местами. Исходные тела и связи сохранятся."}</p>
       </Dialog>}
-      {modifier && modifierSource && <section className="feature-suppression-controls" aria-label="Обработка ребра">
-        {button(modifier.kind === 'fillet' ? 'Изменить скругление' : 'Изменить фаску',
+      {modifier && modifierSource && <section className="feature-suppression-controls" aria-label={'thickness' in modifier ? 'Оболочка' : 'Обработка ребра'}>
+        {'thickness' in modifier ?
+          button('Изменить оболочку', () => setShellEdit({feature: modifier, revision}), !!session) :
+          button(modifier.kind === 'fillet' ? 'Изменить скругление' : 'Изменить фаску',
           () => setModifierEdit({feature: modifier, revision}), !!session)}
-        {button('Удалить обработку ребра', async () => {
+        {button('thickness' in modifier ? 'Удалить оболочку' : 'Удалить обработку ребра', async () => {
           try {
-            const next = stageOwnedFeatureRemoval(state, removeSketchEdgeModifier(state, modifier.id), exactModel);
+            const remove = 'thickness' in modifier ? removeSketchShell : removeSketchEdgeModifier;
+            const next = stageOwnedFeatureRemoval(state, remove(state, modifier.id), exactModel);
             const token = generation.current;
             await onChange(next.state, next.exactModel, () => live.current && generation.current === token, chooser(token));
             setHistoryId(null);
@@ -1509,18 +1526,26 @@ export function SketchPanel({
             setError(cause instanceof Error ? cause.message : String(cause));
           }
         }, !!session)}
-        {modifierEdit?.feature === modifier && modifierEdit.revision === revision && <EdgeModifierDialog
+        {'kind' in modifier && modifierEdit?.feature === modifier && modifierEdit.revision === revision && <ModifierDialog
           kind={modifier.kind} initialSize={modifier.size} bodyName={modifierSource.name}
-          edgeLabel="Связанное ребро" onCancel={() => setModifierEdit(undefined)}
+          targetLabel="Связанное ребро" onCancel={() => setModifierEdit(undefined)}
           preview={size => resolveModifier(state, exactModel, {...modifier, size}, kernelClient)}
           onConfirm={(result, size) => commitModifier({...modifier, size}, result)} />}
       </section>}
+      {shellDraft && draftSource && <ModifierDialog
+        kind="shell" initialDirection={shellDraft.direction}
+        initialSize={state.shellFeatures?.find(f => f.id === shellDraft.id)?.thickness}
+        bodyName={draftSource.name}
+        targetLabel={shellDraft.role === 'start-cap' ? 'Удалить начальную грань' : 'Удалить конечную грань'}
+        onCancel={() => setShellEdit(undefined)}
+        preview={(thickness, direction) => resolveShell(state, exactModel, {...shellDraft, thickness, direction}, kernelClient)}
+        onConfirm={(result, thickness, direction) => commitModifier({...shellDraft, thickness, direction}, result)} />}
       {historyFeature&&suppression&&<FeatureSuppressionControls
         featureId={historyFeature.id}
         featureName={historyFeature.label}
         eligible={canSuppress&&historyFeature.status!=='broken'&&!session}
         suppressed={isSuppressed}
-        reason={blocksModifier ? 'Сначала удалите зависимую обработку ребра' : canSuppress?undefined:branch.length>1?'В ветви уже есть подавленная операция':suppression.reason}
+        reason={blocksShell ? 'Сначала удалите зависимую оболочку' : blocksModifier ? 'Сначала удалите зависимую обработку ребра' : canSuppress?undefined:branch.length>1?'В ветви уже есть подавленная операция':suppression.reason}
         branchSize={branchSize}
         busy={busy}
         onSuppress={()=>void changeSuppression(false)}
@@ -1532,6 +1557,9 @@ export function SketchPanel({
       {(historyFeature?.kind === 'fusion' || historyFeature?.kind === 'body-boolean') && !isSuppressed &&
         <BooleanTopologyInspector key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel} revision={revision} onCommit={commitModifier}/>}
       {historyFeature?.kind === 'extrusion' && <ExtrusionCapInspector
+        onShell={busy || session ? undefined : (role, sourceBodyId) => setShellEdit({revision, feature: {
+          id: crypto.randomUUID(), bodyId: crypto.randomUUID(), role, sourceBodyId, direction: 'inward', thickness: 1,
+        }})}
         key={historyFeature.sourceId}
         featureId={historyFeature.sourceId}
         state={state}

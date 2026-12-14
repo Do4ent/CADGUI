@@ -16,6 +16,7 @@ export type KernelRequest=
  |{op:'extrude-sketch';points:[number,number][];plane:SketchPlane;origin:Vec3;depth:number}
  |{op:'box';size:Vec3;origin:Vec3}
  |{op:'cylinder';radius:number;height:number;origin:Vec3}
+ |{op:'shell';brep:string;faceIndex:number;thickness:number;direction:'inward'|'outward'}
  |{op:'edge-modifier';kind:'fillet'|'chamfer';brep:string;edgeIndex:number;size:number}
  |{op:'body-boolean';kind:'common'|'cut';a:string;b:string}
  |{op:'boolean';kind:'fuse'|'cut'|'common';a:string;b:string}

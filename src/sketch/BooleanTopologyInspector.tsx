@@ -1,4 +1,4 @@
-import {EdgeModifierDialog} from './EdgeModifierDialog';
+import {ModifierDialog} from './ModifierDialog';
 import {modifierEdge, type EdgeModifier} from './edgeModifier';
 import {useMemo, useState} from 'react';
 import {traceBooleanChain, type ChainRow} from './booleanChain';
@@ -198,8 +198,8 @@ export function ChainInspector({featureId, state, exact, disabled, revision, onC
             {kind === 'fillet' ? 'Скругление ребра' : 'Фаска ребра'}
           </button>)}
         </div>)}
-      {active && body && edgeIndex !== undefined && <EdgeModifierDialog
-        kind={active.kind} edgeLabel={active.row.label} bodyName={body.name}
+      {active && body && edgeIndex !== undefined && <ModifierDialog
+        kind={active.kind} targetLabel={active.row.label} bodyName={body.name}
         preview={async size => {
           const result = await kernelClient.execute({
             op: 'edge-modifier', kind: active.kind, brep: body.brep, edgeIndex, size,

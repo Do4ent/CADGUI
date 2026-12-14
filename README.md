@@ -14,6 +14,14 @@ For a straight profile segment, choose **Стенка вырезания** in th
 
 Undo restores both the geometry and the placement. If a support face splits, **Выбор опорной грани** lists verified planar fragments by center coordinates in local millimeters. Choose a fragment for each affected mate and check its normal before confirming. Cancel returns to the draft without changing the assembly. Previously split faces require confirmation on subsequent geometry changes. Merged, missing or unverified references block the edit. Reopening a file still checks the saved geometry and placement.
 
+### Hollow an extrusion
+
+Select an extrusion in feature history. Under **Грани выдавливания**, choose **Начальная грань** or **Конечная грань** to identify the face to remove. Once the face resolves, click **Оболочка**. Set the wall thickness in millimeters and choose **Внутрь** to preserve the outside dimensions or **Наружу** to build outside the source. **Проверить** computes the exact solid, volume and surface area. Changing either parameter requires another check. **ОК** creates the linked result and hides the source in one undo step.
+
+In history, **Изменить оболочку** updates thickness or direction. **Удалить оболочку** reveals the source when it has no other consumers. Schema 33 stores the source body and cap role. Reopening or changing the profile or depth resolves that cap again. If the cap is ambiguous or the offset fails, the edit is rejected.
+
+This command opens one end of a single extrusion and uses sharp wall intersections. The shell is terminal in the parametric graph. Wall thickness must leave room for the cavity. Some concave profiles cannot be offset outward by OCCT.
+
 ### Fillet and chamfer a named edge
 
 Select a sketch cut or a linked Boolean with a traceable input in feature history. Choose **Проверить цепочку**, pick a named edge with one confirmed continuation, then choose **Скругление ребра** or **Фаска ребра**. Enter a constant radius or symmetric setback in millimeters. **Проверить** builds the exact solid and reports its volume and surface area. Editing the dimension invalidates the check. **ОК** adds a linked feature and hides its input in one undo step. Cancel leaves the model unchanged.
