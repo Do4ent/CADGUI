@@ -12,17 +12,24 @@ export async function booleanSourceNames(
   state: SketchModelState, exact: ExactModelState, operand: 'a' | 'b', bodyId: string,
   entries: BooleanTopologyEntry[], inspect: Inspect,
 ): Promise<Map<BooleanTopologyEntry, Name>> {
-  const names = new Map<BooleanTopologyEntry, Name>();
+  const faces = await extrusionFaceNames(state, exact, bodyId, inspect);
+  return namedTopologyEntries(entries, operand, faces);
+}
+
+/** Shared semantic keys for direct edges and Boolean lineage. */
+export async function extrusionFaceNames(
+  state: SketchModelState, exact: ExactModelState, bodyId: string, inspect: Inspect,
+): Promise<Map<number, Name | null>> {
+  const faces = new Map<number, Name | null>();
   const root = state.extrusions.find(feature => feature.bodyId === bodyId);
-  if (!root) return names;
+  if (!root) return faces;
   // All semantic lookups share a single catalog for this exact input BREP.
   let catalog: Promise<PlanarFaceInspection> | undefined;
   const cached: Inspect = brep => catalog ??= inspect(brep);
   const extrusion = await inspectExtrusion(state, exact, root.id, cached);
-  if (extrusion.status !== 'inspected') return names;
+  if (extrusion.status !== 'inspected') return faces;
 
   const {sketch, start, end} = extrusion;
-  const faces = new Map<number, Name | null>();
   function nameFace(index: number, label: string, ...parts: string[]) {
     const key = JSON.stringify([root!.id, sketch.id, ...parts]);
     faces.set(index, faces.has(index) ? null : {key, label});
@@ -41,7 +48,7 @@ export async function booleanSourceNames(
     }
   }
 
-  return namedTopologyEntries(entries, operand, faces);
+  return faces;
 }
 
 /** A face pair identifies an edge only if it occurs once on this operand. */

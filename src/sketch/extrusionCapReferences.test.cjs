@@ -192,6 +192,44 @@ async function testSides(backend) {
   const editedRight = await checkSide(edited, rebuilt, right, 1, 24, 1);
   await checkSide(source, original, right, 1, 19, 1);
 
+  // Direct edge consumers share one indexed catalog, including on a new BREP.
+  const {inspectModifierSource} = load('edgeModifier.ts');
+  const catalog = async (brep, includeEdges) => backend.inspectPlanarFaces(brep, includeEdges);
+  const direct = (state, exact) => inspectModifierSource(state, exact, feature.id, {inspectPlanarFaces: catalog});
+  const initialRows = await direct(source, original);
+  const editedRows = await direct(edited, rebuilt);
+  assert.equal(initialRows.length, 12);
+  assert.equal(new Set(initialRows.map(row => row.key)).size, 12);
+  assert.deepEqual(initialRows.map(row => row.key).sort(), editedRows.map(row => row.key).sort());
+  const rim = initialRows.find(row => row.label.includes('Конечная грань') && row.label.includes('p2 → p3'));
+  const corner = initialRows.find(row => row.label.includes('p1 → p2') && row.label.includes('p2 → p3'));
+  const newIndex = editedRows.find(row => row.key === rim.key).targets[0];
+  assert.notEqual(rim.targets[0], newIndex);
+  const edgeModifiers = [rim, corner].map((row, i) => ({
+    id: 'edge-' + i, bodyId: 'output-' + i, sourceBodyId: feature.bodyId,
+    kind: i ? 'fillet' : 'chamfer', edgeKey: row.key, size: 0.25,
+  }));
+  const withEdges = (state, base, inspector) => rebuildSketchBodies(
+    {...state, edgeModifiers}, base, async request => backend.execute(request), inspector);
+  const first = await withEdges(source, original, catalog);
+  let requests = 0;
+  const second = await withEdges(edited, first, (...args) => { requests++; return catalog(...args); });
+  assert.equal(requests, 1);
+  for (const [i, removed] of [3 * 0.25 ** 2 / 2, 8 * 0.25 ** 2 * (1 - Math.PI / 4)].entries()) {
+    const brep = second.bodies.find(body => body.id === edgeModifiers[i].bodyId).brep;
+    assert.ok(Math.abs(backend.execute({op: 'inspect', brep}).volume - (7 * 3 * 8 - removed)) < 1e-6);
+  }
+  const beforeFailure = JSON.stringify(second);
+  await assert.rejects(withEdges(edited, second, async (...args) => {
+    const data = await catalog(...args);
+    data.edgeFaces.push(data.edgeFaces[newIndex]);
+    return data;
+  }), /ребро/);
+  await assert.rejects(withEdges(edited, second, async (...args) => ({
+    ...await catalog(...args), brep: original.bodies[0].brep,
+  })), /связи/);
+  assert.equal(JSON.stringify(second), beforeFailure);
+
   // Rebind a reversed polygon edge after cycling vertices and reversing the extrusion.
   const draft = {id: 'taper', bodyId: 'drafted', sourceBodyId: feature.bodyId,
     sketchId: feature.sketchId, startId: right.startId, endId: right.endId,

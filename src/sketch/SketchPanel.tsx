@@ -1562,11 +1562,13 @@ export function SketchPanel({
         onSuppress={()=>void changeSuppression(false)}
         onResume={()=>void changeSuppression(true)}
       />}
-      {historyFeature?.kind === 'cut' && !isSuppressed && <ChainInspector
-        key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel} revision={revision} onCommit={commitModifier}
-        disabled={!exactModel.bodies.some(body => body.id === historyFeature.bodyId)} />}
+      {(historyFeature?.kind === 'cut' || (historyFeature?.kind === 'extrusion' &&
+        state.sketches.some(s => s.id === historyFeature.sketchId && s.closed && !s.geometry))) &&
+        !isSuppressed && <ChainInspector
+        key={'chain:' + historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel} revision={revision} onCommit={commitModifier}
+        disabled={busy || !!session || !exactModel.bodies.some(body => body.id === historyFeature.bodyId)} />}
       {(historyFeature?.kind === 'fusion' || historyFeature?.kind === 'body-boolean') && !isSuppressed &&
-        <BooleanTopologyInspector key={historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel} revision={revision} onCommit={commitModifier}/>}
+        <BooleanTopologyInspector key={'topology:' + historyFeature.sourceId} featureId={historyFeature.sourceId} state={state} exact={exactModel} revision={revision} onCommit={commitModifier}/>}
       {historyFeature?.kind === 'extrusion' && <ExtrusionCapInspector
         onDraft={busy || session ? undefined : (edge, sourceBodyId) => setModifierEdit({revision, feature: {
           id: crypto.randomUUID(), bodyId: crypto.randomUUID(), ...edge, sourceBodyId, neutralRole: 'start-cap', angle: 5,
@@ -1574,7 +1576,7 @@ export function SketchPanel({
         onShell={busy || session ? undefined : (role, sourceBodyId) => setModifierEdit({revision, feature: {
           id: crypto.randomUUID(), bodyId: crypto.randomUUID(), role, sourceBodyId, direction: 'inward', thickness: 1,
         }})}
-        key={historyFeature.sourceId}
+        key={'caps:' + historyFeature.sourceId}
         featureId={historyFeature.sourceId}
         state={state}
         exact={exactModel}

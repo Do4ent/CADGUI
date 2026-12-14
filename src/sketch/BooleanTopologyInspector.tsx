@@ -1,7 +1,7 @@
 import {ModifierDialog} from './ModifierDialog';
-import {modifierEdge, type EdgeModifier} from './edgeModifier';
+import {inspectModifierSource, modifierEdge, type EdgeModifier} from './edgeModifier';
 import {useMemo, useState} from 'react';
-import {traceBooleanChain, type ChainRow} from './booleanChain';
+import type {ChainRow} from './booleanChain';
 import {booleanSourceNames} from './booleanSourceNames';
 import {kernelClient} from '../kernel/client';
 import type {KernelBodyResult, BooleanTopologyInspection, ExactModelState} from '../kernel/types';
@@ -135,14 +135,15 @@ export function ChainInspector({featureId, state, exact, disabled, revision, onC
 
   const chain = chainInspection?.snapshot === snapshot ? chainInspection.result : undefined;
   const chainRows = chain?.status === 'ready' ? chain.rows : [];
-  const sourceLabel = state.cuts?.some(cut => cut.id === featureId)
+  const extrusion = state.extrusions.find(feature => feature.id === featureId);
+  const sourceLabel = extrusion ? 'Ребро выдавливания' : state.cuts?.some(cut => cut.id === featureId)
     ? 'Исходный элемент вырезания' : 'Элемент исходного выдавливания';
   const selectedChainRow = chainSelection?.featureId === featureId
     ? chainRows.find(row => row.key === chainSelection.key)
     : undefined;
 
   const edgeIndex = selectedChainRow && modifierEdge(chainRows, selectedChainRow);
-  const owner = [...(state.cuts ?? []), ...(state.fusions ?? []), ...(state.bodyBooleans ?? [])]
+  const owner = extrusion ?? [...(state.cuts ?? []), ...(state.fusions ?? []), ...(state.bodyBooleans ?? [])]
     .find(feature => feature.id === featureId);
   const body = exact.bodies.find(item => item.id === owner?.bodyId);
   const active = command?.snapshot === snapshot && command.revision === revision &&
@@ -157,29 +158,30 @@ export function ChainInspector({featureId, state, exact, disabled, revision, onC
     }
 
     try {
-      const rows = await traceBooleanChain(state, exact, featureId, kernelClient);
+      const rows = await inspectModifierSource(state, exact, featureId, kernelClient);
       settle({status: 'ready', rows});
     } catch (error) {
       settle({status: 'error', message: error instanceof Error ? error.message : String(error)});
     }
   }
 
-  return <section className="feature-suppression-controls" aria-label="Цепочка связей">
+  return <section className="feature-suppression-controls" aria-label={extrusion ? 'Рёбра выдавливания' : 'Цепочка связей'}>
       <button type="button" disabled={disabled || chain?.status === 'pending'}
-        onClick={inspectChain}>Проверить цепочку</button>
-      {chain?.status === 'pending' && <p role="status">Проверка цепочки…</p>}
-      {chain?.status === 'error' && <p role="alert">Не удалось проверить цепочку. {chain.message}</p>}
+        onClick={inspectChain}>{extrusion ? 'Проверить рёбра' : 'Проверить цепочку'}</button>
+      {chain?.status === 'pending' && <p role="status">{extrusion ? 'Проверка рёбер…' : 'Проверка цепочки…'}</p>}
+      {chain?.status === 'error' && <p role="alert">{extrusion ? 'Не удалось проверить рёбра.' : 'Не удалось проверить цепочку.'} {chain.message}</p>}
       {chain?.status === 'ready' && chainRows.length === 0 &&
-        <p role="status">Именованные грани и рёбра не найдены.</p>}
+        <p role="status">{extrusion ? 'Однозначно определённые рёбра не найдены.' : 'Именованные грани и рёбра не найдены.'}</p>}
       {chainRows.length > 0 && <select aria-label={sourceLabel}
         style={{borderRadius: 0, maxWidth: '100%'}} value={selectedChainRow?.key ?? ''}
         onChange={event => setChainSelection({featureId, key: event.target.value})}>
         <option value="">{sourceLabel}</option>
         {chainRows.map(row => <option key={row.key} value={row.key}>
-          {row.label} · {row.kind === 'face' ? 'грань' : 'ребро'} — {statusLabels[row.status]}
+          {extrusion ? row.label : <>{row.label} · {row.kind === 'face' ? 'грань' : 'ребро'} — {statusLabels[row.status]}</>}
         </option>)}
       </select>}
       {selectedChainRow && <div role="status">
+        {extrusion ? <p>{selectedChainRow.label} · Ребро №{edgeIndex} в текущем теле.</p> : <>
         <p>{selectedChainRow.label} · {selectedChainRow.kind === 'face' ? 'грань' : 'ребро'}. {statusLabels[selectedChainRow.status]}.</p>
         <p>Шагов: {selectedChainRow.steps}.</p>
         <p>{selectedChainRow.targets.length > 0
@@ -188,6 +190,7 @@ export function ChainInspector({featureId, state, exact, disabled, revision, onC
             ? 'Связь с результатом не подтверждена.'
             : 'Связанные элементы результата отсутствуют.'}</p>
         {selectedChainRow.partial && <p>Часть путей до результата не подтверждена.</p>}
+        </>}
       </div>}
       {selectedChainRow?.kind === 'edge' && (edgeIndex === undefined
         ? <p>Для обработки требуется одно однозначно определённое ребро.</p>
