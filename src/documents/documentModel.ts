@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 32;
+export const DOCUMENT_SCHEMA_VERSION = 33;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -56,6 +56,9 @@ export function validateDocument(value: unknown): CadDocument {
   const items=validateItems(value.items);
   validateSceneAnnotationReferences(items,modelAnnotations);
   const exactModel=Number(value.schemaVersion)>=4?validateExactModelState(value.exactModel):createExactModelState();
+  if(value.schemaVersion<33 && record(value.sketchModel) && Object.hasOwn(value.sketchModel,'shellFeatures')) {
+    throw new Error('Оболочки требуют схему 33');
+  }
   if(value.schemaVersion<32 && record(value.sketchModel) && Object.hasOwn(value.sketchModel,'edgeModifiers')) {
     throw new Error('Обработка рёбер требует схему 32');
   }
