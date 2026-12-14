@@ -427,10 +427,16 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 14 — Single-opening extrusion shells
 
-- Main `a3c5b21` passed post-merge CI 49164190936. [PR #136](https://github.com/Do4ent/CADGUI/pull/136) on `feat/shell-main` at `332d3f5379dac913dab2523368cbbe01152afe79` adds named-cap shells, thickness and direction editing, schema 33, atomic rebuild and deletion. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/49217568155) is running.
+- Main `a3c5b21` passed post-merge CI 49164190936. [PR #136](https://github.com/Do4ent/CADGUI/pull/136) on `feat/shell-main` at `332d3f5379dac913dab2523368cbbe01152afe79` adds named-cap shells, thickness and direction editing, schema 33, atomic rebuild and deletion. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/49217568155) passed the production build, 95 suites and 281 Chromium tests. Merged as `deb13fe` with identical tree. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/49220224074) started.
 - Local production build, 95 suites and five focused Chromium cases passed. Review fixes cover default cut targets and hidden sources during sibling suppression. Shells support one cap and remain terminal. P1-06 milestones 02 and 03 remain partial. Five of eight packages and one of ten reuse milestones verified.
 - A draft API probe on a translated 10 × 20 × 30 mm prism passed both ±5° angles and both neutral caps with BREP and STEP round trips. Use a side face from the current BREP, plus an explicit neutral plane and pull vector.
 
+## December 14 — Signed draft on a named polygon wall
+
+- [PR #137](https://github.com/Do4ent/CADGUI/pull/137) on `feat/linked-draft` at `f17b3f9a0bf2c7e08e16a7608f32eeb901b3df35` against `deb13fe`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/49220399136) in progress.
+- Schema 34 links one wall to its polygon edge and neutral cap. Positive angles remove material toward the far end. Production build, 96 suites and six targeted Chromium cases passed locally, including reopen, angle and neutral-cap edits, undo, upstream rebuild and removal. Signed-depth and atomic rejection cases passed on OCCT.
+- P1-06 milestone 03 is pending integration. Scope is one edge or one face per terminal operation. Multiple faces, arbitrary neutral planes and modifier chaining are separate extensions.
+
 ## Resume
 
-Run `gh pr view 136 --json state,headRefOid,statusCheckRollup` and check current main before merging. Next P1-06 step is a linked draft on a named polygon side with explicit neutral cap.
+Run `gh pr view 137 --json state,headRefOid,statusCheckRollup` and check current main before merging. Next, review remaining persistent-reference cases in P1-06 milestone 02.
