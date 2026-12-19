@@ -443,6 +443,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Schema 35 supports linked fillet and chamfer on direct polygon extrusions. Verified indexed edge rebinding, ambiguity rejection, Undo/Redo, stale workspace repair and byte-preserving import of an OCCT 5.15 box. A duplicate React key found in Chromium was corrected. Production build and 96 suites passed locally.
 - P1-06 and milestone 02 accepted for the documented scope. Six of eight roadmap packages and three of ten reuse milestones verified. The weighted product assessment is independent.
 
+## P1-07 · Sketch constraints, milestone 04
+
+- [PR #139](https://github.com/Do4ent/CADGUI/pull/139) on `feat/planegcs-comparison` at `a4f54237de94318e47130c605b17a4b9b0292d8f` against `aad2ead`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50483255185) pending.
+- Production build, 98 repository suites and 13 focused Chromium cases passed locally. Linear conflicts identify dimensions by ID and whole-constraint redundancy is visible in the editor. PlaneGCS 1.3.0 runs in a comparison worker only. No schema change.
+- Six of eight packages and three of ten reuse milestones verified. Milestone 04 remains open for movable arcs, equal lengths and nonlinear conflict diagnostics.
+
 ## Resume
 
-Run `git fetch origin main` and `git log -1 --oneline origin/main`. Continue P1-07 step 04 with browser worker solver comparison and linear diagnostics.
+Run `git fetch origin main`, `gh pr view 139` and `gh run view 50483255185`. Verify the exact head and base before merging.
