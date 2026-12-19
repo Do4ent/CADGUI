@@ -457,10 +457,15 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · Fixed mate preview and assembly solver comparison
 
-- [PR #141](https://github.com/Do4ent/CADGUI/pull/141) on `feat/assembly-solver-check` at `5b711f236f5c63fccaea8634779d249ef4378f7a` against `d91ab68`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50499953636) passed. Squash commit `9744d162d93b53a39fb6080c0e191cb38886d209` matches the tested tree. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/50501885431) started.
+- [PR #141](https://github.com/Do4ent/CADGUI/pull/141) on `feat/assembly-solver-check` at `5b711f236f5c63fccaea8634779d249ef4378f7a` against `d91ab68`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50499953636) passed. Squash commit `9744d162d93b53a39fb6080c0e191cb38886d209` matches the tested tree. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/50501885431) passed.
 - Review, production build, 99 suites and 25 local Chromium cases passed. Fixed mates preview offsets in the leader frame. Seven Ansatz worker checks cover rigid and legacy placement, hinges, a closed triangle and conflicting distance IDs. The runtime keeps native placements.
 - Step 05 verified within the browser comparison scope. Six of eight packages and five of ten reuse milestones verified.
 
+## P1-07 · DXF exchange
+
+- [PR #142](https://github.com/Do4ent/CADGUI/pull/142) on `feat/dxf-curves` at `2dd0f9ebacfd719a620c5aede543d6deff09b2fd` against `9744d16`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50516788662) pending.
+- Production build, 103 suites and two focused Chromium scenarios passed locally. Independent ezdxf 1.4.4 checks found no remaining measurement or table count errors in the fixtures. Editable exchange supports planar circles and arcs, straight dimensions and plain grids. Native BOM links stay on their original sheet.
+
 ## Resume
 
-Run `git fetch origin main` and `gh run view 50501885431`. Start P1-07 step 06 with DXF curve, dimension and table exchange.
+Run `git fetch origin main`, `gh pr view 142` and `gh run view 50516788662`. Verify head, base and full CI before merging.
