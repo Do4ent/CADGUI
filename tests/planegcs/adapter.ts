@@ -2,6 +2,7 @@ import type { Constraint, SketchPoint, SketchPrimitive } from '@salusoft89/plane
 import type { Sketch } from '../../src/sketch/types';
 
 export function toPrimitives(sketch: Sketch): SketchPrimitive[] {
+  if (sketch.holes?.length) throw new Error('Linked hole contours require their own profiles');
   const ids = new Set<string>();
   const points = new Map<string, SketchPoint>();
   const constraints: Constraint[] = [];

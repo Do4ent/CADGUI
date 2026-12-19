@@ -1,6 +1,7 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {PointerEvent as ReactPointerEvent} from 'react';
 import type {Sketch,SketchConstraint,SketchPoint,SketchSegment} from './types';
+import {linearDiagnostics} from './linearDiagnostics';
 import {createRectangleSketch,createCircleSketch,createArcSketch,createMixedSketch,curvedProfile,mixedProfile,moveSketchPoint,profilePoints,solveSketch} from './model';
 
 export type SketchEditorProps={sketch:Sketch;onChange:(sketch:Sketch)=>void;disabled?:boolean;onValidityChange?:(valid:boolean)=>void};
@@ -83,6 +84,14 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
  useEffect(()=>{if(!sketch.points.some(p=>p.id===selected))setSelected(sketch.points[0]?.id??null);if(!sketch.points.some(p=>p.id===a))setA(sketch.points[0]?.id??'');if(!sketch.points.some(p=>p.id===b))setB(sketch.points[1]?.id??sketch.points[0]?.id??'');if(!sketch.points.some(p=>p.id===c))setC(sketch.points[2]?.id??sketch.points[0]?.id??'');if(!sketch.points.some(p=>p.id===d))setD(sketch.points[3]?.id??sketch.points[1]?.id??'')},[sketch.points,selected,a,b,c,d]);
  useEffect(()=>{setFailure(null)},[sketch.id]);
  const summary=useMemo(()=>{try{return {result:solveSketch(sketch),error:''}}catch(error){return {result:null,error:String(error)}}},[sketch]);
+ const conflicts = useMemo(() => {
+   const candidate = failure?.candidate;
+   if (!candidate) return [];
+   const ids = new Set(linearDiagnostics(candidate).conflicts);
+   return candidate.constraints.filter(c => ids.has(c.id));
+ }, [failure]);
+ const redundant = useMemo(() => new Set(summary.result?.redundant
+   ? linearDiagnostics(sketch).redundant : []), [sketch, summary.result]);
  const profileError=useMemo(()=>{if(!sketch.closed)return 'Открытый профиль: выдавливание недоступно';try{if(sketch.geometry?.kind==='mixed')mixedProfile(sketch);else if(sketch.geometry)curvedProfile(sketch);else profilePoints(sketch);return ''}catch(error){return error instanceof Error?error.message:String(error)}},[sketch]);
  const activeNumberValid=(text:string)=>text.trim()!==''&&Number.isFinite(Number(text));
  const formValid=kind==='fixed'?activeNumberValid(fixedX)&&activeNumberValid(fixedY):kind==='dx'||kind==='dy'||kind==='distance'||kind==='angle'?activeNumberValid(value)&&(kind!=='distance'||Number(value)>=.00001)&&(kind!=='angle'||Math.abs(Number(value))<=180):true;
@@ -111,7 +120,24 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
  return <div className="sketch-editor" data-sketch-editor-valid={editorValid} data-sketch-draft-status={failure?'rejected':summary.result?.status??'invalid'} style={{display:'grid',gap:8}}>
   <div role="status" data-sketch-solver-status={summary.result?.status} style={{fontSize:12}}>Статус: {summary.result?.status==='fully-constrained'?'полностью определён':summary.result?.status==='under-constrained'?'недоопределён':'противоречивый'} · DOF: {summary.result?.dof??'—'} · Ранг: {summary.result?.rank??'—'} · Избыточность: {summary.result?.redundant??'—'} · Невязка: {summary.result?.residual.toPrecision(3)??'—'}</div>
   {summary.error&&<div role="alert">{summary.error}</div>}
-  {failure&&<div role="alert" style={{border:'1px solid #b44535',padding:6}}><strong>Изменение не применено: </strong>{failure.message}{failure.candidate&&<div>Неудачный черновик: {failure.candidate.constraints.map(c=>`${c.id}: ${names[c.kind]}${'value' in c?` = ${c.value}`:''}`).join('; ')}</div>}<button type="button" style={square} onPointerDown={e=>e.preventDefault()} onClick={cancelUnapplied}>Отменить неудачное изменение</button></div>}
+  {failure && <div role="alert" style={{border:'1px solid #b44535', padding:6}}>
+    <strong>Изменение не применено: </strong>
+    {conflicts.length ? <div data-sketch-conflicts="">
+      Конфликт ограничений
+      <ul>{conflicts.map(c => <li key={c.id} data-conflicting-id={c.id}>
+        <strong>{c.id}</strong> · {names[c.kind]}{' '}
+        {c.kind === 'fixed' ? `${c.pointId} (${c.x}, ${c.y})` :
+          'a' in c ? `${c.a} → ${c.b}` : ''}
+        {'value' in c && ` = ${c.value} мм`}
+      </li>)}</ul>
+    </div> : <>{failure.message}
+      {failure.candidate && <div>Неудачный черновик: {failure.candidate.constraints.map(c =>
+        `${c.id}: ${names[c.kind]}${'value' in c ? ` = ${c.value}` : ''}`).join('; ')}</div>}
+    </>}
+    <button type="button" style={square} onPointerDown={e=>e.preventDefault()} onClick={cancelUnapplied}>
+      Отменить неудачное изменение
+    </button>
+  </div>}
   {!failure&&!editorValid&&<button type="button" style={square} onPointerDown={e=>e.preventDefault()} onClick={cancelUnapplied}>Отменить ввод</button>}
   <div style={{display:'flex',gap:12,flexWrap:'wrap'}}><label><input type="checkbox" checked={snap} disabled={disabled} onChange={e=>setSnap(e.target.checked)}/><TechIcon/>Сетка 1 мм</label><label><input type="checkbox" checked={sketch.closed} disabled={disabled||sketch.geometry?.kind==='circle'} onChange={e=>attempt({...sketch,closed:e.target.checked})}/><TechIcon/>Замкнутый профиль</label><span>Плоскость {sketch.plane}, координаты в мм</span></div>
   <svg ref={svgRef} role="group" aria-label="Геометрия эскиза" viewBox={view.join(' ')} style={{width:'100%',height:260,border:'1px solid #687887',background:'var(--panel,#f4f7fa)',touchAction:'none'}} onPointerMove={event=>{const d=drag.current;if(!d||d.pointerId!==event.pointerId)return;const p=position(event);if(p)move(d.id,p[0],p[1])}} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={event=>{if(drag.current?.pointerId===event.pointerId){drag.current=null;setDragView(null)}}}>
@@ -139,7 +165,9 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
    {segmentDraft&&<div role="status" data-sketch-segment-draft>Таблица не применена. SVG показывает последнюю согласованную геометрию.</div>}
   </fieldset>}
   <table aria-label="Координаты точек" style={{fontSize:12}}><thead><tr><th>Точка</th><th>X, мм</th><th>Y, мм</th></tr></thead><tbody key={resetKey}>{sketch.points.map(p=><tr key={p.id} aria-selected={selected===p.id}><td><button type="button" style={square} disabled={disabled} onClick={()=>setSelected(p.id)}>{p.id}</button></td><td><NumericField label={`X ${p.id}`} onValidityChange={reportNumeric(`X ${p.id}`)} value={p.x} disabled={disabled} onCommit={n=>move(p.id,n,p.y)}/></td><td><NumericField label={`Y ${p.id}`} onValidityChange={reportNumeric(`Y ${p.id}`)} value={p.y} disabled={disabled} onCommit={n=>move(p.id,p.x,n)}/></td></tr>)}</tbody></table>
-  <fieldset disabled={disabled} style={square}><legend><TechIcon/>Ограничения</legend><ul style={{paddingLeft:18}}>{sketch.constraints.map(c=><li key={c.id} data-sketch-constraint-id={c.id} style={{marginBottom:5}}><TechIcon kind={c.kind}/>{names[c.kind]}: {c.kind==='fixed'?c.pointId:c.kind==='tangent'?`${c.center} ⟂ ${c.point} → ${c.other}`:c.kind==='equal-length'||c.kind==='angle'?`${c.a} → ${c.b} = ${c.c} → ${c.d}`:`${c.a} → ${c.b}`} {'value' in c&&<NumericField key={`${c.id}-${resetKey}`} label={`Значение ${c.id}`} onValidityChange={reportNumeric(`value ${c.id}`)} value={c.value} disabled={disabled} onCommit={value=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,value}:row)})}/>} {c.kind==='fixed'&&<><NumericField key={`x-${c.id}-${resetKey}`} label={`X фиксации ${c.id}`} onValidityChange={reportNumeric(`fixedX ${c.id}`)} value={c.x} onCommit={x=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,x}:row)})}/><NumericField key={`y-${c.id}-${resetKey}`} label={`Y фиксации ${c.id}`} onValidityChange={reportNumeric(`fixedY ${c.id}`)} value={c.y} onCommit={y=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,y}:row)})}/></>} <button type="button" style={square} aria-label={`Удалить ограничение ${c.id}`} onClick={()=>attempt({...sketch,constraints:sketch.constraints.filter(row=>row.id!==c.id)})}>Удалить</button></li>)}</ul>
+  <fieldset disabled={disabled} style={square}><legend><TechIcon/>Ограничения</legend><ul style={{paddingLeft:18}}>{sketch.constraints.map(c=><li key={c.id} data-sketch-constraint-id={c.id} style={{marginBottom:5}}>
+    {redundant.has(c.id) && <strong title="Остальные ограничения уже задают это условие">Избыточное · </strong>}
+    <TechIcon kind={c.kind}/>{names[c.kind]}: {c.kind==='fixed'?c.pointId:c.kind==='tangent'?`${c.center} ⟂ ${c.point} → ${c.other}`:c.kind==='equal-length'||c.kind==='angle'?`${c.a} → ${c.b} = ${c.c} → ${c.d}`:`${c.a} → ${c.b}`} {'value' in c&&<NumericField key={`${c.id}-${resetKey}`} label={`Значение ${c.id}`} onValidityChange={reportNumeric(`value ${c.id}`)} value={c.value} disabled={disabled} onCommit={value=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,value}:row)})}/>} {c.kind==='fixed'&&<><NumericField key={`x-${c.id}-${resetKey}`} label={`X фиксации ${c.id}`} onValidityChange={reportNumeric(`fixedX ${c.id}`)} value={c.x} onCommit={x=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,x}:row)})}/><NumericField key={`y-${c.id}-${resetKey}`} label={`Y фиксации ${c.id}`} onValidityChange={reportNumeric(`fixedY ${c.id}`)} value={c.y} onCommit={y=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,y}:row)})}/></>} <button type="button" style={square} aria-label={`Удалить ограничение ${c.id}`} onClick={()=>attempt({...sketch,constraints:sketch.constraints.filter(row=>row.id!==c.id)})}>Удалить</button></li>)}</ul>
    <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}><label><TechIcon/>Тип ограничения <select aria-label="Тип ограничения" style={square} value={kind} onChange={e=>setKind(e.target.value as SketchConstraint['kind'])}>{Object.entries(names).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label><TechIcon/>{kind==='tangent'?'Центр дуги':'Первая точка'} <select aria-label={kind==='tangent'?'Центр дуги':'Первая точка'} style={square} value={a} onChange={e=>setA(e.target.value)}>{sketch.points.map(p=><option key={p.id}>{p.id}</option>)}</select></label>{kind!=='fixed'&&<label><TechIcon/>{kind==='tangent'?'Точка касания':'Вторая точка'} <select aria-label={kind==='tangent'?'Точка касания':'Вторая точка'} style={square} value={b} onChange={e=>setB(e.target.value)}>{sketch.points.map(p=><option key={p.id}>{p.id}</option>)}</select></label>}
    {(kind==='dx'||kind==='dy'||kind==='distance'||kind==='angle')&&<label><TechIcon/>{kind==='angle'?'Угол, градусы':kind==='distance'?'Длина, мм':'Знаковое расстояние, мм'} <input type="number" step="any" aria-label="Значение ограничения" min={kind==='distance'?.00001:undefined} style={{...square,width:90}} value={value} onChange={e=>setValue(e.target.value)}/></label>}
    {(kind==='equal-length'||kind==='angle'||kind==='tangent')&&<><label><TechIcon/>{kind==='tangent'?'Другая точка линии':'Третья точка'} <select aria-label={kind==='tangent'?'Другая точка линии':'Третья точка'} style={square} value={c} onChange={e=>setC(e.target.value)}>{sketch.points.map(p=><option key={p.id}>{p.id}</option>)}</select></label>{kind!=='tangent'&&<label><TechIcon/>Четвёртая точка <select aria-label="Четвёртая точка" style={square} value={d} onChange={e=>setD(e.target.value)}>{sketch.points.map(p=><option key={p.id}>{p.id}</option>)}</select></label>}</>}

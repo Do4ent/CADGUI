@@ -63,6 +63,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Schema 34 adds signed draft on one named outer polygon wall. The selected neutral cap fixes the cross-section. Positive angles remove material toward the opposite end. History supports angle and cap edits, undo and removal. Rebuild uses a fresh face catalog for both references and rejects invalid geometry before committing. The result is terminal.
 
 ### P1-07 — Workspaces
+- Linear sketch edits identify conflicting and redundant constraints. The [PlaneGCS worker comparison](../tests/planegcs/README.md) covers native document reopen, directed angles and fixed-arc tangency. Movable arcs and nonlinear conflict identification remain open.
 - Sketch UI, assembly relations UI, drawing layouts/annotations UI, sheet metal and tube workflow scaffolds.
 - Exit: every enabled command has a working interaction or is clearly marked unavailable.
 
@@ -83,7 +84,7 @@ These ten milestones refine packages P1-06 through P1-08. P0-01 through P1-06 ha
 | 01 | P1-06 | Unified rebuild order using Graphlib and TinyQueue | Interleave independent roots and consumers, reject invalid moves, preserve suppression, Undo/Redo, legacy load and native reopen | [Verified #123](https://github.com/Do4ent/CADGUI/pull/123) |
 | 02 | P1-06 | Persistent face and edge references using indexed OCCT history, evaluate occt-wasm 5.27 | Resolve edits and Boolean lineage, report splits, deletions and ambiguity, migrate existing BREP documents safely | Verified for named planar faces and unique edge pairs |
 | 03 | P1-06 | Fillet, chamfer, shell and draft using OCCT modifiers | Select valid topology, edit dimensions, rebuild or roll back atomically, verify solids and reopen | Verified for single-edge and single-face commands |
-| 04 | P1-07 | Advanced parametric sketch constraints using PlaneGCS | Compare signed dimensions, angles, tangency, degrees of freedom and conflict diagnostics with saved sketches | Planned |
+| 04 | P1-07 | Advanced parametric sketch constraints using PlaneGCS | Compare signed dimensions, angles, tangency, degrees of freedom and conflict diagnostics with saved sketches | In progress |
 | 05 | P1-07 | Assembly constraint solver using Ansatz, with OndselSolver as a fallback | Browser worker, rigid mates, driven joints, loops, residuals, conflict handling and legacy placements | Planned |
 | 06 | P1-07 | Extended drawing exchange using dxf-parser and DXF Writer | Round-trip curves, dimensions and supported tables against external fixtures, warn on omissions and preserve BOM semantics | Planned |
 | 07 | P1-07 | Surface modeling and tubing using OCCT loft and sweep | Validate surfaces, section orientation, hollow tube volume, bend path and cut length after edits | Planned |
