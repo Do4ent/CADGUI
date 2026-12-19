@@ -17,6 +17,7 @@
     "@noble/hashes": "1.8.0",
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.17.10",
+    "@tarikjabiri/dxf": "2.10.1",
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/rus": "1.0.0",
     "dictionary-en": "4.0.0",
@@ -42,6 +43,7 @@
     "@types/three": "^0.170.0",
     "@vitejs/plugin-react": "^4.3.4",
     "ansatz-wasm": "0.5.0",
+    "dxf-parser": "1.1.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.5"
   }

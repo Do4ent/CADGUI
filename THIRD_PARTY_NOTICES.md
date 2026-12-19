@@ -18,3 +18,7 @@ Existing dependencies retain their respective licenses; see their distributed pa
 
 - [Graphlib 4.1.0](https://github.com/dagrejs/graphlib) supplies the directed dependency graph. Its MIT notice is distributed in `public/licenses/graphlib-LICENSE`.
 - [TinyQueue 3.0.0](https://github.com/mourner/tinyqueue) orders ready operations by document priority. Its ISC notice is distributed in `public/licenses/tinyqueue-LICENSE`.
+
+## Drawing exchange
+
+The drawing exporter uses [DXF Writer](https://github.com/dxfjs/writer) (`@tarikjabiri/dxf` 2.10.1) for circular geometry. The [MIT license](public/licenses/LICENSE_DXF_WRITER.txt) accompanies the application. The test suite also uses [dxf-parser](https://github.com/gdsestimating/dxf-parser) 1.1.2 under the MIT license.
