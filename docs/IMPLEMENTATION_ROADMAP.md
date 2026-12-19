@@ -1,6 +1,6 @@
 # BendCore CAD Pro — staged implementation roadmap
 
-Six of eight roadmap packages have passed acceptance for their documented scope (75%). Five of ten reuse milestones have passed (50%). These counts track deliveries. The [Project Completion Specification](PROJECT_COMPLETION_SPEC.md) separately estimates product maturity by weighted capability and records its assessment date.
+Six of eight roadmap packages have passed acceptance for their documented scope (75%). Six of ten reuse milestones have passed (60%). These counts track deliveries. The [Project Completion Specification](PROJECT_COMPLETION_SPEC.md) separately estimates product maturity by weighted capability and records its assessment date.
 
 Status: started 2026-11-02. Scope: a CAD prototype with a bounded Open CASCADE WASM exact-solid backend, separate legacy display components, and linear/nonlinear sketch constraints with polyline, circle and sector extrusion. The mixed line/arc stage supports connected contours; the inner-contour stage adds up to eight source-linked holes within one outer boundary, without nested islands. Source-linked revolutions add signed local U/V axes and angles; dependent cuts rebuild from their fresh results. This is not a complete parametric CAD system.
 
@@ -63,6 +63,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Schema 34 adds signed draft on one named outer polygon wall. The selected neutral cap fixes the cross-section. Positive angles remove material toward the opposite end. History supports angle and cap edits, undo and removal. Rebuild uses a fresh face catalog for both references and rejects invalid geometry before committing. The result is terminal.
 
 ### P1-07 — Workspaces
+- Editable DXF exchange covers planar circles and arcs, straight dimensions and plain text grids. Compatible export retains static graphics. Native BOM links stay on their original sheet.
 - Fixed mates preview translation and relative orientation in the leader frame. The [Ansatz comparison](../tests/ansatz/README.md) exercises rigid poses, driven hinges, loops and conflicts in a browser worker. The application retains the native placement resolver.
 - Linear sketch edits identify conflicting and redundant constraints. The [PlaneGCS worker comparison](../tests/planegcs/README.md) covers native document reopen, directed angles, fixed-arc tangency, equal lengths and movable arc radii. The editor identifies direct distance and angle conflicts. General nonlinear conflict isolation remains open.
 - Sketch UI, assembly relations UI, drawing layouts/annotations UI, sheet metal and tube workflow scaffolds.
@@ -87,7 +88,7 @@ These ten milestones refine packages P1-06 through P1-08. P0-01 through P1-06 ha
 | 03 | P1-06 | Fillet, chamfer, shell and draft using OCCT modifiers | Select valid topology, edit dimensions, rebuild or roll back atomically, verify solids and reopen | Verified for single-edge and single-face commands |
 | 04 | P1-07 | Advanced parametric sketch constraints using PlaneGCS | Compare signed dimensions, angles, tangency, degrees of freedom and conflict diagnostics with saved sketches | Verified for the [comparison and direct conflict diagnostics](../tests/planegcs/README.md) |
 | 05 | P1-07 | Assembly constraint solver using Ansatz, with OndselSolver as a fallback | Browser worker, rigid mates, driven joints, loops, residuals, conflict handling and legacy placements | Verified for the [browser comparison](../tests/ansatz/README.md) |
-| 06 | P1-07 | Extended drawing exchange using dxf-parser and DXF Writer | Round-trip curves, dimensions and supported tables against external fixtures, warn on omissions and preserve BOM semantics | Planned |
+| 06 | P1-07 | Extended drawing exchange using dxf-parser and DXF Writer | Round-trip curves, dimensions and supported tables against external fixtures, warn on omissions and preserve BOM semantics | Verified for the [supported DXF subset](../tests/fixtures/dxf/README.md) |
 | 07 | P1-07 | Surface modeling and tubing using OCCT loft and sweep | Validate surfaces, section orientation, hollow tube volume, bend path and cut length after edits | Planned |
 | 08 | P1-07 | Sheet metal and flat patterns using FreeCAD SheetMetal reference parts and OCCT | Verify bend allowances, K-factor, bend marks, measured flat lengths and DXF output | Planned |
 | 09 | P1-08 | Large assemblies and history trees using three-mesh-bvh and TanStack Virtual | Compare clipped face picks, latency, memory and keyboard navigation on representative models and a 10,000-row tree | Planned |

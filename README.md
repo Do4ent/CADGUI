@@ -10,6 +10,8 @@ Select a linked fusion, body intersection or subtraction in feature history and 
 
 Select a sketch cut in feature history or a Boolean operation with a derived input, then choose **Проверить цепочку** to follow a named extrusion face or edge through the preceding operations. The inspector reports the longest path and all confirmed result positions. An unknown path is distinct from a deletion. Every intermediate result must match the model.
 
+In the drawing workspace, **Импорт DXF** reads millimetre ASCII DXF. **Экспорт DXF** preserves supported circles, arcs, straight dimensions and plain table cells. Choose **Совместимый DXF R2000** in the DXF command for line and text output. Check the warnings for flattened objects. A sheet with linked BOM data stays intact when importing to a new sheet. See the [exchange limits and fixtures](tests/fixtures/dxf/README.md).
+
 In **Фиксированное сопряжение**, select the leader and follower to inspect the offset before accepting. X, Y and Z are measured in millimetres along the leader's axes, even across different subassemblies. The angle is the smallest rotation between orientations in degrees. Display rounding does not change the stored transform.
 
 When you edit an extrusion, planar assembly mates follow uniquely identified caps and polygon walls, including those preserved by sketch cuts and linked body Booleans. The cutter profile follows its sketch plane or named extrusion cap. For a blind pocket, choose **Дно вырезания** in the chain inspector to trace the tool end separately from the surrounding face. A planar mate on that floor follows depth edits. A through cut removes the floor and blocks the edit until the mate is detached.
