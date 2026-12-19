@@ -445,10 +445,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · Sketch constraints, milestone 04
 
-- [PR #139](https://github.com/Do4ent/CADGUI/pull/139) on `feat/planegcs-comparison` at `a4f54237de94318e47130c605b17a4b9b0292d8f` against `aad2ead`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50483255185) pending.
+- [PR #139](https://github.com/Do4ent/CADGUI/pull/139) on `feat/planegcs-comparison` at `a4f54237de94318e47130c605b17a4b9b0292d8f` against `aad2ead`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50483255185) passed including Chromium. Squash commit `7e8626f3d6b1ac45e43c51d3e7c29493fbc5123a` on main has the same tree. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/50485912940) started.
 - Production build, 98 repository suites and 13 focused Chromium cases passed locally. Linear conflicts identify dimensions by ID and whole-constraint redundancy is visible in the editor. PlaneGCS 1.3.0 runs in a comparison worker only. No schema change.
 - Six of eight packages and three of ten reuse milestones verified. Milestone 04 remains open for movable arcs, equal lengths and nonlinear conflict diagnostics.
 
 ## Resume
 
-Run `git fetch origin main`, `gh pr view 139` and `gh run view 50483255185`. Verify the exact head and base before merging.
+Run `git fetch origin main` and `gh run view 50485912940`. Continue P1-07 milestone 04 with equal-length and movable-arc comparisons.
