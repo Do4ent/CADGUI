@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 35;
+export const DOCUMENT_SCHEMA_VERSION = 36;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -81,6 +81,11 @@ export function validateDocument(value: unknown): CadDocument {
     if(sketchModel.edgeModifiers.some(feature => extrudedBodyIds.has(feature.sourceBodyId))) {
       throw new Error('Обработка рёбер выдавливания требует схему 35');
     }
+  }
+  if(exactModel.bodies.some(body=>body.tube)){
+    if(value.schemaVersion<36)throw Error('Параметрические трубы требуют схему 36');
+    const owned=new Set(ownedSketchBodyIds(sketchModel));
+    if(exactModel.bodies.some(body=>body.tube&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть параметрической трубой');
   }
   validateSketchReferences(sketchModel,exactModel);
   const hasAssembly = Object.hasOwn(value,'assemblyInstances');

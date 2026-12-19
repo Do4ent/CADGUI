@@ -11,6 +11,27 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  try{
  const box=request({op:'box',size:[2,3,4],origin:[0,0,0]});near(box.volume,24);near(box.area,52);equal(box.topology.solids,1);equal(box.topology.faces,6);for(let i=0;i<3;i++){near(box.bounds[0][i],0);near(box.bounds[1][i],[2,3,4][i]);}mesh(box);
  const cylinder=request({op:'cylinder',radius:2,height:5,origin:[0,0,0]});near(cylinder.volume,20*Math.PI);for(let i=0;i<3;i++){near(cylinder.bounds[0][i],[-2,-2,0][i]);near(cylinder.bounds[1][i],[2,2,5][i]);}mesh(cylinder);
+ const bend={kind:'bend',diameter:20,wall:2,radius:40,angle:90,inlet:60,outlet:40};
+ const reducer={kind:'reducer',diameter:40,endDiameter:20,wall:2,length:60};
+ for(const [parameters,expected] of [[bend,Math.PI*36*(100+20*Math.PI)],[reducer,Math.PI*56*60]]){
+  const built=request({op:'tube',parameters});
+  mesh(built);equal(built.topology.solids,1);near(built.volume,expected);
+  const {verifyTubeBodies}=load('tubeParameters.ts',{});
+  const stored={bodies:[{brep:built.brep,tube:parameters}]};
+  await verifyTubeBodies(stored,async input=>request(input));
+  await assert.rejects(verifyTubeBodies({bodies:[{brep:box.brep,tube:parameters}]},async input=>request(input)),/BREP/);
+  near(request({op:'inspect',brep:built.brep}).volume,expected);
+  reject({op:'tube',parameters:{...parameters,wall:10}});
+ }
+ reject({op:'export-reducer-surface',parameters:bend});
+ const surfaceStep=request({op:'export-reducer-surface',parameters:reducer});
+ const surfaceMark=kernel.checkpoint();
+ try{
+  const open=kernel.importStep(surfaceStep);
+  ok(kernel.isValid(open));equal(kernel.subShapeCount(open,'face'),1);equal(kernel.subShapeCount(open,'solid'),0);
+  near(kernel.getSurfaceArea(open),Math.PI*30*Math.hypot(10,60));
+ }finally{kernel.releaseSince(surfaceMark);}
+ reject({op:'import-step',text:surfaceStep});
  function planarFaces(brep, includeEdges){const count=kernel.shapeCount;try{return backend.inspectPlanarFaces(brep, includeEdges);}finally{equal(kernel.shapeCount,count);}}
  const boxPlanes=planarFaces(box.brep);
  equal(boxPlanes.kind,'planar-faces');equal(boxPlanes.brep,box.brep);equal(planarFaces(box.brep),boxPlanes);
