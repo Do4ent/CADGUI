@@ -5,7 +5,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
-import {MAX_MATE_ANGLE,MAX_MATE_DISTANCE,type AssemblyMate,type MateParameter} from './assemblyMates';
+import {fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,type AssemblyMate,type MateParameter} from './assemblyMates';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterField} from '../components/dialog/ParameterField';
 
@@ -25,7 +25,23 @@ export function fixedMateCandidates(
  return result;
 }
 
+function FixedOffset({world,leader,follower}: {
+ world: ReadonlyMap<string, AssemblyWorldPose>; leader: string; follower: string;
+}) {
+ const {translation,quaternion:[x,y,z,w]} = fixedAssemblyMateFromPoses(world,leader,follower);
+ const angle = 2 * Math.atan2(Math.hypot(x,y,z), Math.abs(w)) * 180 / Math.PI;
+ const format = (n:number) => (Number(n.toFixed(4)) || 0).toLocaleString('ru-RU',{maximumFractionDigits:4});
+ return <div role="status" data-fixed-offset="" style={{border:'1px solid currentColor',padding:8}}>
+  <strong>В системе координат ведущего</strong>
+  <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+   {translation.map((v,i)=><span key={i}>{'XYZ'[i]} = {format(v)} мм</span>)}
+  </div>
+  <div>Угол между ориентациями {format(angle)}°</div>
+ </div>;
+}
+
 type Props = {
+ world: ReadonlyMap<string, AssemblyWorldPose>;
  candidates: ReadonlyMap<AssemblyInstance, readonly AssemblyInstance[]>;
  groups: readonly AssemblyGroup[];
  paths: ReadonlyMap<string, readonly string[]>;
@@ -57,7 +73,7 @@ function usePlanarFaces(brep:string|undefined,inspect:InspectPlanarFaces) {
  return {faces:activeInspection?.faces,error,loading:!!brep&&!activeInspection&&!error};
 }
 
-export function AssemblyFixedMateDialog({candidates,groups,paths,bodies,inspectPlanarFaces,onAttachPlanar,onAttach,onClose,onViewportPick,onFaceHighlights}:Props){
+export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,inspectPlanarFaces,onAttachPlanar,onAttach,onClose,onViewportPick,onFaceHighlights}:Props){
  const [leaderId,setLeaderId]=useState('');
  const [followerId,setFollowerId]=useState('');
  const [kind,setKind]=useState<'fixed'|'planar'|MateParameter['kind']>('fixed');
@@ -217,6 +233,7 @@ export function AssemblyFixedMateDialog({candidates,groups,paths,bodies,inspectP
    <PlanarFaceField label="Ведомая грань" value={followerIndex} catalog={followerCatalog} disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})} onPick={button=>beginPick('follower',button)} pickLabel="Выбрать ведомую грань в 3D"/>
   </>}
   {kind!=='fixed'&&kind!=='planar'&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
+  {kind==='fixed'&&leader&&follower&&<FixedOffset world={world} leader={leader.id} follower={follower.id}/>}
   {kind==='fixed'
    ? <p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>
    : kind==='angular'

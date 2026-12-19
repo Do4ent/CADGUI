@@ -58,7 +58,12 @@ def test_fixed_mate_tracks_leader_preserves_detached_pose_and_reopens(page, tmp_
     create_mate.click()
     dialog = page.get_by_role('dialog', name='Фиксированное сопряжение', exact=True)
     dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
+    offset = dialog.locator('[data-fixed-offset]')
+    expect(offset).to_have_count(0)
     dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
+    for axis, value in zip('XYZ', [10, 0, 0]):
+        expect(offset).to_contain_text(f'{axis} = {value} мм')
+    expect(offset).to_contain_text('Угол между ориентациями 30°')
     dialog.get_by_role('button', name='ОК', exact=True).click()
     expect(dialog).not_to_be_visible()
     expect(create_mate).to_be_disabled()

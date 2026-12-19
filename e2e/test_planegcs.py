@@ -1,37 +1,14 @@
 """Exercise the evaluation worker without shipping it in the CAD application."""
 import math
-import subprocess
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from threading import Thread
 
 import pytest
+from solver_worker import run_comparison
 from test_regression import browser
-
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope='module')
 def comparison(browser, tmp_path_factory):
-    output = tmp_path_factory.mktemp('solver-evaluation')
-    subprocess.run(['npm', 'run', 'build:solver-comparison', '--', '--outDir', str(output)],
-                   cwd=ROOT, check=True, timeout=120)
-    handler = partial(SimpleHTTPRequestHandler, directory=str(output))
-    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
-        thread = Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            page = browser.new_page()
-            try:
-                page.goto(f'http://127.0.0.1:{server.server_port}/')
-                results = page.evaluate('window.compare()')
-            finally:
-                page.close()
-        finally:
-            server.shutdown()
-            thread.join()
+    results = run_comparison(browser, tmp_path_factory, 'build:solver-comparison')
     assert len(results) == len({row['name'] for row in results})
     return {row['name']: row for row in results}
 
