@@ -469,9 +469,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · Tubes and lofted surfaces
 
-- [PR #143](https://github.com/Do4ent/CADGUI/pull/143) on `feat/occt-tube` at `b92f52b4811cb42e5e51a99a05078121574df7ea` against `b2b152b`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50540976215) pending.
+- [PR #143](https://github.com/Do4ent/CADGUI/pull/143) on `feat/occt-tube` at `b92f52b4811cb42e5e51a99a05078121574df7ea` against `b2b152b`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50540976215) passed. Squash commit `46968bcb08c2b58d7166d2694c599b5c5b363a14` matches the tested tree. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/50543011049) started.
 - Review, production build, 106 suites and four focused Chromium cases passed locally. Schema 36 stores parameters for one planar tube bend and a concentric reducer. Verified analytic properties, STEP surface readback, history, JSON and workspace mismatch guards. No multi-bend routing or general surface editor.
+- Step 07 verified for the documented single-bend and loft scope. Six of eight packages and seven of ten reuse milestones verified.
 
 ## Resume
 
-Run `git fetch origin main`, `gh pr view 143` and `gh run view 50540976215`. Verify head, base and full CI before merging.
+Run `git fetch origin main` and `gh run view 50543011049`. Start P1-07 step 08 with sheet metal bend allowance and flat pattern checks.
