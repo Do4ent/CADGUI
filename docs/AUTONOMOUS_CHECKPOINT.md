@@ -457,9 +457,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · Fixed mate preview and assembly solver comparison
 
-- [PR #141](https://github.com/Do4ent/CADGUI/pull/141) on `feat/assembly-solver-check` at `5b711f236f5c63fccaea8634779d249ef4378f7a` against `d91ab68`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50499953636) pending.
+- [PR #141](https://github.com/Do4ent/CADGUI/pull/141) on `feat/assembly-solver-check` at `5b711f236f5c63fccaea8634779d249ef4378f7a` against `d91ab68`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50499953636) passed. Squash commit `9744d162d93b53a39fb6080c0e191cb38886d209` matches the tested tree. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/50501885431) started.
 - Review, production build, 99 suites and 25 local Chromium cases passed. Fixed mates preview offsets in the leader frame. Seven Ansatz worker checks cover rigid and legacy placement, hinges, a closed triangle and conflicting distance IDs. The runtime keeps native placements.
+- Step 05 verified within the browser comparison scope. Six of eight packages and five of ten reuse milestones verified.
 
 ## Resume
 
-Run `git fetch origin main`, `gh pr view 141` and `gh run view 50499953636`. Verify head, base and full CI before merging.
+Run `git fetch origin main` and `gh run view 50501885431`. Start P1-07 step 06 with DXF curve, dimension and table exchange.
