@@ -451,9 +451,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · Direct dimension conflicts and movable arcs
 
-- [PR #140](https://github.com/Do4ent/CADGUI/pull/140) on `feat/solver-arcs` at `099db75cb851e47e5de2b906426da06e820c3315` against `7e8626f`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50497291874) pending.
+- [PR #140](https://github.com/Do4ent/CADGUI/pull/140) on `feat/solver-arcs` at `099db75cb851e47e5de2b906426da06e820c3315` against `7e8626f`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50497291874) passed. Squash commit `d91ab680e11bfcca2dbfe9e919c057fcb9ac3aaa` matches the tested tree. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/50499287355) started.
 - Review, production build, 99 local suites and 18 targeted Chromium cases passed. The native editor identifies direct distance and angle conflicts. The comparison worker uses PlaneGCS equal_length for segments and mixed arc radii. General nonlinear conflict isolation remains outside this scope.
+- Step 04 verified within the comparison scope. Six of eight packages and four of ten reuse milestones verified.
 
 ## Resume
 
-Run `git fetch origin main`, `gh pr view 140` and `gh run view 50497291874`. Verify head, base and full CI before merging.
+Run `git fetch origin main` and `gh run view 50499287355`. Start P1-07 step 05 with the assembly solver evaluation against existing mate behavior.
