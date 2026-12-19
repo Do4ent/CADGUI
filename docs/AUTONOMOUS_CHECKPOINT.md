@@ -463,9 +463,10 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · DXF exchange
 
-- [PR #142](https://github.com/Do4ent/CADGUI/pull/142) on `feat/dxf-curves` at `2dd0f9ebacfd719a620c5aede543d6deff09b2fd` against `9744d16`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50516788662) pending.
+- [PR #142](https://github.com/Do4ent/CADGUI/pull/142) on `feat/dxf-curves` at `2dd0f9ebacfd719a620c5aede543d6deff09b2fd` against `9744d16`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50516788662) passed. Squash commit `b2b152b5c541f0e18704040da6e5234e34bfc649` matches the tested tree. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/50519255898) started.
 - Production build, 103 suites and two focused Chromium scenarios passed locally. Independent ezdxf 1.4.4 checks found no remaining measurement or table count errors in the fixtures. Editable exchange supports planar circles and arcs, straight dimensions and plain grids. Native BOM links stay on their original sheet.
+- Step 06 verified for the documented DXF subset. Six of eight packages and six of ten reuse milestones verified.
 
 ## Resume
 
-Run `git fetch origin main`, `gh pr view 142` and `gh run view 50516788662`. Verify head, base and full CI before merging.
+Run `git fetch origin main` and `gh run view 50519255898`. Start P1-07 step 07 with OCCT loft and sweep for surfaces and tubing.
