@@ -433,10 +433,16 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## December 14 — Signed draft on a named polygon wall
 
-- [PR #137](https://github.com/Do4ent/CADGUI/pull/137) on `feat/linked-draft` at `f17b3f9a0bf2c7e08e16a7608f32eeb901b3df35` against `deb13fe`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/49220399136) passed 96 suites, production build and 282 Chromium tests. Merged as `6e9c5d7` with identical tree. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/49222992094) started.
+- [PR #137](https://github.com/Do4ent/CADGUI/pull/137) on `feat/linked-draft` at `f17b3f9a0bf2c7e08e16a7608f32eeb901b3df35` against `deb13fe`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/49220399136) passed 96 suites, production build and 282 Chromium tests. Merged as `6e9c5d7` with identical tree. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/49222992094) passed.
 - Schema 34 links one wall to its polygon edge and neutral cap. Positive angles remove material toward the far end. Production build, 96 suites and six targeted Chromium cases passed locally, including reopen, angle and neutral-cap edits, undo, upstream rebuild and removal. Signed-depth and atomic rejection cases passed on OCCT.
 - P1-06 milestone 03 verified for fillet, chamfer, shell and draft. Verified totals are five of eight packages and two of ten reuse milestones. Scope is one edge or one face per terminal operation. Multiple faces, arbitrary neutral planes and modifier chaining are separate extensions.
 
+## P1-06 acceptance and direct extrusion edges
+
+- [PR #138](https://github.com/Do4ent/CADGUI/pull/138) on `feat/direct-edges` at `9a5c609b4f527fd12ca414bc92f11eef3c2e3a2a` passed [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/49225468520). Squashed on main as `aad2ead` with identical tree. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/49277031447) passed.
+- Schema 35 supports linked fillet and chamfer on direct polygon extrusions. Verified indexed edge rebinding, ambiguity rejection, Undo/Redo, stale workspace repair and byte-preserving import of an OCCT 5.15 box. A duplicate React key found in Chromium was corrected. Production build and 96 suites passed locally.
+- P1-06 and milestone 02 accepted for the documented scope. Six of eight roadmap packages and three of ten reuse milestones verified. The weighted product assessment is independent.
+
 ## Resume
 
-Run `git fetch origin main`, `git log -1 --oneline origin/main` and `gh run view 49222992094`. Next, review remaining persistent-reference cases in P1-06 milestone 02.
+Run `git fetch origin main` and `git log -1 --oneline origin/main`. Continue P1-07 step 04 with browser worker solver comparison and linear diagnostics.
