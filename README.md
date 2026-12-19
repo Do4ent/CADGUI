@@ -2,7 +2,7 @@
 
 React + TypeScript + Three.js mechanical CAD prototype with a bounded Open CASCADE WASM exact-solid backend.
 
-When a linear sketch edit fails, **Конфликт ограничений** lists the conflicting constraint IDs, points and dimensions. Correct the proposed value or cancel to keep the last accepted sketch and body. **Избыточное** marks an entire constraint already implied by earlier entries. Sketches with curved geometry, holes or nonlinear constraints retain the general solver messages.
+When a linear sketch edit fails, **Конфликт ограничений** lists the conflicting constraint IDs, points and dimensions. Correct the proposed value or cancel to keep the last accepted sketch and body. **Избыточное** marks an entire constraint already implied by earlier entries. The editor also identifies incompatible lengths on the same segment and incompatible directed angles on the same pair of segments. It accounts for reversed endpoints and angle wrap. Other nonlinear failures retain the general solver message.
 
 In feature history, use the earlier, later or target commands to place a cut before an independent extrusion or rotation. Each input must precede its consumers. The combined order survives Undo, Redo and native JSON reopen. Reset restores the previous group orders.
 

@@ -96,6 +96,15 @@ const movableArc: Sketch = {
   },
 };
 
+const distanceConflict = sketch('distance-conflict', [
+  { id: 'a', x: 0, y: 0 },
+  { id: 'b', x: 5, y: 0 },
+], [
+  { id: 'anchor', kind: 'fixed', pointId: 'a', x: 0, y: 0 },
+  { id: 'length-a', kind: 'distance', a: 'a', b: 'b', value: 5 },
+  { id: 'length-b', kind: 'distance', a: 'b', b: 'a', value: 7 },
+]);
+
 export const cases: { name: string; sketch: Sketch }[] = [
   signed,
   angleSketch('angle-positive', 60),
@@ -105,4 +114,5 @@ export const cases: { name: string; sketch: Sketch }[] = [
   widthSketch('conflict', 8),
   equalLength,
   movableArc,
+  distanceConflict,
 ].map((fixture) => ({ name: fixture.name, sketch: fixture }));
