@@ -9,6 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node tests/run-checks.cjs",
     "test:functional": "node tests/functional-check.cjs",
+    "build:assembly-comparison": "tsc -p tests/ansatz && vite build tests/ansatz --config tests/ansatz/vite.config.mjs",
     "build:solver-comparison": "tsc -p tests/planegcs && vite build tests/planegcs --config vite.config.ts"
   },
   "dependencies": {
@@ -40,6 +41,7 @@
     "@types/react-dom": "^18.3.1",
     "@types/three": "^0.170.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "ansatz-wasm": "0.5.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.5"
   }

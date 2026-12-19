@@ -54,7 +54,12 @@ def test_cross_parent_mate_tracks_leader_and_detaches_in_follower_frame(page, tm
     create_mate.click()
     dialog = page.get_by_role('dialog', name='Фиксированное сопряжение', exact=True)
     dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
+    offset = dialog.locator('[data-fixed-offset]')
+    expect(offset).to_have_count(0)
     dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
+    for axis, value in zip('XYZ', [-12, 14, -1]):
+        expect(offset).to_contain_text(f'{axis} = {value} мм')
+    expect(offset).to_contain_text('Угол между ориентациями 30°')
     dialog.get_by_role('button', name='ОК', exact=True).click()
     expect(dialog).not_to_be_visible()
     assert_world_pose(page, follower, [-4, 9, 2], 120)
