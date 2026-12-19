@@ -1,0 +1,40 @@
+.tube-dialog-fields {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.tube-dialog-fields select {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line, #8994a3);
+  background: var(--panel, #fff);
+  color: inherit;
+  font: inherit;
+}
+
+.tube-dialog-metrics {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #8994a3);
+}
+
+.tube-dialog-metrics dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.tube-dialog-message { margin: 0; }
+
+@media (max-width: 420px) {
+  .tube-dialog-fields .bc-parameter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

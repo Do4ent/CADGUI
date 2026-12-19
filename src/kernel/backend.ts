@@ -1,3 +1,6 @@
+import {tubeMetrics,validateTube} from './tubeParameters';
+import {tubeSweep} from './tubeSweep';
+import {reducerSurface,tubeLoft} from './tubeLoft';
 import {booleanTopology} from './booleanTopology';
 import type {BooleanTopologyInspection, BooleanTopologyRequest} from './types';
 import {revolutionAxis} from '../sketch/revolution';
@@ -357,6 +360,20 @@ export class ExactKernelBackend{
      const edges=world.map((p,i)=>{const q=world[(i+1)%world.length];return k.makeLineEdge({x:p[0],y:p[1],z:p[2]},{x:q[0],y:q[1],z:q[2]});});
      const face=k.makeFace(k.makeWire(edges)),normal=sketchNormal(request.plane);shape=k.extrude(face,normal[0]*depth,normal[1]*depth,normal[2]*depth);break;
     }
+    case 'export-reducer-surface':{
+     const p=validateTube(request.parameters);
+     if(p.kind!=='reducer')throw Error('Выберите конический переход');
+     const surface=reducerSurface(k,p);
+     const area=Math.PI*(p.diameter+p.endDiameter)/2*Math.hypot(p.length,(p.endDiameter-p.diameter)/2);
+     if(!k.isValid(surface)||k.subShapeCount(surface,'face')!==1||k.subShapeCount(surface,'solid')!==0||
+        !(Math.abs(k.getSurfaceArea(surface)-area)<=area*1e-6))throw Error('Не удалось проверить наружную поверхность перехода');
+     return k.exportStep(surface,{unit:'mm',schema:'AP214'});
+    }
+    case 'tube':{
+     const parameters=validateTube(request.parameters);
+     shape=parameters.kind==='bend'?tubeSweep(k,parameters):tubeLoft(k,parameters);
+     break;
+    }
     case 'box':{const size=vector(request.size);size.forEach(v=>number(v,true));const origin=vector(request.origin);shape=k.makeBox(...size);if(origin.some(Boolean))shape=k.translate(shape,...origin);break;}
     case 'cylinder':{const radius=number(request.radius,true),height=number(request.height,true),origin=vector(request.origin);shape=k.makeCylinder(radius,height);if(origin.some(Boolean))shape=k.translate(shape,...origin);break;}
     case 'draft':shape=this.draft(request);break;
@@ -373,6 +390,10 @@ export class ExactKernelBackend{
    const solids=this.solidOnly(shape);if(!solids||solids>100)throw Error('Операция должна содержать от 1 до 100 объёмных тел');
    const volume=k.getVolume(shape),area=k.getSurfaceArea(shape),bounds=k.getBoundingBox(shape,{precise:true,useTriangulation:false}),center=k.getCenterOfMass(shape);
    if(!Number.isFinite(volume)||volume<=0||!Number.isFinite(area)||area<=0||!Object.values(bounds).every(v=>Number.isFinite(v)&&Math.abs(v)<=MAX_COORDINATE)||!Object.values(center).every(Number.isFinite))throw Error('Не удалось получить корректные свойства объёмной геометрии');
+   if(request.op==='tube'){
+    const expected=tubeMetrics(request.parameters).volume;
+    if(solids!==1||Math.abs(volume-expected)>expected*1e-5)throw Error('Не удалось подтвердить объём полой трубы');
+   }
    const native=k.toBREP(shape);brep(native);
    // Creation replies are cached under the emitted BREP. Read that snapshot
    // back before meshing so its native ordinals are the ones the catalog uses.

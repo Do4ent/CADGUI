@@ -1,3 +1,4 @@
+import {verifyTubeBodies} from '../kernel/tubeParameters';
 import {terminalModifiers} from '../sketch/cutGraph';
 import type {ChooseSplitFace} from '../documents/rebuildPlanarMates';
 import {assertAssemblyPlanarFaceSource,captureAssemblyPlanarFaceReference,resolveAssemblyPlanarFaceReference,type InspectPlanarFaces} from '../documents/assemblyFaceReferences';
@@ -26,6 +27,7 @@ const isDirty=(tab:EditorTab)=>tab.saved!==fingerprint(tab.document);
 
 function needsFeatureRebuild({document}:EditorTab):boolean{
  const {cuts,suppressedFeatures}=document.sketchModel;
+ if(document.exactModel.bodies.some(body=>body.tube))return true;
  if(terminalModifiers(document.sketchModel).length)return true;
  return cuts?.some(cut=>cut.targetCap!==undefined&&!suppressedFeatures?.some(record=>record.featureId===cut.id))??false;
 }
@@ -37,6 +39,7 @@ async function rebuildRecoveredTabs(source:Workspace):Promise<EditorTab[]>{
  const tabs:EditorTab[]=[];
  for(const tab of source.tabs){
   if(!needsFeatureRebuild(tab)){tabs.push(tab);continue;}
+  await verifyTubeBodies(tab.document.exactModel,request=>kernelClient.execute(request));
   const exactModel=await rebuildSketchBodies(tab.document.sketchModel,tab.document.exactModel);
   const document=validateDocument({...tab.document,exactModel});
   await verifyImportedPlanarMates(document,brep=>kernelClient.inspectPlanarFaces(brep));
@@ -336,8 +339,18 @@ export function useEditorDocuments(initial:()=>CadItem[]){
    },error=>{
     if(cancelled)return;
     const detail=error instanceof Error?error.message:'Неизвестная ошибка геометрического ядра.';
-    const message='Не удалось перестроить вырезания с опорой на грань выдавливания. Доступны сохранённые снимки; исходные записи сохранены, автосохранение отключено. '+detail;
-    setWorkspace(current=>current===workspace?{...current,recoveryPending:false,recoveryCanResume:false,recoveryError:message}:current);
+    const hasTubes=workspace.tabs.some(tab=>tab.document.exactModel.bodies.some(body=>body.tube));
+    const reason=hasTubes?'Не удалось проверить восстановленную геометрию. Параметры труб отключены.':
+     'Не удалось перестроить вырезания с опорой на грань выдавливания.';
+    const message=reason+' Доступны сохранённые снимки; исходные записи сохранены, автосохранение отключено. '+detail;
+    // The failed batch can include tubes we never reached. Keep snapshots usable
+    // without enabling parametric edits from any unverified recipe.
+    const tabs=hasTubes?workspace.tabs.map(tab=>{
+     const exactModel=tab.document.exactModel;
+     const bodies=exactModel.bodies.map(({tube,...snapshot})=>snapshot);
+     return {...tab,document:{...tab.document,exactModel:{...exactModel,bodies}}};
+    }):workspace.tabs;
+    setWorkspace(current=>current===workspace?{...current,tabs,recoveryPending:false,recoveryCanResume:false,recoveryError:message}:current);
    });
    return ()=>{cancelled=true};
   }

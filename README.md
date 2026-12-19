@@ -10,6 +10,17 @@ Select a linked fusion, body intersection or subtraction in feature history and 
 
 Select a sketch cut in feature history or a Boolean operation with a derived input, then choose **Проверить цепочку** to follow a named extrusion face or edge through the preceding operations. The inspector reports the longest path and all confirmed result positions. An unknown path is distinct from a deletion. Every intermediate result must match the model.
 
+### Parametric tubes and reducer surfaces
+
+Open **Точная геометрия → Создать трубную деталь** and choose the part type. Select a saved body and choose **Редактировать трубную деталь** to change its dimensions. The body ID, color and visibility survive edits. Undo and Redo restore the dimensions and exact geometry together. Existing downstream sketch operations and planar references can prevent an edit that would invalidate their inputs.
+
+- **Гнутая труба** starts at the origin along +X and turns toward +Y. Enter the outside diameter, wall, centerline bend radius, angle (1° to 180°) and two straight lengths measured to the tangent points. Cut length is the sum of both straight sections and the centerline arc. It excludes machine compensation, trim and springback.
+- **Конический переход** connects concentric circular sections along +Z with constant radial wall thickness. Enter the two outside diameters and the axial length. **Экспорт наружной поверхности STEP** exports the open outer skin alone. Use **Экспорт STEP** for the complete hollow solid. The solid importer rejects open surfaces.
+
+[Geometry and persistence checks](docs/reuse/TUBES.md) cover the supported parameter limits and document schema 36.
+
+### Drawing exchange and editing
+
 In the drawing workspace, **Импорт DXF** reads millimetre ASCII DXF. **Экспорт DXF** preserves supported circles, arcs, straight dimensions and plain table cells. Choose **Совместимый DXF R2000** in the DXF command for line and text output. Check the warnings for flattened objects. A sheet with linked BOM data stays intact when importing to a new sheet. See the [exchange limits and fixtures](tests/fixtures/dxf/README.md).
 
 In **Фиксированное сопряжение**, select the leader and follower to inspect the offset before accepting. X, Y and Z are measured in millimetres along the leader's axes, even across different subassemblies. The angle is the smallest rotation between orientations in degrees. Display rounding does not change the stored transform.
