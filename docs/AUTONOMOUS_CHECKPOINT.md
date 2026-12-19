@@ -455,6 +455,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Review, production build, 99 local suites and 18 targeted Chromium cases passed. The native editor identifies direct distance and angle conflicts. The comparison worker uses PlaneGCS equal_length for segments and mixed arc radii. General nonlinear conflict isolation remains outside this scope.
 - Step 04 verified within the comparison scope. Six of eight packages and four of ten reuse milestones verified.
 
+## P1-07 · Fixed mate preview and assembly solver comparison
+
+- [PR #141](https://github.com/Do4ent/CADGUI/pull/141) on `feat/assembly-solver-check` at `5b711f236f5c63fccaea8634779d249ef4378f7a` against `d91ab68`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50499953636) pending.
+- Review, production build, 99 suites and 25 local Chromium cases passed. Fixed mates preview offsets in the leader frame. Seven Ansatz worker checks cover rigid and legacy placement, hinges, a closed triangle and conflicting distance IDs. The runtime keeps native placements.
+
 ## Resume
 
-Run `git fetch origin main` and `gh run view 50499287355`. Start P1-07 step 05 with the assembly solver evaluation against existing mate behavior.
+Run `git fetch origin main`, `gh pr view 141` and `gh run view 50499953636`. Verify head, base and full CI before merging.
