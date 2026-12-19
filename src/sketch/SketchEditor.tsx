@@ -1,6 +1,7 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {PointerEvent as ReactPointerEvent} from 'react';
 import type {Sketch,SketchConstraint,SketchPoint,SketchSegment} from './types';
+import {dimensionConflicts} from './dimensionConflicts';
 import {linearDiagnostics} from './linearDiagnostics';
 import {createRectangleSketch,createCircleSketch,createArcSketch,createMixedSketch,curvedProfile,mixedProfile,moveSketchPoint,profilePoints,solveSketch} from './model';
 
@@ -87,7 +88,7 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
  const conflicts = useMemo(() => {
    const candidate = failure?.candidate;
    if (!candidate) return [];
-   const ids = new Set(linearDiagnostics(candidate).conflicts);
+   const ids = new Set([...linearDiagnostics(candidate).conflicts, ...dimensionConflicts(candidate.constraints)]);
    return candidate.constraints.filter(c => ids.has(c.id));
  }, [failure]);
  const redundant = useMemo(() => new Set(summary.result?.redundant
@@ -127,8 +128,9 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
       <ul>{conflicts.map(c => <li key={c.id} data-conflicting-id={c.id}>
         <strong>{c.id}</strong> · {names[c.kind]}{' '}
         {c.kind === 'fixed' ? `${c.pointId} (${c.x}, ${c.y})` :
+          c.kind === 'angle' ? `${c.a} → ${c.b}, ${c.c} → ${c.d}` :
           'a' in c ? `${c.a} → ${c.b}` : ''}
-        {'value' in c && ` = ${c.value} мм`}
+        {'value' in c && ` = ${c.value}${c.kind === 'angle' ? '°' : ' мм'}`}
       </li>)}</ul>
     </div> : <>{failure.message}
       {failure.candidate && <div>Неудачный черновик: {failure.candidate.constraints.map(c =>

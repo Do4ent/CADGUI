@@ -1,6 +1,7 @@
 import {GcsWrapper, init_planegcs_module, SolveStatus} from '@salusoft89/planegcs';
 import wasmUrl from '@salusoft89/planegcs/dist/planegcs_dist/planegcs.wasm?url';
 import {createDocument, parseDocument, serializeDocument} from '../../src/documents/documentModel';
+import {dimensionConflicts} from '../../src/sketch/dimensionConflicts';
 import {linearDiagnostics} from '../../src/sketch/linearDiagnostics';
 import {solveSketch} from '../../src/sketch/model';
 import type {Sketch} from '../../src/sketch/types';
@@ -31,7 +32,7 @@ self.onmessage = async ({data}: MessageEvent<typeof cases>) => {
     const inputs = data.flatMap(({name, sketch}) => {
       const current = {name, sketch};
       // Inconsistent drafts cannot be committed to a native document.
-      if (name === 'conflict') return [current];
+      if (name === 'conflict' || name === 'distance-conflict') return [current];
       const document = createDocument(name);
       document.sketchModel.sketches.push(sketch);
       const reopened = parseDocument(serializeDocument(document));
@@ -44,7 +45,9 @@ self.onmessage = async ({data}: MessageEvent<typeof cases>) => {
       try {
         const candidate = solve(w, sketch);
         if (JSON.stringify(sketch) !== original) throw new Error('Solver mutated ' + name);
-        return {name, sketch, bendcore, candidate, diagnostics: linearDiagnostics(sketch)};
+        const diagnostics = linearDiagnostics(sketch);
+        diagnostics.conflicts.push(...dimensionConflicts(sketch.constraints));
+        return {name, sketch, bendcore, candidate, diagnostics};
       } finally {
         w.destroy_gcs_module();
       }

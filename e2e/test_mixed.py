@@ -180,6 +180,10 @@ def test_angle_and_adjacent_tangent_solve_then_contradictory_angle_blocks_confir
     dialog.get_by_label('Значение ограничения', exact=True).fill('90')
     dialog.get_by_role('button', name='Добавить ограничение', exact=True).click()
     expect(dialog.locator('[data-sketch-draft-status]')).to_have_attribute('data-sketch-draft-status', 'rejected')
+    conflicts = dialog.locator('[data-conflicting-id]')
+    expect(conflicts).to_have_count(2)
+    expect(conflicts.first).to_contain_text('bl → br, cl → cr = 0°')
+    expect(conflicts.last).to_contain_text('bl → br, cl → cr = 90°')
     expect(dialog.get_by_role('button', name='ОК', exact=True)).to_be_disabled()
     expect(dialog.locator('[data-sketch-constraint-id]')).to_have_count(count)
     assert points.evaluate_all('(nodes) => nodes.map(n => [n.dataset.sketchPointId,n.dataset.sketchPointX,n.dataset.sketchPointY])') == snapshot
