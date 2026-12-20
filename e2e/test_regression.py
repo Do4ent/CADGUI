@@ -110,11 +110,28 @@ def test_corrupt_ui_settings_recover_without_crashing(page):
     assert page.locator('[role="treeitem"]').count() == 8
 
 
-def test_corrupt_items_recover_to_demo_model(page):
-    page.evaluate("localStorage.setItem('bendcore-items', '{invalid json')")
+@pytest.mark.parametrize("legacy_only", [False, True])
+def test_corrupt_items_recover_to_demo_model(page, legacy_only):
+    damaged = '{invalid json'
+    page.wait_for_function("localStorage.getItem('bendcore-documents-v1') !== null")
+    page.evaluate("""({legacyOnly, damaged}) => {
+        if (legacyOnly) {
+            localStorage.removeItem('bendcore-documents-v1');
+            localStorage.removeItem('bendcore-documents-v1-backup');
+        }
+        localStorage.setItem('bendcore-items', damaged);
+    }""", {'legacyOnly': legacy_only, 'damaged': damaged})
     page.reload(wait_until="domcontentloaded")
-    page.wait_for_function("JSON.parse(localStorage.getItem('bendcore-items') || 'null')?.length === 8")
+    # DOMContentLoaded can precede both the IndexedDB read and the item mirror effect.
+    page.locator('.environment-panel').wait_for()
+    page.wait_for_function("""damaged => {
+        const value = localStorage.getItem('bendcore-items');
+        return value !== null && value !== damaged;
+    }""", arg=damaged)
+    assert len(items(page)) == 8
     assert page.locator('[role="treeitem"]').count() == 8
+    if legacy_only:
+        assert page.evaluate("localStorage.getItem('bendcore-items-invalid-backup')") == damaged
 
 
 def test_command_search_opens_and_closes(page):
