@@ -1,0 +1,87 @@
+.sheet-dialog-fields {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.sheet-dialog-preview {
+  margin: 0;
+  min-width: 0;
+}
+
+.sheet-dialog-preview svg {
+  display: block;
+  width: 100%;
+  height: 88px;
+  background: var(--bg, #e5edf5);
+  border: 1px solid var(--line, #8994a3);
+}
+
+.sheet-dialog-outline {
+  fill: var(--panel, #fff);
+  stroke: currentColor;
+  vector-effect: non-scaling-stroke;
+}
+
+.sheet-dialog-allowance {
+  fill: var(--accent, #2778c9);
+  fill-opacity: .28;
+}
+
+.sheet-dialog-center {
+  stroke: currentColor;
+  stroke-dasharray: 4 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.sheet-dialog-preview figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.sheet-dialog-preview figcaption span::before {
+  display: inline-block;
+  content: "";
+  width: 14px;
+  margin-inline-end: 4px;
+  vertical-align: middle;
+}
+
+.sheet-dialog-key-allowance::before {
+  height: 8px;
+  background: var(--accent, #2778c9);
+  opacity: .4;
+}
+
+.sheet-dialog-key-center::before {
+  border-top: 1px dashed currentColor;
+}
+
+.sheet-dialog-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #8994a3);
+}
+
+.sheet-dialog-metrics dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-dialog-message { margin: 0; }
+
+@media (max-width: 420px) {
+  .sheet-dialog-fields .bc-parameter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

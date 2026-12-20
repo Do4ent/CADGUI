@@ -1,6 +1,6 @@
 # BendCore CAD Pro — staged implementation roadmap
 
-Six of eight roadmap packages have passed acceptance for their documented scope (75%). Seven of ten reuse milestones have passed (70%). These counts track deliveries. The [Project Completion Specification](PROJECT_COMPLETION_SPEC.md) separately estimates product maturity by weighted capability and records its assessment date.
+Six of eight roadmap packages have passed acceptance for their documented scope (75%). Eight of ten reuse milestones have passed (80%). These counts track deliveries. The [Project Completion Specification](PROJECT_COMPLETION_SPEC.md) separately estimates product maturity by weighted capability and records its assessment date.
 
 Status: started 2026-11-02. Scope: a CAD prototype with a bounded Open CASCADE WASM exact-solid backend, separate legacy display components, and linear/nonlinear sketch constraints with polyline, circle and sector extrusion. The mixed line/arc stage supports connected contours; the inner-contour stage adds up to eight source-linked holes within one outer boundary, without nested islands. Source-linked revolutions add signed local U/V axes and angles; dependent cuts rebuild from their fresh results. This is not a complete parametric CAD system.
 
@@ -63,6 +63,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Schema 34 adds signed draft on one named outer polygon wall. The selected neutral cap fixes the cross-section. Positive angles remove material toward the opposite end. History supports angle and cap edits, undo and removal. Rebuild uses a fresh face catalog for both references and rejects invalid geometry before committing. The result is terminal.
 
 ### P1-07 — Workspaces
+- Schema 37 stores editable single-bend sheet parameters. [FreeCAD reference measurements](../tests/sheet-metal/README.md) cover four angles, ANSI K calibration, flat length and DXF bend placement. Multi-bend unfolding remains open.
 - Schema 36 stores exact tube parameters with BREP. [Single bends and concentric reducers](reuse/TUBES.md) support editing and open reducer skin export. Multi-bend routes and general surface editing remain open.
 - Editable DXF exchange covers planar circles and arcs, straight dimensions and plain text grids. Compatible export retains static graphics. Native BOM links stay on their original sheet.
 - Fixed mates preview translation and relative orientation in the leader frame. The [Ansatz comparison](../tests/ansatz/README.md) exercises rigid poses, driven hinges, loops and conflicts in a browser worker. The application retains the native placement resolver.
@@ -91,7 +92,7 @@ These ten milestones refine packages P1-06 through P1-08. P0-01 through P1-06 ha
 | 05 | P1-07 | Assembly constraint solver using Ansatz, with OndselSolver as a fallback | Browser worker, rigid mates, driven joints, loops, residuals, conflict handling and legacy placements | Verified for the [browser comparison](../tests/ansatz/README.md) |
 | 06 | P1-07 | Extended drawing exchange using dxf-parser and DXF Writer | Round-trip curves, dimensions and supported tables against external fixtures, warn on omissions and preserve BOM semantics | Verified for the [supported DXF subset](../tests/fixtures/dxf/README.md) |
 | 07 | P1-07 | Surface modeling and tubing using OCCT loft and sweep | Validate surfaces, section orientation, hollow tube volume, bend path and cut length after edits | Verified for [single bends and circular lofts](reuse/TUBES.md) |
-| 08 | P1-07 | Sheet metal and flat patterns using FreeCAD SheetMetal reference parts and OCCT | Verify bend allowances, K-factor, bend marks, measured flat lengths and DXF output | Planned |
+| 08 | P1-07 | Sheet metal and flat patterns using FreeCAD SheetMetal reference parts and OCCT | Verify bend allowances, K-factor, bend marks, measured flat lengths and DXF output | Verified for single bends with a supplied ANSI K-factor |
 | 09 | P1-08 | Large assemblies and history trees using three-mesh-bvh and TanStack Virtual | Compare clipped face picks, latency, memory and keyboard navigation on representative models and a 10,000-row tree | Planned |
 | 10 | P1-08 | Large document recovery using IndexedDB via idb | Recover multiple large BREP tabs, migrate old snapshots and survive quota errors or interrupted transactions | Planned |
 
