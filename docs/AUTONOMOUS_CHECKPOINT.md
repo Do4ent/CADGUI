@@ -480,7 +480,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Reviewed persistence, geometry and browser downloads. Local production build, 109 suites, four Chromium cases and the expanded invalid JSON scenario passed. FreeCAD SheetMetal unfolded four exported STEP solids. Parsed DXF and computed dimensions agree within 1e-6 mm.
 - Schema 37 supports editable one-bend parts with a supplied ANSI K-factor. Automatic material calibration, reliefs and multi-bend parts remain open.
 - Merged as `01a1db19c9fc3e00744092cc25125fef259e7bd0` with the same tree as the verified PR. Six of eight packages and eight of ten reuse milestones accepted.
+- Main CI [50609498919](https://github.com/Do4ent/CADGUI/actions/runs/50609498919) passed on 01a1db1.
+
+## P1-08 · Large models
+
+- [PR #145](https://github.com/Do4ent/CADGUI/pull/145) on `feat/m09-scale` at `71a8817915720a20dabf484dfb65775eefff92d9` against `01a1db1`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50612217330) pending.
+- Reviewed 38bd727 and ffae048. Local production build, 110 suites and 10 focused Chromium cases passed. All 64 clipped picks match native results. The 10,000-row tree initially mounts 15 rows. See tests/scale/README.md for measurements.
+- BVH construction is synchronous. Large dependency lists in the inspector remain unwindowed.
 
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50609498919), then start P1-08 step 09 with large assembly picking and history tree navigation.
+Check PR #145 and run 50612217330 before merging. Milestone 10 follows acceptance.
