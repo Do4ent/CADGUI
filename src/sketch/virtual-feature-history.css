@@ -1,0 +1,31 @@
+.feature-history [role=tree][data-history-virtualized] {
+ display: block;
+ overflow: auto;
+}
+
+.feature-history-virtual-space {
+ position: relative;
+}
+
+.feature-history-virtual-row {
+ box-sizing: border-box;
+ position: absolute;
+ inset-inline: 0;
+ padding: 2px 3px 3px;
+}
+
+.feature-history-virtual-row .feature-history-node {
+ height: 100%;
+ padding-block: 3px;
+}
+
+.feature-history-virtual-row .feature-history-label > * {
+ overflow: hidden;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+}
+
+.feature-history [role=tree][data-history-virtualized]:focus-visible .feature-history-node[data-history-focused] {
+ outline: 2px solid var(--accent, #2378e8);
+ outline-offset: 1px;
+}
