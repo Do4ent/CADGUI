@@ -1,3 +1,5 @@
+import {sheetMetrics,validateSheet} from './sheetParameters';
+import {sheetSolid} from './sheetSolid';
 import {tubeMetrics,validateTube} from './tubeParameters';
 import {tubeSweep} from './tubeSweep';
 import {reducerSurface,tubeLoft} from './tubeLoft';
@@ -369,6 +371,7 @@ export class ExactKernelBackend{
         !(Math.abs(k.getSurfaceArea(surface)-area)<=area*1e-6))throw Error('Не удалось проверить наружную поверхность перехода');
      return k.exportStep(surface,{unit:'mm',schema:'AP214'});
     }
+    case 'sheet-metal':shape=sheetSolid(k,validateSheet(request.parameters));break;
     case 'tube':{
      const parameters=validateTube(request.parameters);
      shape=parameters.kind==='bend'?tubeSweep(k,parameters):tubeLoft(k,parameters);
@@ -390,6 +393,10 @@ export class ExactKernelBackend{
    const solids=this.solidOnly(shape);if(!solids||solids>100)throw Error('Операция должна содержать от 1 до 100 объёмных тел');
    const volume=k.getVolume(shape),area=k.getSurfaceArea(shape),bounds=k.getBoundingBox(shape,{precise:true,useTriangulation:false}),center=k.getCenterOfMass(shape);
    if(!Number.isFinite(volume)||volume<=0||!Number.isFinite(area)||area<=0||!Object.values(bounds).every(v=>Number.isFinite(v)&&Math.abs(v)<=MAX_COORDINATE)||!Object.values(center).every(Number.isFinite))throw Error('Не удалось получить корректные свойства объёмной геометрии');
+   if(request.op==='sheet-metal'){
+    const expected=sheetMetrics(request.parameters).volume;
+    if(solids!==1||Math.abs(volume-expected)>expected*1e-5)throw Error('Не удалось подтвердить объём листовой детали');
+   }
    if(request.op==='tube'){
     const expected=tubeMetrics(request.parameters).volume;
     if(solids!==1||Math.abs(volume-expected)>expected*1e-5)throw Error('Не удалось подтвердить объём полой трубы');

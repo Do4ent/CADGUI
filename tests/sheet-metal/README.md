@@ -1,0 +1,35 @@
+# Single-bend reference measurements
+
+BendCore builds a constant-width solid with two straight lengths measured to
+their tangent points. The inner radius is positive. The turn is 1–180 degrees.
+The operator supplies the ANSI K-factor (0–1) for the material and process.
+For a turn in radians, allowance equals (inner radius + K × thickness) × turn.
+The blank adds the allowance to both straight lengths. Its bend line bisects
+that allowance. K changes the blank, while the formed solid retains the same
+two radii and volume.
+
+## Reproduce the comparison
+
+Use FreeCAD 1.0, NetworkX 3.4.2 and
+[FreeCAD SheetMetal](https://github.com/shaise/FreeCAD_SheetMetal/tree/fdb37c35780a9544238ad12448953fc1098a48d7).
+Make the workbench, FreeCAD, Draft, Ext and BIM modules importable in the
+FreeCAD Python environment. Run from the repository root after npm ci.
+
+```sh
+node tests/sheet-metal/export.cjs /tmp/sheet-checks
+python3 tests/sheet-metal/reference.py /tmp/sheet-checks /tmp/measured.json
+```
+
+The Python script reads the STEP solid, unfolds from the inlet face and
+measures the flat length, width, bend line and formed volume. Only the K-factor
+comes from the parameter file. Compare the output to reference.json within
+1e-6 mm for lengths and 1e-6 mm³ for volume. The Node tests compare the
+stored measurements against calculations and parsed DXF coordinates.
+No FreeCAD code runs in the browser or CI.
+
+The four cases share a 50 mm width, 2 mm thickness, 4 mm inner radius
+and 60 and 40 mm tangent lengths. The 90° case at K = 0.4 yields a
+107.539822 mm blank with the bend line 63.769911 mm from the inlet.
+The DXF has a closed CUT polyline and a BEND line in millimeters.
+Multi-bend parts, reliefs, tooling compensation, automatic K selection
+and unfolding arbitrary imported solids remain outside this scope.

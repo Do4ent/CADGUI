@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 36;
+export const DOCUMENT_SCHEMA_VERSION = 37;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -86,6 +86,11 @@ export function validateDocument(value: unknown): CadDocument {
     if(value.schemaVersion<36)throw Error('Параметрические трубы требуют схему 36');
     const owned=new Set(ownedSketchBodyIds(sketchModel));
     if(exactModel.bodies.some(body=>body.tube&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть параметрической трубой');
+  }
+  if(exactModel.bodies.some(body=>body.sheetMetal)){
+    if(value.schemaVersion<37)throw Error('Листовые детали требуют схему 37');
+    const owned=new Set(ownedSketchBodyIds(sketchModel));
+    if(exactModel.bodies.some(body=>body.sheetMetal&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть листовой деталью');
   }
   validateSketchReferences(sketchModel,exactModel);
   const hasAssembly = Object.hasOwn(value,'assemblyInstances');

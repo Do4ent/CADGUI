@@ -11,15 +11,26 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  try{
  const box=request({op:'box',size:[2,3,4],origin:[0,0,0]});near(box.volume,24);near(box.area,52);equal(box.topology.solids,1);equal(box.topology.faces,6);for(let i=0;i<3;i++){near(box.bounds[0][i],0);near(box.bounds[1][i],[2,3,4][i]);}mesh(box);
  const cylinder=request({op:'cylinder',radius:2,height:5,origin:[0,0,0]});near(cylinder.volume,20*Math.PI);for(let i=0;i<3;i++){near(cylinder.bounds[0][i],[-2,-2,0][i]);near(cylinder.bounds[1][i],[2,2,5][i]);}mesh(cylinder);
+ {
+  const parameters=load("sheetParameters.ts",{}).defaultSheet();
+  const built=request({op:"sheet-metal",parameters});
+  near(built.volume,100*(100+2.5*Math.PI));mesh(built);
+  const {verifyParametricBodies}=load("verifyParametricBodies.ts",{});
+  const body={brep:built.brep,sheetMetal:parameters};
+  await verifyParametricBodies({bodies:[body]},async input=>request(input));
+  body.sheetMetal.angle=45;
+  await assert.rejects(verifyParametricBodies({bodies:[body]},async input=>request(input)),/BREP/);
+  reject({op:"sheet-metal",parameters:{...parameters,angle:0}});
+ }
  const bend={kind:'bend',diameter:20,wall:2,radius:40,angle:90,inlet:60,outlet:40};
  const reducer={kind:'reducer',diameter:40,endDiameter:20,wall:2,length:60};
  for(const [parameters,expected] of [[bend,Math.PI*36*(100+20*Math.PI)],[reducer,Math.PI*56*60]]){
   const built=request({op:'tube',parameters});
   mesh(built);equal(built.topology.solids,1);near(built.volume,expected);
-  const {verifyTubeBodies}=load('tubeParameters.ts',{});
+  const {verifyParametricBodies}=load('verifyParametricBodies.ts',{});
   const stored={bodies:[{brep:built.brep,tube:parameters}]};
-  await verifyTubeBodies(stored,async input=>request(input));
-  await assert.rejects(verifyTubeBodies({bodies:[{brep:box.brep,tube:parameters}]},async input=>request(input)),/BREP/);
+  await verifyParametricBodies(stored,async input=>request(input));
+  await assert.rejects(verifyParametricBodies({bodies:[{brep:box.brep,tube:parameters}]},async input=>request(input)),/BREP/);
   near(request({op:'inspect',brep:built.brep}).volume,expected);
   reject({op:'tube',parameters:{...parameters,wall:10}});
  }

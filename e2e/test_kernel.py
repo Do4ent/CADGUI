@@ -69,7 +69,7 @@ def create_cylinder(page, radius=2, height=5, origin=(0, 0, 0)):
 
 
 def exact(document):
-    assert document['schemaVersion'] == 36
+    assert document['schemaVersion'] == 37
     state = document['exactModel']
     assert state['version'] == 1
     assert state['kernel'] == 'occt-wasm'

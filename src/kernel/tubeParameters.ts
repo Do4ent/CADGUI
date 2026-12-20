@@ -1,5 +1,3 @@
-import type {ExactModelState, KernelOutput, KernelRequest} from './types';
-
 export type BentTube = {
   kind: 'bend'; diameter: number; wall: number; radius: number; angle: number; inlet: number; outlet: number;
 };
@@ -47,18 +45,4 @@ export function tubeMetrics(parameters: TubeParameters) {
   // A concentric reducer has constant radial wall and a linear diameter profile.
   const meanDiameter = p.kind === 'bend' ? p.diameter : (p.diameter + p.endDiameter) / 2;
   return {cutLength, volume: Math.PI * p.wall * (meanDiameter - p.wall) * cutLength};
-}
-
-// A loaded recipe must describe the stored shape before it can drive edits or
-// surface exports. Never replace a mismatched body or rebind its face indices.
-export async function verifyTubeBodies(
-  model: ExactModelState, execute: (request: KernelRequest) => Promise<KernelOutput>,
-): Promise<void> {
-  for (const body of model.bodies) {
-    if (!body.tube) continue;
-    const rebuilt = await execute({op: 'tube', parameters: body.tube});
-    if (typeof rebuilt === 'string' || rebuilt.brep !== body.brep) {
-      throw Error('Параметры трубы не соответствуют сохранённой геометрии BREP');
-    }
-  }
 }
