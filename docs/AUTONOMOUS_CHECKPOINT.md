@@ -484,10 +484,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-08 · Large models
 
-- [PR #145](https://github.com/Do4ent/CADGUI/pull/145) on `feat/m09-scale` at `71a8817915720a20dabf484dfb65775eefff92d9` against `01a1db1`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50612217330) pending.
+- [PR #145](https://github.com/Do4ent/CADGUI/pull/145) on `feat/m09-scale` at `71a8817915720a20dabf484dfb65775eefff92d9` against `01a1db1`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50612217330) passed with 314 Chromium cases.
 - Reviewed 38bd727 and ffae048. Local production build, 110 suites and 10 focused Chromium cases passed. All 64 clipped picks match native results. The 10,000-row tree initially mounts 15 rows. See tests/scale/README.md for measurements.
 - BVH construction is synchronous. Large dependency lists in the inspector remain unwindowed.
+- Merged as `4a6c7f3da302616da2d949b12f41c7cc6f3f6fb1` with the same tree as the verified PR. Six of eight packages and nine of ten reuse milestones accepted.
 
 ## Resume
 
-Check PR #145 and run 50612217330 before merging. Milestone 10 follows acceptance.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50615072372), then start P1-08 step 10 with large document recovery and IndexedDB.
