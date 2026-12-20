@@ -472,7 +472,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #143](https://github.com/Do4ent/CADGUI/pull/143) on `feat/occt-tube` at `b92f52b4811cb42e5e51a99a05078121574df7ea` against `b2b152b`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50540976215) passed. Squash commit `46968bcb08c2b58d7166d2694c599b5c5b363a14` matches the tested tree. [Main CI](https://github.com/Do4ent/CADGUI/actions/runs/50543011049) started.
 - Review, production build, 106 suites and four focused Chromium cases passed locally. Schema 36 stores parameters for one planar tube bend and a concentric reducer. Verified analytic properties, STEP surface readback, history, JSON and workspace mismatch guards. No multi-bend routing or general surface editor.
 - Step 07 verified for the documented single-bend and loft scope. Six of eight packages and seven of ten reuse milestones verified.
+- Main CI [50543011049](https://github.com/Do4ent/CADGUI/actions/runs/50543011049) passed on 46968bc.
+
+## P1-07 · Single-bend sheet metal and flat patterns
+
+- [PR #144](https://github.com/Do4ent/CADGUI/pull/144) on `feat/sheet-metal` at `862277411744349219ba0f310496c48c2da37e58` against `46968bc`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50607198569) pending.
+- Reviewed persistence, geometry and browser downloads. Local production build, 109 suites, four Chromium cases and the expanded invalid JSON scenario passed. FreeCAD SheetMetal unfolded four exported STEP solids. Parsed DXF and computed dimensions agree within 1e-6 mm.
+- Schema 37 supports editable one-bend parts with a supplied ANSI K-factor. Automatic material calibration, reliefs and multi-bend parts remain open.
 
 ## Resume
 
-Run `git fetch origin main` and `gh run view 50543011049`. Start P1-07 step 08 with sheet metal bend allowance and flat pattern checks.
+Check PR #144 and run 50607198569 before merging. Step 09 follows acceptance.
