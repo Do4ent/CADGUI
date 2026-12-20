@@ -488,7 +488,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Reviewed 38bd727 and ffae048. Local production build, 110 suites and 10 focused Chromium cases passed. All 64 clipped picks match native results. The 10,000-row tree initially mounts 15 rows. See tests/scale/README.md for measurements.
 - BVH construction is synchronous. Large dependency lists in the inspector remain unwindowed.
 - Merged as `4a6c7f3da302616da2d949b12f41c7cc6f3f6fb1` with the same tree as the verified PR. Six of eight packages and nine of ten reuse milestones accepted.
+- Main CI [50615072372](https://github.com/Do4ent/CADGUI/actions/runs/50615072372) passed on 4a6c7f3.
+
+## P1-08 · Transactional large workspace recovery
+
+- [PR #146](https://github.com/Do4ent/CADGUI/pull/146) on `feat/m10-recovery` at `33c65542af7f48b2697970e9cbede7aec6798cda` against `4a6c7f3`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50685512665) pending.
+- Local build and 112 suites passed. 13 focused recovery scenarios passed and 7 final checks passed including reruns. Revised OCCT fixture from 300 solids per object to four 75-solid compounds per tab to respect the native limit. Adjusted tree counts for the four objects. Verified interrupted transaction rollback and explicit resume.
+- The migration marker can fail under local quota exhaustion. IndexedDB still loads first. Independent JSON backups remain advisable.
 
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50615072372), then start P1-08 step 10 with large document recovery and IndexedDB.
+Check PR #146 and run 50685512665 before merging. Revisit P1-07 open work after milestone 10.
