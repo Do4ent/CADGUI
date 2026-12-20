@@ -22,3 +22,8 @@ Existing dependencies retain their respective licenses; see their distributed pa
 ## Drawing exchange
 
 The drawing exporter uses [DXF Writer](https://github.com/dxfjs/writer) (`@tarikjabiri/dxf` 2.10.1) for circular geometry. The [MIT license](public/licenses/LICENSE_DXF_WRITER.txt) accompanies the application. The test suite also uses [dxf-parser](https://github.com/gdsestimating/dxf-parser) 1.1.2 under the MIT license.
+
+## Viewport and history performance
+
+- [three-mesh-bvh 0.10.1](https://github.com/gkjohnson/three-mesh-bvh) accelerates exact mesh raycasts. [MIT license](public/licenses/three-mesh-bvh.txt).
+- [TanStack Virtual 3.15.4](https://github.com/TanStack/virtual) supplies the React adapter and virtual list core. Both packages share the [MIT license](public/licenses/tanstack-virtual.txt).

@@ -6,6 +6,8 @@ In the exact model panel, choose **Создать листовую деталь*
 
 When a linear sketch edit fails, **Конфликт ограничений** lists the conflicting constraint IDs, points and dimensions. Correct the proposed value or cancel to keep the last accepted sketch and body. **Избыточное** marks an entire constraint already implied by earlier entries. The editor also identifies incompatible lengths on the same segment and incompatible directed angles on the same pair of segments. It accounts for reversed endpoints and angle wrap. Other nonlinear failures retain the general solver message.
 
+In **История построения**, use ↑ and ↓ to move, Home and End to jump, or type the beginning of a label. Press Enter or Space to select the focused item. Large trees render a scrolling window of rows. Dense exact meshes share an acceleration structure across assembly instances. See [large model checks](tests/scale/README.md).
+
 In feature history, use the earlier, later or target commands to place a cut before an independent extrusion or rotation. Each input must precede its consumers. The combined order survives Undo, Redo and native JSON reopen. Reset restores the previous group orders.
 
 Select a linked fusion, body intersection or subtraction in feature history and choose **Проверить связи**. Pick a source face or edge to see its current result elements. The inspector recomputes the mapping on demand and shows every split target. Recheck after editing or reopening the model. This operation leaves the document and downstream references unchanged.

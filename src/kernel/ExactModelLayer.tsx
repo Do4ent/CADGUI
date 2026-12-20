@@ -6,6 +6,10 @@ import {ExactSelectionRuntime,validateInspectionMesh} from './selection';
 import type {CanonicalInspection} from './selection';
 import {exactPlanarFaceRange,exactPlaneAtTriangle,matchesFacePickSource,type AssemblyFaceHighlight,type AssemblyViewportFacePick} from '../documents/assemblyViewportFacePick';
 import type {AssemblyInstance} from '../documents/assemblyInstances';
+import {attachExactPickBVH,visiblePickRaycast} from './exactPickRaycast';
+
+export {visiblePickRaycast} from './exactPickRaycast';
+const bodyRaycast=visiblePickRaycast([]);
 
 /** OCCT faceGroups describe index ranges, not triangle ranges. IDs are revision-local. */
 export function faceAtTriangle(groups:Int32Array,triangle:number):number|null {
@@ -29,21 +33,12 @@ export function faceHighlightGeometry(result:KernelBodyResult,indexStart:number,
  geometry.setIndex(new THREE.BufferAttribute(result.mesh.indices.subarray(indexStart,indexStart+indexCount),1));return geometry;
 }
 export function exactClippingPlanes(section='off',offset=0):THREE.Plane[]{return section==='off'?[]:[new THREE.Plane(section==='XY'?new THREE.Vector3(0,0,-1):section==='XZ'?new THREE.Vector3(0,-1,0):new THREE.Vector3(-1,0,0),offset)];}
-/** Raycast the same visible half-space as the viewport material. */
-export function visiblePickRaycast(planes:readonly THREE.Plane[]):THREE.Mesh['raycast'] {
- if(!planes.length)return THREE.Mesh.prototype.raycast;
- return function(this:THREE.Mesh,raycaster,intersections){
-  const start=intersections.length;
-  THREE.Mesh.prototype.raycast.call(this,raycaster,intersections);
-  for(let i=intersections.length-1;i>=start;i--){
-   if(planes.some(plane=>plane.distanceToPoint(intersections[i].point)<0))intersections.splice(i,1);
-  }
- };
-}
 export type ExactModelLayerProps={runtime:ExactSelectionRuntime;renderScope:string;state:ExactModelState;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];selected:ExactSelection|null;onSelect:(selection:ExactSelection)=>void;section?:string;sectionOffset?:number;wire?:boolean;edges?:boolean};
 function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,section,sectionOffset,wire,edges}:Omit<ExactModelLayerProps,'state'>&{body:ExactBody;record:CanonicalInspection}){
  const result=record.result!;
- const geometry=useMemo(()=>createBodyGeometry(result),[result]);const bounds=useBounds();useLayoutEffect(()=>{bounds.refresh().clip().fit();},[bounds,geometry]);
+ const geometry=useMemo(()=>createBodyGeometry(result),[result]);
+ useLayoutEffect(()=>attachExactPickBVH(geometry,result),[geometry,result]);
+ const bounds=useBounds();useLayoutEffect(()=>{bounds.refresh().clip().fit();},[bounds,geometry]);
  const lines=useMemo(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(result.lines,3));return g},[result]);
  const valid=runtime.validate(selected),active=valid?.reference.bodyId===body.id&&runtime.matches(body);
  const face=runtime.selectedFace(body,record,selected);
@@ -52,7 +47,7 @@ function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,se
  const planes=useMemo(()=>exactClippingPlanes(section,sectionOffset),[section,sectionOffset]);
  const pickRaycast=useMemo(()=>visiblePickRaycast(planes),[planes]);
  return <group userData={{modelGeometry:true,exactBodyId:body.id}}>
-  <mesh geometry={geometry} dispose={null} raycast={facePick?pickRaycast:THREE.Mesh.prototype.raycast} onClick={event=>{event.stopPropagation();if(facePick){facePick.report('Выберите грань вхождения, а не исходного тела.');return}const next=event.faceIndex==null?runtime.inspection(body)===record?runtime.captureBody(body.id):null:runtime.captureFace(body,record,event.faceIndex,renderScope);if(next)onSelect(next)}} castShadow receiveShadow>
+  <mesh geometry={geometry} dispose={null} raycast={facePick?pickRaycast:bodyRaycast} onClick={event=>{event.stopPropagation();if(facePick){facePick.report('Выберите грань вхождения, а не исходного тела.');return}const next=event.faceIndex==null?runtime.inspection(body)===record?runtime.captureBody(body.id):null:runtime.captureFace(body,record,event.faceIndex,renderScope);if(next)onSelect(next)}} castShadow receiveShadow>
    <meshStandardMaterial color={active?'#ffb347':body.color} metalness={.42} roughness={.35} wireframe={wire} side={THREE.DoubleSide} clippingPlanes={planes}/>
   </mesh>
   {highlight&&<mesh geometry={highlight} dispose={null} raycast={()=>{}}><meshBasicMaterial color="#ffd477" side={THREE.DoubleSide} clippingPlanes={planes} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1}/></mesh>}
@@ -77,6 +72,7 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
  const record=runtime.inspection(body),result=record?.result;
  useEffect(()=>{runtime.ensureInspection(body,true);},[runtime,body,version]);
  const geometry=useMemo(()=>result?createBodyGeometry(result):null,[result]);
+ useLayoutEffect(()=>geometry?attachExactPickBVH(geometry,result):undefined,[geometry,result]);
  const selection=faceHighlights?.find(highlight=>matchesFacePickSource(highlight,instance.id,body));
  const index=selection?.faceIndex;
  const highlight=useMemo(()=>{
