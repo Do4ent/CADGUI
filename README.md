@@ -67,7 +67,7 @@ Merged workflows include exact primitives and boolean snapshots, STEP geometry e
 
 Legacy display components remain separate from exact OCCT bodies. Legacy pipe wall thickness is validated but not persisted/rendered. Exact geometry uses the dedicated modeling panels; demo Ribbon commands are labelled. Assembly mates, surface modeling, sheet-metal unfolding, general feature suppression/reordering and persistent topological naming remain outstanding. Drawing dimensions use supported 2D sources; 3D notes do not provide semantic PMI.
 
-Workspace recovery retains a validated backup generation. After backup recovery, autosave pauses; the recovery banner can explicitly resume it after archiving the original records. Native JSON retains source definitions and BREP; STEP transfers static geometry with documented losses.
+[Workspace recovery](docs/reuse/WORKSPACE_RECOVERY.md) moves large sessions to IndexedDB and keeps a backup generation. When recovery pauses, check the open tabs and export JSON before choosing **Возобновить автосохранение**. Native JSON retains source definitions and BREP. STEP transfers static geometry with documented losses.
 
 ## Run and check
 

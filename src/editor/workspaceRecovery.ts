@@ -3,7 +3,7 @@ export const WORKSPACE_KEY='bendcore-documents-v1';
 export const WORKSPACE_BACKUP_KEY=WORKSPACE_KEY+'-backup';
 export type RecoveryStorage=Pick<Storage,'getItem'|'setItem'>;
 export type RecoveryResult<T>={status:'primary'|'backup';value:T}|{status:'empty'|'unrecoverable';value:null};
-export function readWorkspaceRecovery<T>(storage:RecoveryStorage,decode:(raw:string)=>T):RecoveryResult<T>{
+export function readWorkspaceRecovery<T>(storage:Pick<RecoveryStorage,'getItem'>,decode:(raw:string)=>T):RecoveryResult<T>{
  let encountered=false;
  for(const [key,status] of [[WORKSPACE_KEY,'primary'],[WORKSPACE_BACKUP_KEY,'backup']] as const){
   try{const raw=storage.getItem(key);if(raw===null)continue;encountered=true;return {status,value:decode(raw)};}catch{encountered=true;}

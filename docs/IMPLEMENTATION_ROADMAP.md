@@ -1,6 +1,6 @@
 # BendCore CAD Pro — staged implementation roadmap
 
-Six of eight roadmap packages have passed acceptance for their documented scope (75%). Nine of ten reuse milestones have passed (90%). These counts track deliveries. The [Project Completion Specification](PROJECT_COMPLETION_SPEC.md) separately estimates product maturity by weighted capability and records its assessment date.
+Seven of eight roadmap packages have passed acceptance for their documented scope (87.5%). All ten reuse milestones have passed (100%). P1-07 remains open. These counts track deliveries. The [Project Completion Specification](PROJECT_COMPLETION_SPEC.md) separately estimates product maturity by weighted capability and records its assessment date.
 
 Status: started 2026-11-02. Scope: a CAD prototype with a bounded Open CASCADE WASM exact-solid backend, separate legacy display components, and linear/nonlinear sketch constraints with polyline, circle and sector extrusion. The mixed line/arc stage supports connected contours; the inner-contour stage adds up to eight source-linked holes within one outer boundary, without nested islands. Source-linked revolutions add signed local U/V axes and angles; dependent cuts rebuild from their fresh results. This is not a complete parametric CAD system.
 
@@ -71,10 +71,11 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Sketch UI, assembly relations UI, drawing layouts/annotations UI, sheet metal and tube workflow scaffolds.
 - Exit: every enabled command has a working interaction or is clearly marked unavailable.
 
-### P1-08 — Usability and scale
+### P1-08 — Usability and scale [VERIFIED FOR DOCUMENTED SCOPE]
+- [Workspace recovery](reuse/WORKSPACE_RECOVERY.md) covers large multi-tab BREP snapshots, migration from localStorage, a separate backup generation, explicit archive and resume, quota failure and interrupted transactions.
 - [Large model checks](../tests/scale/README.md) cover shared indirect mesh indexes, clipped assembly picks and accessible history navigation across 10,000 rows.
 - Customizable Ribbon, feedback/status, error recovery, keyboard navigation, large-tree rendering.
-- Exit: accessibility checks and representative large-model performance budgets.
+- Acceptance covers the Ribbon editor and keyboard focus, recovery status and alert controls, and keyboard navigation with ARIA positions. The Chromium budgets require fewer than 100 mounted rows in a sparse 10,000-node history and under 64 bytes of index buffers per triangle for a 64-occurrence picking fixture. Wall-clock timings are observations on the measured host. Full accessibility certification and arbitrary model sizes remain outside this scope.
 
 ### Continuous — Quality gates
 - Static tests, functional tests, browser E2E, theme/visual snapshots, invalid-data cases and CI artifacts.
@@ -95,7 +96,7 @@ These ten milestones refine packages P1-06 through P1-08. P0-01 through P1-06 ha
 | 07 | P1-07 | Surface modeling and tubing using OCCT loft and sweep | Validate surfaces, section orientation, hollow tube volume, bend path and cut length after edits | Verified for [single bends and circular lofts](reuse/TUBES.md) |
 | 08 | P1-07 | Sheet metal and flat patterns using FreeCAD SheetMetal reference parts and OCCT | Verify bend allowances, K-factor, bend marks, measured flat lengths and DXF output | Verified for single bends with a supplied ANSI K-factor |
 | 09 | P1-08 | Large assemblies and history trees using three-mesh-bvh and TanStack Virtual | Compare clipped face picks, latency, memory and keyboard navigation on representative models and a 10,000-row tree | Verified for indexed exact meshes and a sparse history tree |
-| 10 | P1-08 | Large document recovery using IndexedDB via idb | Recover multiple large BREP tabs, migrate old snapshots and survive quota errors or interrupted transactions | Planned |
+| 10 | P1-08 | Large document recovery using IndexedDB via idb | Recover multiple large BREP tabs, migrate old snapshots and survive quota errors or interrupted transactions | Verified for two BREP tabs and transactional recovery |
 
 ## Delivery rules
 - Search existing code, installed APIs and upstream solutions before writing new algorithms. Record fit, license, tests and limitations. Reuse or adapt suitable components. Write only the missing parts from scratch when no suitable solution exists.
