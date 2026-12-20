@@ -476,10 +476,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · Single-bend sheet metal and flat patterns
 
-- [PR #144](https://github.com/Do4ent/CADGUI/pull/144) on `feat/sheet-metal` at `862277411744349219ba0f310496c48c2da37e58` against `46968bc`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50607198569) pending.
+- [PR #144](https://github.com/Do4ent/CADGUI/pull/144) on `feat/sheet-metal` at `862277411744349219ba0f310496c48c2da37e58` against `46968bc`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50607198569) passed.
 - Reviewed persistence, geometry and browser downloads. Local production build, 109 suites, four Chromium cases and the expanded invalid JSON scenario passed. FreeCAD SheetMetal unfolded four exported STEP solids. Parsed DXF and computed dimensions agree within 1e-6 mm.
 - Schema 37 supports editable one-bend parts with a supplied ANSI K-factor. Automatic material calibration, reliefs and multi-bend parts remain open.
+- Merged as `01a1db19c9fc3e00744092cc25125fef259e7bd0` with the same tree as the verified PR. Six of eight packages and eight of ten reuse milestones accepted.
 
 ## Resume
 
-Check PR #144 and run 50607198569 before merging. Step 09 follows acceptance.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50609498919), then start P1-08 step 09 with large assembly picking and history tree navigation.
