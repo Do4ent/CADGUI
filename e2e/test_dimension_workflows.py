@@ -4,7 +4,7 @@ import math
 
 import pytest
 from playwright.sync_api import expect
-from test_regression import browser, page
+from test_regression import browser, page, reload_editor
 from test_drawing import workspace, sheet, entities, save_document
 from test_drawing_review import import_drawing, line_drawing
 
@@ -39,7 +39,7 @@ def test_round_geometry_creates_actual_radial_diametric_and_arc_length_measureme
     definition = saved['drawing']['sheets'][0]['entities'][-1]['dimension']
     assert definition['refs'][0]['entityId'] == source_id
     assert 'frozen' not in definition
-    page.reload(wait_until='domcontentloaded')
+    reload_editor(page)
     workspace(page)
     assert float(dimension_graphics(page).last.get_attribute('data-dimension-value')) == pytest.approx(value)
     sheet(page).locator(f'[data-drawing-id="{source_id}"] [data-drawing-ui="true"]').scroll_into_view_if_needed()

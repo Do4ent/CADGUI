@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from playwright.sync_api import expect
-from test_regression import browser, page
+from test_regression import browser, page, reload_editor
 
 
 EDITOR = 'Редактор текста чертежа'
@@ -109,7 +109,7 @@ def test_drawing_text_isolated_between_document_tabs_and_persists(page, tmp_path
     tabs.first.click()
     expect(sheet(page)).to_contain_text('Текст первого документа')
     expect(sheet(page)).not_to_contain_text('Другой документ')
-    page.reload(wait_until='domcontentloaded')
+    reload_editor(page)
     workspace(page)
     expect(sheet(page)).to_contain_text('Текст первого документа')
     tabs.nth(1).click()

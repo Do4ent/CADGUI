@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
-from test_regression import browser, page
+from test_regression import browser, page, reload_editor
 from test_drawing import workspace, sheet, entities, save_document
 from test_drawing_review import import_drawing, line_drawing
 
@@ -77,7 +77,7 @@ def test_source_change_recalculates_dimension_after_reopen_and_in_export(page, t
     drawing['sheets'][0]['entities'][0]['geometry']['points'] = [[0, 0], [6, 8]]
     import_drawing(page, drawing)
     expect(graphic(page)).to_have_attribute('data-dimension-value', '10')
-    page.reload(wait_until='domcontentloaded')
+    reload_editor(page)
     workspace(page)
     expect(graphic(page)).to_have_attribute('data-dimension-value', '10')
     with page.expect_download() as download:
