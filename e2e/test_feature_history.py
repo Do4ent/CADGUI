@@ -1,7 +1,7 @@
 """Unified dependency inspection drives real feature selection without mutation."""
 import pytest
 from playwright.sync_api import expect
-from test_regression import browser, page
+from test_regression import browser, page, reload_editor
 from test_kernel import prepare, panel as exact_panel
 from test_sketch import create_sketch, start_sketch, extrude, panel
 from test_fusion import box, fuse
@@ -11,7 +11,7 @@ from test_drawing import save_document
 @pytest.mark.parametrize('theme', ['light', 'dark'])
 def test_unified_history_real_roots_relations_keyboard_reload_and_undo(page, tmp_path, theme):
     page.evaluate('(theme) => localStorage.setItem("bendcore-theme", theme)', theme)
-    page.reload(wait_until='domcontentloaded')
+    reload_editor(page)
     prepare(page)
     sketch_id = create_sketch(page, width=2, height=3)
     extrude(page, depth=4)
@@ -68,7 +68,7 @@ def test_unified_history_real_roots_relations_keyboard_reload_and_undo(page, tmp
     page.keyboard.press('Enter')
     expect(rows.last).to_have_attribute('aria-selected', 'true')
     assert save_document(page, tmp_path, 'history-after-inspection.json') == before
-    page.reload(wait_until='domcontentloaded')
+    reload_editor(page)
     prepare(page)
     expect(rows).to_have_count(4)
     tree.locator(f'[data-history-id="fusion:{joined["id"]}"]').click()

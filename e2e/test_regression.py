@@ -50,6 +50,12 @@ def page(browser):
     assert not unexpected_dialogs, 'Unexpected native dialogs: ' + '; '.join(unexpected_dialogs)
 
 
+def reload_editor(page):
+    # The editor mounts after IndexedDB and any required geometry restoration.
+    page.reload(wait_until="domcontentloaded")
+    page.locator(".environment-panel").wait_for(timeout=120000)
+
+
 def items(page):
     return page.evaluate("JSON.parse(localStorage.getItem('bendcore-items'))")
 
@@ -77,7 +83,7 @@ def test_environment_switch_updates_persistent_state(page, shortcut, environment
         "(expected) => JSON.parse(localStorage.getItem('bendcore-ui-v25') || '{}').tab === expected",
         arg=environment,
     )
-    page.reload(wait_until="domcontentloaded")
+    reload_editor(page)
     assert page.locator(".environment-panel").get_attribute("aria-label") == f"Параметры среды {environment}"
 
 
@@ -95,7 +101,7 @@ def test_hide_and_show_component_persists(page):
     page.wait_for_function(
         "() => JSON.parse(localStorage.getItem('bendcore-items') || '[]').find(x => x.id === 'gear1')?.visible === false"
     )
-    page.reload(wait_until="domcontentloaded")
+    reload_editor(page)
     assert next(x for x in items(page) if x["id"] == "gear1")["visible"] is False
     page.locator('[role="treeitem"][data-tree-id="gear1"] button[title="Показать"]').click()
     page.wait_for_function(
@@ -105,16 +111,32 @@ def test_hide_and_show_component_persists(page):
 
 def test_corrupt_ui_settings_recover_without_crashing(page):
     page.evaluate("localStorage.setItem('bendcore-ui-v25', '{invalid json')")
-    page.reload(wait_until="domcontentloaded")
+    reload_editor(page)
     assert page.locator(".environment-panel").count() == 1
     assert page.locator('[role="treeitem"]').count() == 8
 
 
-def test_corrupt_items_recover_to_demo_model(page):
-    page.evaluate("localStorage.setItem('bendcore-items', '{invalid json')")
-    page.reload(wait_until="domcontentloaded")
-    page.wait_for_function("JSON.parse(localStorage.getItem('bendcore-items') || 'null')?.length === 8")
+@pytest.mark.parametrize("legacy_only", [False, True])
+def test_corrupt_items_recover_to_demo_model(page, legacy_only):
+    damaged = '{invalid json'
+    page.wait_for_function("localStorage.getItem('bendcore-documents-v1') !== null")
+    page.evaluate("""({legacyOnly, damaged}) => {
+        if (legacyOnly) {
+            localStorage.removeItem('bendcore-documents-v1');
+            localStorage.removeItem('bendcore-documents-v1-backup');
+        }
+        localStorage.setItem('bendcore-items', damaged);
+    }""", {'legacyOnly': legacy_only, 'damaged': damaged})
+    reload_editor(page)
+    # The item mirror effect can run after the editor mounts.
+    page.wait_for_function("""damaged => {
+        const value = localStorage.getItem('bendcore-items');
+        return value !== null && value !== damaged;
+    }""", arg=damaged)
+    assert len(items(page)) == 8
     assert page.locator('[role="treeitem"]').count() == 8
+    if legacy_only:
+        assert page.evaluate("localStorage.getItem('bendcore-items-invalid-backup')") == damaged
 
 
 def test_command_search_opens_and_closes(page):

@@ -26,6 +26,7 @@ import {removeModelAnnotations, type ModelAnnotationState} from './modelAnnotati
 import {DrawingWorkspace} from './drawing/DrawingWorkspace';
 import {drawingCommands} from './drawing/toolkitCatalog';
 import {useEditorDocuments} from './editor/useEditorDocuments';
+import {openWorkspacePersistence,type WorkspacePersistence} from './editor/workspacePersistence';
 import {DocumentTabs} from './components/documents/DocumentTabs';
 import {Dialog} from './components/dialog';
 import {prototypeRotationRadians} from './documents/prototypeRotation';
@@ -134,7 +135,18 @@ function loadUiSettings():UiSettings{
  }catch{return {...UI_DEFAULTS}}
 }
 function App(){
- const documents=useEditorDocuments(readStored);
+ const [persistence,setPersistence]=useState<WorkspacePersistence|null>(null);
+ useEffect(()=>{
+  let mounted=true;
+  void openWorkspacePersistence().then(store=>{if(mounted)setPersistence(store);});
+  return ()=>{mounted=false;};
+ },[]);
+ return persistence?<WorkspaceEditor persistence={persistence}/>:<div className="app">
+  <p className="recovery-banner" role="status">Восстановление вкладок…</p>
+ </div>;
+}
+function WorkspaceEditor({persistence}:{persistence:WorkspacePersistence}){
+ const documents=useEditorDocuments(readStored,persistence);
  if(documents.recoveryPending)return <div className="app">
    <p className="recovery-banner" role="status">Проверка геометрии восстановленных документов…</p>
  </div>;

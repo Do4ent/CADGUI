@@ -28,7 +28,7 @@ Baseline [aee1697](https://github.com/Do4ent/CADGUI/tree/aee1697), 13 December 2
 
 - [TanStack Virtual](https://tanstack.com/virtual/latest/docs/introduction) React adapter 3.15.4, MIT. [FeatureHistoryTree](../../src/sketch/FeatureHistoryTree.tsx) windows lists from 200 rows, keeping the active descendant mounted. The inspector still renders all relation links.
 - [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.10.1, MIT. The viewport attaches indirect BVHs to indexed meshes from 4,096 triangles and shares them across occurrences. A private map isolates the direct dependency from Drei's nested 0.7.8. See [measurements and limitations](../../tests/scale/README.md).
-- [idb 8.0.4](https://github.com/jakearchibald/idb), ISC, wraps IndexedDB. [Workspace recovery](../../src/editor/useEditorDocuments.ts) currently serializes tabs to localStorage. Test transactional recovery of large BREP documents, quota errors, interrupted writes and legacy fallback before removing any older recovery data.
+- [idb 8.0.4](https://github.com/jakearchibald/idb), ISC, wraps IndexedDB. [Workspace recovery](WORKSPACE_RECOVERY.md) retains the legacy slots, checks revisions before each indexed commit and archives damaged generations on explicit resume. Tests exercise blocked connections, quota and abort handling.
 
 These three candidates were inspected, not benchmarked. Review licenses and redistribution obligations for each pinned artifact before shipping. Keep native documents, semantic identities, application commands, transactional rebuilds and Undo owned by BendCore.
 

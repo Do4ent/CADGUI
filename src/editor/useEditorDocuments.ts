@@ -7,7 +7,7 @@ import {planarMateTransform} from '../documents/planarMateTransform';
 import {angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from '../documents/assemblyInstances';
 import {detachAssemblyInstance,pruneAssemblyMates,resolveAssemblyHierarchy,validateAssemblyGroups,type AssemblyGroup} from '../documents/assemblyHierarchy';
-import {readWorkspaceRecovery,saveWorkspaceRecovery,resumeWorkspaceRecovery} from './workspaceRecovery';
+import {WorkspacePersistence} from './workspacePersistence';
 import {createSketchModelState,validateSketchModelState,validateSketchReferences,pruneSketchExtrusions,ownedSketchBodyIds} from '../sketch/model';
 import type {SketchModelState} from '../sketch/types';
 import {LEGACY_EXACT_KERNEL_VERSION,createExactModelState,validateExactModelState,type ExactModelState} from '../kernel/model';
@@ -83,8 +83,19 @@ function decodeWorkspace(raw:string):Workspace{
  if(new Set(tabs.map(t=>t.document.id)).size!==tabs.length)throw Error('Duplicate document identifiers');
  return {tabs,activeId:tabs.some(t=>t.document.id===data.activeId)?data.activeId:tabs[0].document.id,recoveryError:null,recoveryCanResume:false,recoveryPending:false};
 }
-function loadWorkspace(initial:()=>CadItem[]):Workspace{
- const recovered=(()=>{try{return readWorkspaceRecovery(localStorage,decodeWorkspace)}catch{return {status:'unrecoverable' as const,value:null}}})();
+function encodeWorkspace(workspace: Workspace) {
+ return JSON.stringify({version:1,activeId:workspace.activeId,tabs:workspace.tabs.map(t=>({document:t.document,saved:t.saved}))});
+}
+function loadWorkspace(initial:()=>CadItem[], persistence: WorkspacePersistence):Workspace{
+ const loaded=restoreWorkspace(initial,persistence);
+ if(persistence.interrupted&&(!loaded.recoveryError||loaded.recoveryCanResume)){
+  return {...loaded,recoveryCanResume:true,recoveryError:'Перенос вкладок в IndexedDB не завершён. Проверьте локальные данные перед возобновлением автосохранения.'};
+ }
+ return persistence.unavailable?{...loaded,recoveryCanResume:false,
+  recoveryError:'Хранилище IndexedDB недоступно или запись отсутствует. Открыта локальная копия, если она доступна. Автосохранение отключено. Экспортируйте документы в JSON.'}:loaded;
+}
+function restoreWorkspace(initial:()=>CadItem[], persistence: WorkspacePersistence):Workspace{
+ const recovered=(()=>{try{return persistence.read(decodeWorkspace)}catch{return {status:'unrecoverable' as const,value:null}}})();
  if(recovered.status==='primary'||recovered.status==='backup'){
   const workspace={...recovered.value,recoveryPending:recovered.value.tabs.some(needsFeatureRebuild)};
   return recovered.status==='primary'?workspace:{...workspace,recoveryCanResume:true,recoveryError:'Вкладки восстановлены из резервной записи. Автоматическое сохранение отключено, чтобы не перезаписать исходные данные. Экспортируйте восстановленные документы в JSON.'};
@@ -98,8 +109,8 @@ function loadWorkspace(initial:()=>CadItem[]):Workspace{
  return {tabs:[tab],activeId:document.id,recoveryError:null,recoveryCanResume:false,recoveryPending:false};
 }
 /** Each tab retains its own scene, selection and undo stacks during the session. */
-export function useEditorDocuments(initial:()=>CadItem[]){
- const [workspace,setWorkspace]=useState(()=>loadWorkspace(initial));
+export function useEditorDocuments(initial:()=>CadItem[], persistence = new WorkspacePersistence(null)){
+ const [workspace,setWorkspace]=useState(()=>loadWorkspace(initial,persistence));
  const currentWorkspace=useRef(workspace);currentWorkspace.current=workspace;
  const active=workspace.tabs.find(t=>t.document.id===workspace.activeId)!;
  const updateActive=(update:(tab:EditorTab)=>EditorTab)=>setWorkspace(w=>({...w,tabs:w.tabs.map(t=>t.document.id===w.activeId?update(t):t)}));
@@ -321,14 +332,20 @@ export function useEditorDocuments(initial:()=>CadItem[]){
   return {...tab,document:{...tab.document,drawing,modifiedAt:new Date().toISOString()},drawingHistory:[...tab.drawingHistory,tab.document.drawing],drawingFuture:tab.drawingFuture.slice(0,-1),drawingSelection:[]};
  });
  const resumeRecovery=()=>{
-  const source=currentWorkspace.current;if(source.recoveryPending||!source.recoveryCanResume||!source.recoveryError)return;
+  const source=currentWorkspace.current;
+  if(source.recoveryPending||!source.recoveryCanResume||!source.recoveryError||persistence.busy)return;
+  const success=()=>setWorkspace(current=>({...current,recoveryError:null,recoveryCanResume:false}));
+  const failed=(error:unknown,asyncWrite=false)=>{
+   const detail=error instanceof Error&&!asyncWrite?error.message:'Не удалось прочитать или сохранить архив исходных данных.';
+   setWorkspace(current=>({...current,recoveryError:'Автосохранение не возобновлено. '+detail,recoveryCanResume:true}));
+  };
   try{
-   resumeWorkspaceRecovery(localStorage,JSON.stringify({version:1,activeId:source.activeId,tabs:source.tabs.map(t=>({document:t.document,saved:t.saved}))}),decodeWorkspace);
-   setWorkspace(current=>current===source?{...current,recoveryError:null,recoveryCanResume:false}:current);
-  }catch(error){
-   const detail=error instanceof Error?error.message:'Не удалось прочитать или сохранить архив исходных данных.';
-   setWorkspace(current=>current===source?{...current,recoveryError:'Автосохранение не возобновлено. '+detail}:current);
-  }
+   const pending=persistence.save(encodeWorkspace(source),decodeWorkspace,true);
+   if(pending){
+    setWorkspace(current=>({...current,recoveryCanResume:false}));
+    void pending.then(success,()=>failed(null,true));
+   }else success();
+  }catch(error){failed(error);}
  };
  const dirty=workspace.tabs.some(isDirty);
  useEffect(()=>{
@@ -357,9 +374,21 @@ export function useEditorDocuments(initial:()=>CadItem[]){
    return ()=>{cancelled=true};
   }
   if(workspace.recoveryError)return;
-  try{saveWorkspaceRecovery(localStorage,JSON.stringify({version:1,activeId:workspace.activeId,tabs:workspace.tabs.map(t=>({document:t.document,saved:t.saved}))}),decodeWorkspace);}catch{setWorkspace(w=>({...w,recoveryError:'Автоматическое сохранение недоступно. Экспортируйте документы в JSON.'}))}
- },[workspace]);
- useEffect(()=>{if(!dirty)return;const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
+  const failed=()=>setWorkspace(w=>w.recoveryError?w:{...w,recoveryError:'Автоматическое сохранение недоступно. Экспортируйте документы в JSON.'});
+  try{
+   const alreadySaving=persistence.busy;
+   const pending=persistence.save(encodeWorkspace(workspace),decodeWorkspace);
+   if(!alreadySaving)void pending?.catch(failed);
+  }catch{failed();}
+ },[workspace,persistence]);
+ useEffect(()=>{
+  const warn=(event:BeforeUnloadEvent)=>{
+   if(!dirty&&!persistence.busy)return;
+   event.preventDefault();event.returnValue='';
+  };
+  window.addEventListener('beforeunload',warn);
+  return()=>window.removeEventListener('beforeunload',warn);
+ },[dirty,persistence]);
  const activate=(id:string)=>setWorkspace(w=>w.tabs.some(t=>t.document.id===id)?{...w,activeId:id}:w);
  const open=(document:CadDocument,saved=true)=>setWorkspace(w=>{
   // Importing the same file must never replace an existing dirty tab.

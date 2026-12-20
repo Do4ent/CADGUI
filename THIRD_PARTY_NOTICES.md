@@ -27,3 +27,7 @@ The drawing exporter uses [DXF Writer](https://github.com/dxfjs/writer) (`@tarik
 
 - [three-mesh-bvh 0.10.1](https://github.com/gkjohnson/three-mesh-bvh) accelerates exact mesh raycasts. [MIT license](public/licenses/three-mesh-bvh.txt).
 - [TanStack Virtual 3.15.4](https://github.com/TanStack/virtual) supplies the React adapter and virtual list core. Both packages share the [MIT license](public/licenses/tanstack-virtual.txt).
+
+## Workspace storage
+
+[idb 8.0.4](https://github.com/jakearchibald/idb) provides the IndexedDB promise API. [ISC license](public/licenses/idb.txt). Tests use fake-indexeddb 6.2.9 (Apache-2.0) as a development dependency.
