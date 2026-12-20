@@ -493,10 +493,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## P1-08 · Transactional large workspace recovery
 
 - [PR #146](https://github.com/Do4ent/CADGUI/pull/146) on `feat/m10-recovery` at `33c65542af7f48b2697970e9cbede7aec6798cda` against `4a6c7f3`. [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/50685512665) failed in the damaged item regression after 317 passes.
-- Updated browser readiness checks and verified both legacy startup paths locally on `231da226fc27101866012737d32487ba26a99ec7`. [Retry](https://github.com/Do4ent/CADGUI/actions/runs/50687859547) pending.
+- Updated browser readiness checks and verified both legacy startup paths locally on `231da226fc27101866012737d32487ba26a99ec7`. [Retry](https://github.com/Do4ent/CADGUI/actions/runs/50687859547) passed 318 cases and failed one early UI assertion.
+- Updated post-reload assertions and shortcuts on `f4ec85e49e9549b4861c1a719bb46b0398d23388`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50689890578) pending.
 - Local build and 112 suites passed. 13 focused recovery scenarios passed and 7 final checks passed including reruns. Revised OCCT fixture from 300 solids per object to four 75-solid compounds per tab to respect the native limit. Adjusted tree counts for the four objects. Verified interrupted transaction rollback and explicit resume.
 - The migration marker can fail under local quota exhaustion. IndexedDB still loads first. Independent JSON backups remain advisable.
 
 ## Resume
 
-Check PR #146 and run 50687859547 before merging. Revisit P1-07 open work after milestone 10.
+Check PR #146 and run 50689890578 before merging. Revisit P1-07 open work after milestone 10.
