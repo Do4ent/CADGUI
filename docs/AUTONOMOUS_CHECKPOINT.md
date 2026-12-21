@@ -536,7 +536,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #151](https://github.com/Do4ent/CADGUI/pull/151) at `14e42a837cee8fec352d5a1ce8056f15ba86330d` on `feat/cyl-stage` against `084a3fb`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50845024074).
 - Reviewed 6d2b845 and d19ca1a. Production build, 116 local suites, 3,846 expanded kernel checks and six Chromium assembly cases passed.
 - Pick a cylinder in 3D or by diameter. Schema 40 stores the numeric axis without a live link to the face. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 329 hosted browser tests passed. Merged as `9698b5f7a6924f354fc716090479bf7b8f82b79c` with the verified tree.
 
 ## Resume
 
-Check #151 CI and exact base and head before merging. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50851415850). Continue P1-07 with coaxial alignment of two cylindrical faces.
