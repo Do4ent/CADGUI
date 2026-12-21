@@ -498,7 +498,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Local build and 112 suites passed. 13 focused recovery scenarios passed and 7 final checks passed including reruns. Revised OCCT fixture from 300 solids per object to four 75-solid compounds per tab to respect the native limit. Adjusted tree counts for the four objects. Verified interrupted transaction rollback and explicit resume.
 - The migration marker can fail under local quota exhaustion. IndexedDB still loads first. Independent JSON backups remain advisable.
 - Merged as `a069a81800b9b3cc2bf1efc4be0c833953170ba6` with the same tree as the verified PR. P1-08 accepted for its documented scope. Seven of eight packages and all ten reuse milestones accepted.
+- Main CI [50691710077](https://github.com/Do4ent/CADGUI/actions/runs/50691710077) passed on a069a81.
+
+## P1-07 · Nonlinear sketch diagnostics
+
+- [PR #147](https://github.com/Do4ent/CADGUI/pull/147) at `5dfb7221041c9712a3405d8b208be9ef33994e7f` on `feat/p107-conflict` against `a069a81`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50726837574) pending.
+- Local production build, 114 Node suites and 31 Chromium scenarios passed. Reviewed 401310b and 67efd30. Four new browser cases preserve the linked extrusion after draft cancellation.
+- Covers projections, equality chains, triangle bounds, directed angle cycles and tangency. General nonlinear isolation remains open.
 
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50691710077). Review remaining P1-07 work, including nonlinear constraint diagnostics, multi-bend parts and routes.
+Check PR #147 and run 50726837574 before merging. Next P1-07 candidate is assembly joints.
