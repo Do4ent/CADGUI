@@ -18,14 +18,15 @@ function rigid(id: number, x: number, y: number, z: number, angle = 0): Entity {
 const fixed: Constraint = {id: 1, kind: {type: 'fixed', a: 1}};
 
 function revolute(
-  id: number, a: number, b: number, aOrigin: Vec3, bOrigin: Vec3, drive?: number
+  id: number, a: number, b: number, aOrigin: Vec3, bOrigin: Vec3, drive?: number,
+  direction = vector(0, 0, 1)
 ): Constraint {
   return {
     id,
     kind: {
       type: 'revolute', a, b,
-      a_axis: {origin: aOrigin, direction: vector(0, 0, 1)},
-      b_axis: {origin: bOrigin, direction: vector(0, 0, 1)},
+      a_axis: {origin: aOrigin, direction},
+      b_axis: {origin: bOrigin, direction},
       a_ref: vector(1), b_ref: vector(1),
       drive
     }
@@ -80,7 +81,12 @@ export function runJoints(solve: (model: unknown) => SolveEnvelope) {
     ]
   });
 
-  const results = {free, driven, repeated, zero, shifted, loop, conflict};
+  const oblique = report('oblique hinge through shifted pivot', {
+    entities: [rigid(1, 0, 0, 0), rigid(2, 2, -2, 0)],
+    constraints: [fixed, revolute(2, 1, 2, vector(3,-2,1), vector(1,0,1), 0.5, vector(0,0.6,0.8))],
+  });
+
+  const results = {oblique, free, driven, repeated, zero, shifted, loop, conflict};
   return Object.fromEntries(Object.entries(results).map(([name, {outcome, diagnostics, entities}]) => [
     name,
     {
@@ -111,5 +117,8 @@ export function nativeHinge() {
   const shiftedMate = hingeAssemblyMateFromPoses(resolveAssemblyPoses(shiftedPlacements, []),
     'ground', 'arm', -0.6 * 180 / Math.PI, 'Z', [3,-2,1]);
   const shifted = resolveAssemblyPoses(shiftedPlacements, [shiftedMate]).get('arm')!;
-  return {driven:pose(0.4), repeated:pose(0.4), zero:pose(0), shifted};
+  const obliqueMate = hingeAssemblyMateFromPoses(resolveAssemblyPoses(shiftedPlacements, []),
+    'ground','arm', 0.5 * 180 / Math.PI, [0,3,4], [3,-2,1]);
+  const oblique = resolveAssemblyPoses(shiftedPlacements, [obliqueMate]).get('arm')!;
+  return {oblique, driven:pose(0.4), repeated:pose(0.4), zero:pose(0), shifted};
 }

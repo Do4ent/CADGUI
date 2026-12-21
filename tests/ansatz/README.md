@@ -12,12 +12,18 @@ original mate semantics. Schema 39 adds an optional `hingePivot` in leader-local
 A missing point in a schema 38 or 39 hinge means (0, 0, 0). Each coordinate
 must be finite and within ±1,000,000 mm. Earlier schemas reject the new field.
 
+Schema 40 accepts a direction triple in `hingeAxis` alongside the X, Y and Z
+presets. Components are dimensionless, finite and bounded by ±1,000,000.
+The editor preserves the numbers as entered and normalizes a copy for rotation.
+For example, (0, 3, 4) and (0, 0.6, 0.8) produce the same rotation.
+Reversing the vector reverses the sign of the rotation.
+
 1. Add two occurrences and choose **Сборка → Создать сопряжение → Шарнир**.
 2. Select the leader and follower, then choose the leader's local X, Y or Z
-   direction. Set **Точка оси** to a point on the axis. Positive angles follow the right-hand rule.
+   direction or **Произвольное направление** and a nonzero vector. Set **Точка оси** to a point on the axis. Positive angles follow the right-hand rule.
 3. Enter −180° to 180°. The dialog reports the predicted follower origin
    in leader coordinates. Confirm to apply the placement to the assembly.
-4. Choose **Изменить угол шарнира** to change the angle or the point. Both edits
+4. Choose **Изменить угол шарнира** to change the angle, direction or point. All edits
    use the original zero pose.
    Detaching preserves the current world pose in the follower's parent frame.
 
@@ -47,9 +53,10 @@ The Python harness builds each comparison page separately in a temporary directo
 | --- | --- |
 | Captured rigid transform | Ground the moved leader and align the captured mate frames with a zero-driven revolute. From the old follower pose, reach (−1, 12, −1) mm with zero DOF. Verify both quaternions up to sign. |
 | Persistence | Reopen a native two-instance assembly using the OCCT box fixture. Compare both placements with an equivalent schema 15 document without mates. |
+| Oblique axis | Drive by 0.5 radians around (0, 3, 4) through (3, −2, 1). Check position, quaternion and the reference rotation vector (0, 0.3, 0.4). |
 | Shifted axis | Compare the native pose at −0.6 radians with a revolute constraint anchored at (3, −2, 1) in the leader and (1, 0, 1) in the follower. |
 | Offset hinge | Leave one DOF free, drive to 0.4 radians, repeat without drift and return to zero. Compare the native follower position and quaternion to Ansatz for all three driven poses. Keep the pivot at the origin. |
 | Closed loop | Solve a perturbed triangle of three revolute joints with zero DOF and check all three transforms. |
 | Inconsistent distances | Identify constraints 2 and 3 targeting 2 and 4 mm on the same pair of origins. Withhold trial transforms. |
 
-The browser comparison covers these fixtures only. The native editor still disallows cyclic dependencies and multiple leaders. Free hinges and closed chains remain comparison cases. The native driven hinge currently uses occurrence origins and principal axes. Picking custom pivot geometry and free dragging are outside this scope. [FreeCAD OndselSolver](https://github.com/FreeCAD/OndselSolver) remains a C++ fallback under LGPL-2.1. It requires a separate binding and build and was not executed here.
+The browser comparison covers these fixtures only. The native editor still disallows cyclic dependencies and multiple leaders. Free hinges and closed chains remain comparison cases. The native driven hinge takes a point and direction in the leader frame. Picking custom pivot geometry and free dragging are outside this scope. [FreeCAD OndselSolver](https://github.com/FreeCAD/OndselSolver) remains a C++ fallback under LGPL-2.1. It requires a separate binding and build and was not executed here.

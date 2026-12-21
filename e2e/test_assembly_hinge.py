@@ -13,8 +13,14 @@ from test_kernel import create_box, prepare
 from test_regression import browser, page
 
 
-@pytest.mark.parametrize("shifted", [False, True])
-def test_cross_parent_driven_hinge(page, tmp_path, shifted):
+@pytest.mark.parametrize("case, initial, final, detached_local", [
+    ("origin", [10, 21, -7], [29, 20, 13], [-10, -19, 10]),
+    ("shifted", [10, 22.5, -3.5], [24, 20, 10], [-10, -14, 7]),
+    ("custom", [5.12, 22.1, -0.66], [24.8, 24.96, -0.72], [-5.04, -14.8, -3.72]),
+], ids=["origin", "shifted", "custom"])
+def test_cross_parent_driven_hinge(page, tmp_path, case, initial, final, detached_local):
+    shifted = case != "origin"
+    custom = case == "custom"
     prepare(page)
     create_box(page)
     source = save_document(page, tmp_path, 'source.json')['exactModel']
@@ -57,17 +63,26 @@ def test_cross_parent_driven_hinge(page, tmp_path, shifted):
         expect(preview).to_contain_text('X = 1,5 мм')
         expect(preview).to_contain_text('Z = -6,5 мм')
         assert_world_pose(page, follower, [10, 31, 3], 120)
+    if custom:
+        axis.select_option('custom')
+        for coordinate in 'XYZ':
+            dialog.get_by_label('Направление ' + coordinate, exact=True).fill('0')
+        expect(confirm).to_be_disabled()
+        expect(preview).to_have_count(0)
+        dialog.get_by_label('Направление Y', exact=True).fill('3,0')
+        dialog.get_by_label('Направление Z', exact=True).fill('4')
+        expect(preview).to_contain_text('Z = -3,66 мм')
+        assert_world_pose(page, follower, [10, 31, 3], 120)
     confirm.click()
     expect(dialog).not_to_be_visible()
     # Local +X is world +Y. A 90° drive around local Y points it down.
     marker = instance_marker(page, follower)
-    initial = [10, 22.5, -3.5] if shifted else [10, 21, -7]
     page.wait_for_function("""([id,z]) => {
         const node = document.querySelector('[data-assembly-instance="' + CSS.escape(id) + '"]');
         return node && Math.abs(JSON.parse(node.dataset.assemblyWorldPosition)[2] - z) < 1e-7;
     }""", arg=[follower, initial[2]])
     assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(initial)
-    expect(panel).to_contain_text('Шарнир · ось Y')
+    expect(panel).to_contain_text('Шарнир · ось (0; 3; 4)' if custom else 'Шарнир · ось Y')
     edit = panel.get_by_role('button', name='Изменить угол шарнира', exact=True)
 
     def drive(angle):
@@ -80,6 +95,13 @@ def test_cross_parent_driven_hinge(page, tmp_path, shifted):
             if angle:
                 x.fill('4')
         expected = 'X = 10 мм' if angle == 0 else ('Z = 7 мм' if shifted else 'Z = 10 мм')
+        if custom:
+            expect(editor.get_by_label('Ось шарнира', exact=True)).to_have_value('custom')
+            y = editor.get_by_label('Направление Y', exact=True)
+            expect(y).to_have_value('3')
+            if angle:
+                y.fill('-3')
+                expected = 'Z = -3,72 мм'
         expect(editor.locator('[data-hinge-preview]')).to_contain_text(expected)
         editor.get_by_role('button', name='ОК', exact=True).click()
         expect(editor).not_to_be_visible()
@@ -91,14 +113,13 @@ def test_cross_parent_driven_hinge(page, tmp_path, shifted):
     assert_world_pose(page, follower, [19, 20, 3], 210)
     drive(-90)
     saved = save_document(page, tmp_path, 'hinge.json')
-    assert saved['schemaVersion'] == 39
+    assert saved['schemaVersion'] == 40
     assert saved['exactModel'] == source
     (mate,) = saved['assemblyFixedMates']
     assert (mate['leaderId'], mate['followerId']) == (leader, follower)
-    assert mate['hingeAngle'] == -90 and mate['hingeAxis'] == 'Y'
+    assert mate['hingeAngle'] == -90 and mate['hingeAxis'] == ([0, -3, 4] if custom else 'Y')
     assert mate['translation'] == pytest.approx([10, 0, 0], abs=1e-8)
     assert mate.get('hingePivot', [0, 0, 0]) == ([4, -1, 1] if shifted else [0, 0, 0])
-    final = [24, 20, 10] if shifted else [29, 20, 13]
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     count = tabs.count()
     page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / 'hinge.json'))
@@ -116,7 +137,7 @@ def test_cross_parent_driven_hinge(page, tmp_path, shifted):
     assert detached['assemblyFixedMates'] == []
     pose = next(item for item in detached['assemblyInstances'] if item['id'] == follower)
     assert pose['parentId'] == arm
-    assert pose['position'] == pytest.approx([-10, -14, 7] if shifted else [-10, -19, 10], abs=1e-8)
+    assert pose['position'] == pytest.approx(detached_local, abs=1e-8)
     assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(final)
     after = json.loads(marker.get_attribute('data-assembly-world-quaternion'))
     assert abs(sum(a * b for a, b in zip(after, orientation))) == pytest.approx(1, abs=1e-8)

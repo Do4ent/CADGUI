@@ -19,7 +19,7 @@ def test_move_revolution_before_extrusion_and_reset_after_reopen(page, tmp_path)
     expect(revolution_dialog).not_to_be_visible(timeout=120000)
 
     before = save_document(page, tmp_path, 'roots-before.json')
-    assert before['schemaVersion'] == 39
+    assert before['schemaVersion'] == 40
     initial = before['sketchModel']
     assert 'rootFeatureOrder' not in initial
     extrusion, = initial['extrusions']
@@ -63,7 +63,7 @@ def test_move_revolution_before_extrusion_and_reset_after_reopen(page, tmp_path)
 
     reordered_path = tmp_path / 'roots-reordered.json'
     reordered = save_document(page, tmp_path, reordered_path.name)
-    assert reordered['schemaVersion'] == 39
+    assert reordered['schemaVersion'] == 40
     order = [revolution['id'], extrusion['id']]
     assert reordered['sketchModel'] == {**initial, 'rootFeatureOrder': order}
 

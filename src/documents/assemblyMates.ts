@@ -24,7 +24,7 @@ export interface DistanceAssemblyMate {
 export interface AngularAssemblyMate extends FixedAssemblyMate {
   angle: number;
 }
-export type HingeAxis = 'X' | 'Y' | 'Z';
+export type HingeAxis = 'X' | 'Y' | 'Z' | Triple;
 export interface HingeAssemblyMate extends FixedAssemblyMate {
   hingeAngle: number;
   hingeAxis: HingeAxis;
@@ -47,14 +47,27 @@ export interface AssemblyWorldPose {
   quaternion: Rotation;
 }
 const radians = Math.PI / 180;
-const hingeAxes: Record<HingeAxis, Vector3> = {
+const hingeAxes = {
   X: new Vector3(1, 0, 0),
   Y: new Vector3(0, 1, 0),
   Z: new Vector3(0, 0, 1),
 };
-export const validHingeAxis = (axis: unknown): axis is HingeAxis => axis === 'X' || axis === 'Y' || axis === 'Z';
-const axisRotation = (axis: HingeAxis, degrees: number) =>
-  new Quaternion().setFromAxisAngle(hingeAxes[axis], degrees * radians);
+const axisComponentMagnitude = ([x, y, z]: Triple) => Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+export const MAX_HINGE_AXIS_COMPONENT = 1e6;
+export function validHingeAxis(axis: unknown): axis is HingeAxis {
+  if (axis === 'X' || axis === 'Y' || axis === 'Z') return true;
+  if (!Array.isArray(axis) || !finite(axis, 3)) return false;
+  const magnitude = axisComponentMagnitude([axis[0], axis[1], axis[2]]);
+  return magnitude > 0 && magnitude <= MAX_HINGE_AXIS_COMPONENT;
+}
+const axisRotation = (axis: HingeAxis, degrees: number) => {
+  if (typeof axis === 'string') return new Quaternion().setFromAxisAngle(hingeAxes[axis], degrees * radians);
+  const [x, y, z] = axis;
+  // Scale first so subnormal components retain their direction during normalization.
+  const magnitude = axisComponentMagnitude(axis);
+  const unit = new Vector3(x / magnitude, y / magnitude, z / magnitude).normalize();
+  return new Quaternion().setFromAxisAngle(unit, degrees * radians);
+};
 const heading = (orientation: Quaternion) => {
   const axis = new Vector3(1, 0, 0).applyQuaternion(orientation);
   return Math.hypot(axis.x, axis.y) < 1e-9 ? undefined : Math.atan2(axis.y, axis.x) / radians;
@@ -203,7 +216,8 @@ export function hingeAssemblyMateFromPoses(
     throw new Error('Некорректное шарнирное сопряжение');
   }
   const mate: HingeAssemblyMate = {
-    ...fixedAssemblyMateFromPoses(world, leaderId, followerId), hingeAngle: angle, hingeAxis: axis,
+    ...fixedAssemblyMateFromPoses(world, leaderId, followerId), hingeAngle: angle,
+    hingeAxis: typeof axis === 'string' ? axis : [...axis],
   };
   if (pivot !== undefined) mate.hingePivot = [...pivot];
   return mate;
@@ -276,6 +290,7 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     }
     return {
       ...raw, translation: [...raw.translation], quaternion: [...raw.quaternion],
+      ...(isHinge && Array.isArray(raw.hingeAxis) ? {hingeAxis: [...raw.hingeAxis]} : {}),
       ...(hasPivot ? {hingePivot: [...raw.hingePivot]} : {}),
     };
   });
