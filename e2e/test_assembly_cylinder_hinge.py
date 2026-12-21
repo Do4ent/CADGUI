@@ -11,7 +11,7 @@ from test_kernel import create_cylinder, prepare, rows
 from test_regression import browser, page
 
 
-def test_cylinder_hinge_pick(page, tmp_path):
+def rotated_cylinder_pair(page, tmp_path):
     prepare(page)
     page.get_by_title('Новый документ', exact=True).click()
     create_cylinder(page, height=4, origin=(1, 0, -2))
@@ -28,6 +28,11 @@ def test_cylinder_hinge_pick(page, tmp_path):
     for item in (leader, follower):
         expect(instance_marker(page, item)).to_be_attached(timeout=120000)
     page.get_by_role('button', name='Создать сопряжение', exact=True).click()
+    return canvas, before, leader, follower
+
+
+def test_cylinder_hinge_pick(page, tmp_path):
+    canvas, before, leader, follower = rotated_cylinder_pair(page, tmp_path)
     page.get_by_label('Тип сопряжения', exact=True).select_option('hinge')
     dialog = page.get_by_role('dialog', name='Шарнир', exact=True)
     dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)

@@ -63,7 +63,7 @@ type Props = {
  paths: ReadonlyMap<string, readonly string[]>;
  bodies: readonly ExactBody[];
  inspectPlanarFaces: InspectPlanarFaces;
- onAttachPlanar: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal)=>Promise<void>;
+ onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial')=>Promise<void>;
  onAttach: (leaderId: string, followerId: string, parameter?: MateParameter) => void;
  onClose: () => void;
  onViewportPick: (request:AssemblyViewportFacePick|null) => void;
@@ -89,13 +89,15 @@ function useMateFaces(brep:string|undefined,inspect:InspectPlanarFaces) {
  return {faces:activeInspection?.faces,cylinders:activeInspection?.cylinders,error,loading:!!brep&&!activeInspection&&!error};
 }
 
-export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,inspectPlanarFaces,onAttachPlanar,onAttach,onClose,onViewportPick,onFaceHighlights}:Props){
+export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,inspectPlanarFaces,onAttachFaceMate,onAttach,onClose,onViewportPick,onFaceHighlights}:Props){
  const [leaderId,setLeaderId]=useState('');
  const [followerId,setFollowerId]=useState('');
- const [kind,setKind]=useState<'fixed'|'planar'|MateParameter['kind']>('fixed');
+ const [kind,setKind]=useState<'fixed'|'planar'|'coaxial'|MateParameter['kind']>('fixed');
  const [value,setValue]=useState('');
  const [fromCylinder,setFromCylinder]=useState(false);
- const cylinderMode=kind==='hinge'&&fromCylinder;
+ const hingeFromCylinder=kind==='hinge'&&fromCylinder;
+ const cylinderMode=kind==='coaxial'||hingeFromCylinder;
+ const faceMate=kind==='planar'||kind==='coaxial';
  const [axisInput,setAxisInput]=useState(()=>hingeAxisInput());
  const [pivotValues,setPivotValues]=useState<HingePivotValues>(['0','0','0']);
  const [error,setError]=useState('');
@@ -133,17 +135,18 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const follower=followers.find(instance=>instance.id===followerId);
  const leaderBody=bodies.find(body=>body.id===leader?.sourceBodyId);
  const followerBody=bodies.find(body=>body.id===follower?.sourceBodyId);
- const leaderCatalog=useMateFaces(kind==='planar'||cylinderMode?leaderBody?.brep:undefined,inspectPlanarFaces);
- const followerCatalog=useMateFaces(kind==='planar'?followerBody?.brep:undefined,inspectPlanarFaces);
- const target=kind==='fixed'||kind==='planar' ? undefined : parseMateParameter(kind,value);
+ const leaderCatalog=useMateFaces(faceMate||hingeFromCylinder?leaderBody?.brep:undefined,inspectPlanarFaces);
+ const followerCatalog=useMateFaces(faceMate?followerBody?.brep:undefined,inspectPlanarFaces);
+ const target=kind==='fixed'||faceMate ? undefined : parseMateParameter(kind,value);
  const faceValue=(selection:FaceSelection|undefined,body:ExactBody|undefined)=>(
   selection&&body&&selection.sourceBodyId===body.id&&selection.brep===body.brep ? selection.index : ''
  );
  const leaderIndex=faceValue(leaderFace,leaderBody);
  const followerIndex=faceValue(followerFace,followerBody);
  const cylinder=leaderCatalog.cylinders?.find(face=>String(face.faceIndex)===leaderIndex);
- const pivot=cylinderMode?cylinder?.origin:parseHingePivot(pivotValues);
- const hingeAxis=cylinderMode?cylinder?.direction:parseHingeAxis(axisInput);
+ const followerCylinder=followerCatalog.cylinders?.find(face=>String(face.faceIndex)===followerIndex);
+ const pivot=hingeFromCylinder?cylinder?.origin:parseHingePivot(pivotValues);
+ const hingeAxis=hingeFromCylinder?cylinder?.direction:parseHingeAxis(axisInput);
  useLayoutEffect(()=>{
   if(leaderFace&&(leaderFace.sourceBodyId!==leaderBody?.id||leaderFace.brep!==leaderBody.brep))setLeaderFace(undefined);
   if(followerFace&&(followerFace.sourceBodyId!==followerBody?.id||followerFace.brep!==followerBody.brep))setFollowerFace(undefined);
@@ -152,6 +155,9 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   const highlights:AssemblyFaceHighlight[]=[];
   if(cylinderMode&&leaderBody&&cylinder){
    highlights.push({occurrenceId:leaderId,sourceBodyId:leaderBody.id,brep:leaderBody.brep,role:'leader',surface:'cylinder',faceIndex:cylinder.faceIndex});
+  }
+  if(kind==='coaxial'&&follower&&followerBody&&followerCylinder){
+   highlights.push({occurrenceId:follower.id,sourceBodyId:followerBody.id,brep:followerBody.brep,role:'follower',surface:'cylinder',faceIndex:followerCylinder.faceIndex});
   }
   if(kind==='planar'){
    if(leaderId&&leaderBody&&leaderIndex!==''&&leaderCatalog.faces?.some(face=>String(face.faceIndex)===leaderIndex)){
@@ -162,12 +168,12 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    }
   }
   onFaceHighlights(highlights);
- },[kind,cylinderMode,cylinder,leaderId,leaderBody,leaderIndex,leaderCatalog.faces,follower?.id,followerBody,followerIndex,followerCatalog.faces,onFaceHighlights]);
+ },[kind,cylinderMode,cylinder,leaderId,leaderBody,leaderIndex,leaderCatalog.faces,follower?.id,followerBody,followerIndex,followerCatalog.faces,followerCylinder,onFaceHighlights]);
  useLayoutEffect(()=>()=>onFaceHighlights([]),[onFaceHighlights]);
  const selectedFaces = leaderCatalog.faces?.some(face=>String(face.faceIndex)===leaderIndex) &&
   followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex);
- const canConfirm=!busy&&followerValid&&(kind==='planar'?selectedFaces:kind==='fixed'||target!==undefined&&(kind!=='hinge'||hingeAxis!==undefined&&pivot!==undefined));
- const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':mateParameterDetails[kind].title;
+ const canConfirm=!busy&&followerValid&&(kind==='coaxial'?!!cylinder&&!!followerCylinder:kind==='planar'?selectedFaces:kind==='fixed'||target!==undefined&&(kind!=='hinge'||hingeAxis!==undefined&&pivot!==undefined));
+ const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':kind==='coaxial'?'Соосность':mateParameterDetails[kind].title;
  const close=()=>{pending.current?.abort();onClose();};
  const endPick=()=>{
   pickRequest.current=null;
@@ -224,28 +230,29 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  };
  return <><Dialog open={!pickSide} returnFocus={returnFocus} title={title} confirmDisabled={!canConfirm} onCancel={close} onConfirm={()=>{
   if(!canConfirm||pending.current)return;
-  if(kind==='planar'){
+  if(faceMate){
    const controller=new AbortController();
    pending.current=controller;setBusy(true);setError('');
-   void onAttachPlanar(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal)
+   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,kind)
     .then(()=>{if(!controller.signal.aborted)onClose();})
     .catch(error=>{if(!controller.signal.aborted)setError(String(error));})
     .finally(()=>{if(!controller.signal.aborted){pending.current=null;setBusy(false);}});
    return;
   }
-  const parameter:MateParameter|undefined=kind==='fixed'||target===undefined?undefined:
+  const parameter:MateParameter|undefined=kind==='fixed'||faceMate||target===undefined?undefined:
    kind==='hinge'?{kind,value:target,axis:hingeAxis,pivot}:{kind,value:target};
   try{onAttach(leaderId,followerId,parameter);onClose();}catch(e){setError(String(e));}
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='hinge'){setKind(next);setFromCylinder(false);setValue('');setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'){setKind(next);setFromCylinder(false);setValue('');setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
    <option value="angular">Угловое</option>
    <option value="hinge">Шарнир</option>
    <option value="planar">Совмещение плоских граней</option>
+   <option value="coaxial">Соосность</option>
   </select></label>
   <label>Ведущее вхождение <select aria-label="Ведущее вхождение" disabled={busy} value={leader?.id??''} onChange={event=>{
    setLeaderId(event.target.value);setFollowerId('');setLeaderFace(undefined);setFollowerFace(undefined);setError('');
@@ -267,32 +274,30 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    setFromCylinder(event.target.checked);setLeaderFace(undefined);setError('');
   }}/>Ось по цилиндрической грани</label>}
   {cylinderMode&&<>
-   <label>Цилиндрическая грань ведущего <select aria-label="Цилиндрическая грань ведущего"
-    value={leaderIndex} disabled={!leaderCatalog.cylinders?.length}
-    onChange={event=>setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index:event.target.value})}>
-    <option value="">Выберите цилиндрическую грань</option>
-    {leaderCatalog.cylinders?.map(face=><option key={face.faceIndex} value={face.faceIndex}>
-     Грань {face.faceIndex+1} · Ø{format(2*face.radius)} мм
-    </option>)}
-   </select></label>
-   <button type="button" disabled={!leaderCatalog.cylinders?.length} onClick={event=>beginPick('leader',event.currentTarget)}>
-    Выбрать цилиндрическую грань в 3D
-   </button>
-   {leaderCatalog.loading&&<p role="status">Поиск цилиндрических граней…</p>}
-   {leaderCatalog.error&&<p role="alert">{leaderCatalog.error}</p>}
-   {leaderCatalog.cylinders?.length===0&&<p role="status">Цилиндрических граней нет. Задайте ось вручную.</p>}
-   {cylinder&&<p>Точка оси (мм) {formatHingeAxis(cylinder.origin)} · Направление {formatHingeAxis(cylinder.direction)}</p>}
-   <p>Сохраняются точка и направление оси. При изменении грани ось не обновляется.</p>
+   <CylinderFaceField label="Цилиндрическая грань ведущего" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
+    onSelect={index=>setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index})}
+    onPick={button=>beginPick('leader',button)}
+    pickLabel={hingeFromCylinder?'Выбрать цилиндрическую грань в 3D':'Выбрать цилиндрическую грань ведущего в 3D'}
+    emptyMessage={hingeFromCylinder?'Цилиндрических граней нет. Задайте ось вручную.':'У ведущего вхождения нет цилиндрических граней.'}/>
+   {hingeFromCylinder&&<>
+    {cylinder&&<p>Точка оси (мм) {formatHingeAxis(cylinder.origin)} · Направление {formatHingeAxis(cylinder.direction)}</p>}
+    <p>Сохраняются точка и направление оси. При изменении грани ось не обновляется.</p>
+   </>}
   </>}
+  {kind==='coaxial'&&<CylinderFaceField label="Цилиндрическая грань ведомого" value={followerIndex} catalog={followerCatalog}
+   disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})}
+   onPick={button=>beginPick('follower',button)} pickLabel="Выбрать цилиндрическую грань ведомого в 3D"
+   emptyMessage="У ведомого вхождения нет цилиндрических граней."/>}
   {kind==='hinge'&&!cylinderMode&&<HingeAxisFields input={axisInput} onChange={input=>{setAxisInput(input);setError('');}}/>}
   {kind==='hinge'&&!cylinderMode&&<HingePivotFields values={pivotValues} onChange={values=>{setPivotValues(values);setError('');}}/>}
-  {kind!=='fixed'&&kind!=='planar'&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
+  {kind!=='fixed'&&!faceMate&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
   {kind==='hinge'&&leader&&follower&&target!==undefined&&hingeAxis&&pivot&&
    <HingePreview mate={hingeAssemblyMateFromPoses(world,leader.id,follower.id,target,hingeAxis,pivot)}/>}
   {kind==='fixed'&&leader&&follower&&<FixedOffset world={world} leader={leader.id} follower={follower.id}/>}
   {kind==='fixed'&&<p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>}
   {kind==='angular'&&<p>Угол задаётся от оси +X ведущего до проекции оси +X ведомого на плоскость XY ведущего. Положение, наклон и крен ведомого сохраняются относительно ведущего.</p>}
   {kind==='planar'&&<p>Плоскости совмещаются, а внешние нормали направляются навстречу друг другу.</p>}
+  {kind==='coaxial'&&<p>Оси цилиндров совмещаются. Середина ведомого цилиндра сохраняет положение вдоль оси ведущего. Относительное положение и ориентация фиксируются по снимку геометрии на момент подтверждения.</p>}
   {kind==='distance'&&<p>Расстояние измеряется между началами координат вхождений. Сопряжение сохраняет направление и относительный поворот. Для совпадающих начал используется ось +X ведущего вхождения.</p>}
   {kind==='hinge'&&<p>Текущее положение ведомого соответствует углу 0°. Точка и направление оси шарнира заданы в системе ведущего вхождения.</p>}
   {error&&<p role="alert">{error}</p>}
@@ -328,6 +333,32 @@ function PlanarFaceField({label,value,catalog,disabled,onSelect,onPick,pickLabel
   {error&&<p role="alert">{error}</p>}
   {loading&&<p role="status">Загрузка плоских граней…</p>}
   {faces?.length===0&&<p>Плоских граней нет.</p>}
+ </>;
+}
+
+
+function CylinderFaceField({label,value,catalog,disabled,onSelect,onPick,pickLabel,emptyMessage}:{
+ label:string;
+ value:string;
+ catalog:ReturnType<typeof useMateFaces>;
+ disabled:boolean;
+ onSelect:(value:string)=>void;
+ onPick:(button:HTMLButtonElement)=>void;
+ pickLabel:string;
+ emptyMessage:string;
+}) {
+ const {cylinders,error,loading}=catalog;
+ return <>
+  <label>{label} <select aria-label={label} value={value} disabled={disabled||!cylinders?.length} onChange={event=>onSelect(event.target.value)}>
+   <option value="">Выберите цилиндрическую грань</option>
+   {cylinders?.map(face=><option key={face.faceIndex} value={String(face.faceIndex)}>
+    Грань {face.faceIndex+1} · Ø{format(2*face.radius)} мм
+   </option>)}
+  </select></label>
+  <button type="button" disabled={disabled||!cylinders?.length} onClick={event=>onPick(event.currentTarget)}>{pickLabel}</button>
+  {loading&&<p role="status">Поиск цилиндрических граней…</p>}
+  {error&&<p role="alert">{error}</p>}
+  {cylinders?.length===0&&<p role="status">{emptyMessage}</p>}
  </>;
 }
 

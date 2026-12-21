@@ -3,6 +3,7 @@ import {terminalModifiers} from '../sketch/cutGraph';
 import type {ChooseSplitFace} from '../documents/rebuildPlanarMates';
 import {assertAssemblyPlanarFaceSource,captureAssemblyPlanarFaceReference,resolveAssemblyPlanarFaceReference,type InspectPlanarFaces} from '../documents/assemblyFaceReferences';
 import {verifyImportedPlanarMates} from '../documents/assemblyPlanarMateImport';
+import {coaxialMateTransform} from '../documents/coaxialMateTransform';
 import {planarMateTransform} from '../documents/planarMateTransform';
 import {hingeAssemblyMateFromPoses,angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from '../documents/assemblyInstances';
@@ -175,7 +176,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
     : createMate(world,leaderId,followerId,parameter.value);
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,[...assemblyFixedMates,mate]);
  };
- const attachAssemblyPlanarMate=async(leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal)=>{
+ const attachAssemblyFaceMate=async(leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind:'planar'|'coaxial'='planar')=>{
   const {items,modelAnnotations,exactModel,sketchModel,assemblyInstances,assemblyGroups,assemblyFixedMates=[]}=active.document;
   const sources = {instances:assemblyInstances??[],bodies:exactModel.bodies};
   const inspections = new Map<string, ReturnType<InspectPlanarFaces>>();
@@ -186,23 +187,39 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
    inspections.set(brep,pending);
    return pending;
   };
-  const [leaderFace,followerFace] = await Promise.all([
-   captureAssemblyPlanarFaceReference(sources,leaderId,leaderFaceIndex,inspectSnapshot),
-   captureAssemblyPlanarFaceReference(sources,followerId,followerFaceIndex,inspectSnapshot),
-  ]);
-  const [leaderPlane,followerPlane] = await Promise.all([
-   resolveAssemblyPlanarFaceReference(sources,leaderFace,inspectSnapshot),
-   resolveAssemblyPlanarFaceReference(sources,followerFace,inspectSnapshot),
-  ]);
+  const {world} = resolveAssemblyHierarchy(sources.instances,assemblyGroups??[],assemblyFixedMates);
+  const cylinder = async (id:string,index:number) => {
+   const instance=sources.instances.find(item=>item.id===id);
+   const body=sources.bodies.find(item=>item.id===instance?.sourceBodyId);
+   if(!body || !Number.isSafeInteger(index) || index<0) throw Error('Цилиндрическая грань недоступна');
+   const catalog=await inspectSnapshot(body.brep);
+   const face=catalog.cylinders?.find(item=>item.faceIndex===index);
+   if(catalog.brep!==body.brep || !face) throw Error('Цилиндрическая грань недоступна');
+   return face;
+  };
+  let mate:AssemblyMate;
+  if(kind==='coaxial'){
+   const [first,second]=await Promise.all([cylinder(leaderId,leaderFaceIndex),cylinder(followerId,followerFaceIndex)]);
+   const pose=coaxialMateTransform(world.get(leaderId)!,world.get(followerId)!,first,second);
+   mate={leaderId,followerId,coaxial:true,...pose};
+  }else{
+   const [leaderFace,followerFace] = await Promise.all([
+    captureAssemblyPlanarFaceReference(sources,leaderId,leaderFaceIndex,inspectSnapshot),
+    captureAssemblyPlanarFaceReference(sources,followerId,followerFaceIndex,inspectSnapshot),
+   ]);
+   const [leaderPlane,followerPlane] = await Promise.all([
+    resolveAssemblyPlanarFaceReference(sources,leaderFace,inspectSnapshot),
+    resolveAssemblyPlanarFaceReference(sources,followerFace,inspectSnapshot),
+   ]);
+   if (leaderPlane.status!=='resolved' || followerPlane.status!=='resolved') throw Error('Плоская грань недоступна');
+   const pose = planarMateTransform(world.get(leaderId)!,world.get(followerId)!,leaderPlane.face,followerPlane.face);
+   mate = {leaderId,followerId,translation:pose.position,quaternion:pose.quaternion,leaderFace,followerFace};
+  }
   const current = currentWorkspace.current;
   if (signal.aborted || current.activeId!==active.document.id ||
       current.tabs.find(tab=>tab.document.id===current.activeId)?.document!==active.document) {
    throw Error('Документ изменился. Выберите грани заново.');
   }
-  if (leaderPlane.status!=='resolved' || followerPlane.status!=='resolved') throw Error('Плоская грань недоступна');
-  const {world} = resolveAssemblyHierarchy(sources.instances,assemblyGroups??[],assemblyFixedMates);
-  const pose = planarMateTransform(world.get(leaderId)!,world.get(followerId)!,leaderPlane.face,followerPlane.face);
-  const mate = {leaderId,followerId,translation:pose.position,quaternion:pose.quaternion,leaderFace,followerFace};
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,[...assemblyFixedMates,mate]);
  };
  const setAssemblyMateParameter=(followerId:string,parameter:MateParameter)=>{
@@ -411,5 +428,5 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
  });
  const exportDocument=()=>({id:active.document.id,json:serializeDocument(active.document),fingerprint:fingerprint(active.document)});
  const markSaved=(snapshot:{id:string;fingerprint:string})=>setWorkspace(w=>({...w,tabs:w.tabs.map(t=>t.document.id===snapshot.id?{...t,saved:snapshot.fingerprint}:t)}));
- return {assemblyGroups:active.document.assemblyGroups,setAssemblyGroups,assemblyInstances:active.document.assemblyInstances,assemblyFixedMates:active.document.assemblyFixedMates,attachAssemblyMate,attachAssemblyPlanarMate,setAssemblyMateParameter,detachAssemblyMate,setAssemblyInstances,sketchModel:active.document.sketchModel,setSketchModel,exactModel:active.document.exactModel,setExactModel,modelAnnotations:active.document.modelAnnotations,setModelAnnotations,changeScene,modelUndo,modelRedo,modelHistoryCount:active.history.length,modelFutureCount:active.future.length,drawing:active.document.drawing,setDrawing,drawingUndo,drawingRedo,drawingHistoryCount:active.drawingHistory.length,drawingFutureCount:active.drawingFuture.length,drawingSelection:active.drawingSelection,setDrawingSelection:setter('drawingSelection'),items:active.document.items,setItems,history:active.history.map(snapshot=>snapshot.items),setHistory:legacyHistorySetter('history'),future:active.future.map(snapshot=>snapshot.items),setFuture:legacyHistorySetter('future'),selection:active.selection,setSelection:setter('selection'),tabs:workspace.tabs.map(t=>({id:t.document.id,name:t.document.name,dirty:isDirty(t)})),activeId:workspace.activeId,document:active.document,recoveryError:workspace.recoveryError,recoveryPending:workspace.recoveryPending,recoveryCanResume:!workspace.recoveryPending&&workspace.recoveryCanResume,resumeRecovery,activate,open,newDocument,close,exportDocument,markSaved};
+ return {assemblyGroups:active.document.assemblyGroups,setAssemblyGroups,assemblyInstances:active.document.assemblyInstances,assemblyFixedMates:active.document.assemblyFixedMates,attachAssemblyMate,attachAssemblyFaceMate,setAssemblyMateParameter,detachAssemblyMate,setAssemblyInstances,sketchModel:active.document.sketchModel,setSketchModel,exactModel:active.document.exactModel,setExactModel,modelAnnotations:active.document.modelAnnotations,setModelAnnotations,changeScene,modelUndo,modelRedo,modelHistoryCount:active.history.length,modelFutureCount:active.future.length,drawing:active.document.drawing,setDrawing,drawingUndo,drawingRedo,drawingHistoryCount:active.drawingHistory.length,drawingFutureCount:active.drawingFuture.length,drawingSelection:active.drawingSelection,setDrawingSelection:setter('drawingSelection'),items:active.document.items,setItems,history:active.history.map(snapshot=>snapshot.items),setHistory:legacyHistorySetter('history'),future:active.future.map(snapshot=>snapshot.items),setFuture:legacyHistorySetter('future'),selection:active.selection,setSelection:setter('selection'),tabs:workspace.tabs.map(t=>({id:t.document.id,name:t.document.name,dirty:isDirty(t)})),activeId:workspace.activeId,document:active.document,recoveryError:workspace.recoveryError,recoveryPending:workspace.recoveryPending,recoveryCanResume:!workspace.recoveryPending&&workspace.recoveryCanResume,resumeRecovery,activate,open,newDocument,close,exportDocument,markSaved};
 }
