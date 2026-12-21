@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 38;
+export const DOCUMENT_SCHEMA_VERSION = 39;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -121,6 +121,9 @@ export function validateDocument(value: unknown): CadDocument {
   }
   if (value.schemaVersion < 38 && assemblyFixedMates?.some(mate => 'hingeAngle' in mate)) {
     throw Error('Шарнир требует схему 38');
+  }
+  if (value.schemaVersion < 39 && assemblyFixedMates?.some(mate => 'hingePivot' in mate)) {
+    throw Error('Смещённая ось шарнира требует схему 39');
   }
   for (const mate of assemblyFixedMates??[]) {
     if (!('leaderFace' in mate)) continue;

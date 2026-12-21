@@ -9,7 +9,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 const {Vector3, Quaternion} = require('three');
 const {detachAssemblyInstance, resolveAssemblyHierarchy} = require('./assemblyHierarchy.ts');
 const {
-  fixedAssemblyMateFromPoses, hingeAssemblyMateFromPoses, resolveAssemblyPoses, validateAssemblyMates,
+  drivenLocalPose, fixedAssemblyMateFromPoses, hingeAssemblyMateFromPoses, resolveAssemblyPoses, validateAssemblyMates,
 } = require('./assemblyMates.ts');
 
 const placement = (id, position, rotation = [0, 0, 0]) => ({id, position, rotation});
@@ -46,6 +46,7 @@ for (const [axis, angle, position, direction] of cases) {
 
 const defaultMate = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 90);
 assert.equal(defaultMate.hingeAxis, 'Z');
+assert.equal(Object.hasOwn(defaultMate, 'hingePivot'), false);
 const [validated] = validateAssemblyMates([defaultMate]);
 assert.deepEqual(validated, defaultMate);
 assert.notEqual(validated.translation, defaultMate.translation);
@@ -69,6 +70,47 @@ for (const malformed of [{...fixed, hingeAngle}, {...fixed, hingeAxis}]) {
 }
 assert.throws(() => hingeAssemblyMateFromPoses(free, 'leader', 'follower', -181), /шарнирное/);
 
+const pivot = [1, 2, 3];
+const pivotedMate = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 90, 'Z', pivot);
+const pivotedSnapshot = structuredClone(pivotedMate);
+const [validatedPivotedMate] = validateAssemblyMates([pivotedMate]);
+assert.deepEqual(validatedPivotedMate, pivotedSnapshot);
+assert.notEqual(validatedPivotedMate.hingePivot, pivotedMate.hingePivot);
+pivot[0] = 99;
+const pivoted = resolveAssemblyPoses(source, [pivotedMate]).get('follower');
+near(pivoted.position, [7, 20, 34]);
+near(pivoted.quaternion, resolveAssemblyPoses(source, [defaultMate]).get('follower').quaternion);
+const pivotedX = resolveAssemblyPoses(source, [{...pivotedMate, hingeAxis: 'X'}]).get('follower');
+near(pivotedX.position, [9, 22, 34]);
+const pivotedY = resolveAssemblyPoses(source, [{...pivotedMate, hingeAxis: 'Y', hingeAngle: -90}]).get('follower');
+near(pivotedY.position, [7, 20, 34]);
+assert.deepEqual(drivenLocalPose({...pivotedMate, hingeAngle: 0}).offset.toArray(), pivotedMate.translation);
+const distantPivot = {...pivotedMate, hingeAngle: 0, hingePivot: [1e6, -1e6, 1e6], translation: [1e-12, -1e-12, 1e-12]};
+assert.deepEqual(drivenLocalPose(distantPivot).offset.toArray(), distantPivot.translation);
+samePose(resolveAssemblyPoses(source, [{...pivotedMate, hingeAngle: 0}]).get('follower'), free.get('follower'));
+assert.deepEqual(pivotedMate, pivotedSnapshot);
+samePose(resolveAssemblyPoses(source, [{...defaultMate, hingePivot: [0, 0, 0]}]).get('follower'),
+  resolveAssemblyPoses(source, [defaultMate]).get('follower'));
+assert.deepEqual(validateAssemblyMates([{...defaultMate, hingePivot: [1e6, -1e6, 0]}])[0].hingePivot, [1e6, -1e6, 0]);
+for (const malformedPivot of [
+  undefined, null, {}, [0, 0], [0, 0, 0, 0], [, 0, 0], ['0', 0, 0], [NaN, 0, 0], [0, Infinity, 0], [0, 0, -1e6 - 1],
+]) {
+  const malformed = {...defaultMate, hingePivot: malformedPivot};
+  assert.throws(() => validateAssemblyMates([malformed]), /шарнирное/);
+  assert.throws(() => resolveAssemblyPoses(source, [malformed]), /шарнирное/);
+  if (malformedPivot !== undefined) {
+    assert.throws(() => hingeAssemblyMateFromPoses(free, 'leader', 'follower', 0, 'Z', malformedPivot), /шарнирное/);
+  }
+}
+for (const nonHinge of [fixed, {...fixed, angle: 0}, {
+  leaderId: fixed.leaderId, followerId: fixed.followerId, quaternion: fixed.quaternion,
+  direction: [1, 0, 0], distance: 10,
+}]) {
+  const malformed = {...nonHinge, hingePivot: [0, 0, 0]};
+  assert.throws(() => validateAssemblyMates([malformed]), /сопряжени/);
+  assert.throws(() => resolveAssemblyPoses(source, [malformed]), /шарнирное/);
+}
+
 const groups = [
   {...placement('leader-frame', [10, 20, 30], [0, 0, 90]), name: 'Leader frame'},
   {...placement('follower-frame', [30, 0, 0], [0, 0, -90]), name: 'Follower frame'},
@@ -81,12 +123,17 @@ const instances = [
 const original = resolveAssemblyHierarchy(instances, groups, []).world;
 const hinge = hingeAssemblyMateFromPoses(original, 'leader', 'follower', 90);
 const descendant = fixedAssemblyMateFromPoses(original, 'follower', 'descendant');
-const driven = resolveAssemblyHierarchy(instances, groups, [descendant, hinge]).world;
-near(driven.get('follower').position, [30, 50, 30]);
-near(driven.get('descendant').position, [30, 51, 30]);
+const originDriven = resolveAssemblyHierarchy(instances, groups, [descendant, hinge]).world;
+near(originDriven.get('follower').position, [30, 50, 30]);
+near(originDriven.get('descendant').position, [30, 51, 30]);
+const driven = resolveAssemblyHierarchy(instances, groups, [descendant, {...hinge, hingePivot: [2, 3, 0]}]).world;
+near(driven.get('follower').position, [29, 55, 30]);
+near(driven.get('descendant').position, [29, 56, 30]);
 
-const materialized = detachAssemblyInstance(instances[1], driven);
-const detached = resolveAssemblyHierarchy([instances[0], materialized, instances[2]], groups, [descendant]).world;
-samePose(detached.get('follower'), driven.get('follower'));
-samePose(detached.get('descendant'), driven.get('descendant'));
-console.log('PASS driven hinges, local axes, signed rotation, validation, hierarchy and detach');
+for (const solved of [originDriven, driven]) {
+  const materialized = detachAssemblyInstance(instances[1], solved);
+  const detached = resolveAssemblyHierarchy([instances[0], materialized, instances[2]], groups, [descendant]).world;
+  samePose(detached.get('follower'), solved.get('follower'));
+  samePose(detached.get('descendant'), solved.get('descendant'));
+}
+console.log('PASS driven hinges, local axes and pivots, signed rotation, validation, hierarchy and detach');

@@ -79,3 +79,13 @@ def test_conflicting_distances_withhold_trial_placements(comparison):
     assert conflict['poses'] is None
     assert [set(c['constraint_ids']) for c in conflict['diagnostics']['conflicts']] == [{2, 3}]
     assert conflict['diagnostics']['max_residual']['residual'] == pytest.approx(1)
+
+
+def test_shifted_leader_pivot(comparison):
+    reference = solved(comparison, 'shifted', 0)[2]
+    expected = [3 - math.cos(0.6), -2 + math.sin(0.6), 0]
+    assert translation(reference) == pytest.approx(expected, abs=1e-7)
+    assert reference['rotation'] == pytest.approx([0, 0, -0.6], abs=1e-7)
+    native = comparison['nativeHinge']['shifted']
+    assert native['position'] == pytest.approx(translation(reference), abs=1e-7)
+    assert native['quaternion'] == pytest.approx([0, 0, -math.sin(0.3), math.cos(0.3)], abs=1e-7)

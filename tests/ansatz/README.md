@@ -8,19 +8,24 @@ The product continues to resolve placements in dependency order. Its fixed mate 
 
 Schema 38 stores `hingeAxis` and `hingeAngle` alongside the zero translation
 and quaternion in the leader frame. Earlier documents still open with their
-original mate semantics. A hinge requires schema 38.
+original mate semantics. Schema 39 adds an optional `hingePivot` in leader-local millimetres.
+A missing point in a schema 38 or 39 hinge means (0, 0, 0). Each coordinate
+must be finite and within ±1,000,000 mm. Earlier schemas reject the new field.
 
 1. Add two occurrences and choose **Сборка → Создать сопряжение → Шарнир**.
 2. Select the leader and follower, then choose the leader's local X, Y or Z
-   axis through its origin. Positive angles follow the right-hand rule.
+   direction. Set **Точка оси** to a point on the axis. Positive angles follow the right-hand rule.
 3. Enter −180° to 180°. The dialog reports the predicted follower origin
    in leader coordinates. Confirm to apply the placement to the assembly.
-4. Choose **Изменить угол шарнира** to drive the joint from its stored zero.
+4. Choose **Изменить угол шарнира** to change the angle or the point. Both edits
+   use the original zero pose.
    Detaching preserves the current world pose in the follower's parent frame.
 
 For example, the follower starts at (10, 0, 0) mm in leader coordinates.
 A +90° turn about Z places it at (0, 10, 0). Choosing Y instead gives
-(0, 0, −10). The same local rotation applies to the captured orientation.
+(0, 0, −10). Moving the Y axis through (2.5, −1, 1) gives (1.5, 0, −6.5).
+For point p, rotation R and captured offset t, the new offset is p + R(t − p).
+The same local rotation applies to the captured orientation.
 Changing the drive never recaptures the current world pose. A follower on
 the spin axis rotates in place. The existing **Угловое** mate keeps the
 origin fixed and sets the relative heading.
@@ -42,6 +47,7 @@ The Python harness builds each comparison page separately in a temporary directo
 | --- | --- |
 | Captured rigid transform | Ground the moved leader and align the captured mate frames with a zero-driven revolute. From the old follower pose, reach (−1, 12, −1) mm with zero DOF. Verify both quaternions up to sign. |
 | Persistence | Reopen a native two-instance assembly using the OCCT box fixture. Compare both placements with an equivalent schema 15 document without mates. |
+| Shifted axis | Compare the native pose at −0.6 radians with a revolute constraint anchored at (3, −2, 1) in the leader and (1, 0, 1) in the follower. |
 | Offset hinge | Leave one DOF free, drive to 0.4 radians, repeat without drift and return to zero. Compare the native follower position and quaternion to Ansatz for all three driven poses. Keep the pivot at the origin. |
 | Closed loop | Solve a perturbed triangle of three revolute joints with zero DOF and check all three transforms. |
 | Inconsistent distances | Identify constraints 2 and 3 targeting 2 and 4 mm on the same pair of origins. Withhold trial transforms. |

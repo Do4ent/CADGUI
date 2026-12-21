@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 require.extensions['.css'] = () => {};
 
-const {MateParameterField,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
+const {HingePivotFields,HingePreview,MateParameterField,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
 const {AssemblyInstancesPanel} = require('./AssemblyInstancesPanel.tsx');
 const noop = () => {};
 
@@ -35,6 +35,21 @@ assert.match(invalidField, /Угол шарнира \(°\)/);
 assert.match(invalidField, /aria-invalid="true"/);
 assert.match(invalidField, /Значение должно быть не больше 180/);
 
+assert.deepEqual(parseHingePivot(['0', '0', '0']), [0, 0, 0]);
+assert.deepEqual(parseHingePivot(['-1000000', ' 0,25 ', '1e6']), [-1000000, 0.25, 1000000]);
+for (const text of ['1000000.1', '-1000000.1', '2,5x', '1e999', 'Infinity', '0x10', '']) {
+  assert.equal(parseHingePivot(['0', text, '0']), undefined);
+}
+const pivotFields = renderToStaticMarkup(createElement(HingePivotFields,{
+  values:['0','0,25','1000001'], onChange:noop,
+}));
+for (const axis of ['X','Y','Z']) {
+  assert.match(pivotFields, new RegExp(`<label[^>]*>.*?</span>Точка оси ${axis} \\(мм\\)</label>`));
+}
+assert.match(pivotFields, /aria-invalid="false"[^>]*value="0,25"/);
+assert.match(pivotFields, /aria-invalid="true"[^>]*value="1000001"/);
+assert.match(pivotFields, /Значение должно быть не больше 1000000/);
+
 const leader = {id:'leader', sourceBodyId:'part', name:'Ведущее', position:[0,0,0], rotation:[0,0,0]};
 const follower = {...leader,id:'follower',name:'Ведомое',position:[10,0,0]};
 const instances = [leader,follower];
@@ -49,4 +64,13 @@ const markup = renderToStaticMarkup(createElement(AssemblyInstancesPanel,{
 }));
 assert.match(markup, /Шарнир · ось Y · -90 ° · Ведущее/);
 assert.match(markup, />Изменить угол шарнира<\/button>/);
-console.log('PASS hinge angle validation and occurrence row');
+const preview = renderToStaticMarkup(createElement(HingePreview,{
+  mate:{
+    leaderId:leader.id, followerId:follower.id, translation:follower.position,
+    quaternion:[0,0,0,1], hingeAngle:90, hingeAxis:'Z', hingePivot:[4,1,0],
+  },
+}));
+assert.match(preview, />X = 5 мм</);
+assert.match(preview, />Y = 7 мм</);
+assert.match(preview, />Z = 0 мм</);
+console.log('PASS hinge angle and pivot validation, preview and occurrence row');
