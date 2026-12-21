@@ -520,7 +520,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #149](https://github.com/Do4ent/CADGUI/pull/149) at `ef60bfbf4c6718810749e27dc7d8df450879182e` on `feat/pivot-stage` against `7714731`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50794803192).
 - Reviewed 92d5424 and 024ceed. Production build, 116 local suites, two cross-parent hinge cases and eight Ansatz checks passed.
 - Schema 39 adds a leader-local axis point with live preview and editing. Axis direction is still local X, Y or Z. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 16 targeted Chromium checks and 326 hosted browser tests passed. Merged as `ab23f871410f676f0a86697c6258615d0eac5954` with the verified tree.
 
 ## Resume
 
-Check #149 CI and exact base and head before merging. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50798453528). Continue P1-07 with a custom leader-local hinge axis direction.
