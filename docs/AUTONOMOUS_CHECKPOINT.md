@@ -561,7 +561,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #154](https://github.com/Do4ent/CADGUI/pull/154) at `d3ccc084cbe735ad80f9e4dbfd6ef33d1e964ac2` on `feat/spin-stage` against `e632d11`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50899266850).
 - Reviewed 997cc5d and bf5342e. Production build, 117 local suites and seven Chromium assembly cases passed.
 - Schema 43 adds the cylinder pivot and angle. Schema 42 retains offset editing and schema 41 remains locked. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 331 hosted browser tests passed. Merged as `4c5012c6c48a2711cb2b0e3de8ed65fd65dece64` with the verified tree.
 
 ## Resume
 
-Check #154 CI and exact base and head before merging. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50903501163). Continue P1-07 with configurable axial travel limits on coaxial mates.
