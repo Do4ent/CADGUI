@@ -171,7 +171,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   const {world}=resolveAssemblyHierarchy(assemblyInstances??[],active.document.assemblyGroups??[],assemblyFixedMates);
   const createMate = parameter?.kind === 'angular' ? angularAssemblyMateFromPoses : distanceAssemblyMateFromPoses;
   const mate = !parameter ? fixedAssemblyMateFromPoses(world,leaderId,followerId)
-    : parameter.kind === 'hinge' ? hingeAssemblyMateFromPoses(world,leaderId,followerId,parameter.value,parameter.axis)
+    : parameter.kind === 'hinge' ? hingeAssemblyMateFromPoses(world,leaderId,followerId,parameter.value,parameter.axis,parameter.pivot)
     : createMate(world,leaderId,followerId,parameter.value);
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,[...assemblyFixedMates,mate]);
  };
@@ -210,7 +210,10 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   const mate = assemblyFixedMates.find(item => item.followerId === followerId);
   if (!mate) throw Error('Сопряжение не найдено');
   const changed = parameter.kind === 'angular' && 'angle' in mate ? {...mate,angle:parameter.value}
-    : parameter.kind === 'hinge' && 'hingeAngle' in mate ? {...mate,hingeAngle:parameter.value}
+    : parameter.kind === 'hinge' && 'hingeAngle' in mate ? {
+       ...mate,hingeAngle:parameter.value,
+       ...(parameter.pivot === undefined ? {} : {hingePivot:structuredClone(parameter.pivot)}),
+      }
     : parameter.kind === 'distance' && 'distance' in mate ? {...mate,distance:parameter.value} : undefined;
   if (!changed) throw Error('Неверный параметр сопряжения');
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,assemblyFixedMates.map(item => item === mate ? changed : item));

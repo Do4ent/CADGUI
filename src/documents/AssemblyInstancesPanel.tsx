@@ -4,7 +4,7 @@ import type {ExactBody,Vec3} from '../kernel/types';
 import type {AssemblyMate,AssemblyWorldPose,HingeAssemblyMate,MateParameter} from './assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
 import {rebaseAssemblyPose,type AssemblyGroup} from './assemblyHierarchy';
-import {HingePreview,MateParameterField,mateParameterDetails,parseMateParameter} from './AssemblyFixedMateDialog';
+import {HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseHingePivot,parseMateParameter,type HingePivotValues} from './AssemblyFixedMateDialog';
 import {AssemblyGroupsEditor,AssemblyParentField,AssemblyPoseFields} from './AssemblyGroupsEditor';
 import {AssemblyBomDialog} from './AssemblyBomDialog';
 
@@ -34,8 +34,10 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
  const [bomOpen,setBomOpen]=useState(false);
  const [error,setError]=useState('');
  const [detaching,setDetaching]=useState<AssemblyInstance|null>(null);
- const [editingParameter,setEditingParameter]=useState<{id:string; kind:MateParameter['kind']; value:string}|null>(null);
+ const [editingParameter,setEditingParameter]=useState<{id:string; kind:MateParameter['kind']; value:string; pivotValues:HingePivotValues}|null>(null);
  const targetValue=editingParameter?parseMateParameter(editingParameter.kind,editingParameter.value):undefined;
+ const targetPivot=editingParameter?.kind==='hinge'?parseHingePivot(editingParameter.pivotValues):undefined;
+ const canEditParameter=targetValue!==undefined&&(editingParameter?.kind!=='hinge'||targetPivot!==undefined);
  const followers=new Map(mates.map(mate=>[mate.followerId,mate]));
  const editedMate=editingParameter?followers.get(editingParameter.id):undefined;
  const mated=new Set(mates.flatMap(mate=>[mate.leaderId,mate.followerId]));
@@ -74,7 +76,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   {bomOpen&&<AssemblyBomDialog instances={instances} groups={groups} bodies={bodies} onClose={()=>setBomOpen(false)}/>}
   <ul>{displayInstances.map(instance=>{
    const mate=followers.get(instance.id);
-   const parameter:MateParameter|undefined=mate&&(isHinge(mate) ? {kind:'hinge',value:mate.hingeAngle,axis:mate.hingeAxis}
+   const parameter:MateParameter|undefined=mate&&(isHinge(mate) ? {kind:'hinge',value:mate.hingeAngle,axis:mate.hingeAxis,pivot:mate.hingePivot}
      : 'angle' in mate ? {kind:'angular',value:mate.angle}
      : 'distance' in mate ? {kind:'distance',value:mate.distance} : undefined);
    const details=parameter&&mateParameterDetails[parameter.kind];
@@ -87,7 +89,11 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
     <button type="button" disabled={!source||!!leader} onClick={()=>open(instances.find(item=>item.id===instance.id))}>Изменить вхождение</button>
     {leader&&mate&&<>
      <p>{details&&parameter ? `${details.title}${parameter.axis ? ` · ось ${parameter.axis}` : ''} · ${parameter.value} ${details.unit}` : 'leaderFace' in mate ? 'Совмещение плоских граней' : 'Фиксированное сопряжение'} · {leader.name}</p>
-     {details&&parameter&&<button type="button" onClick={()=>{setError('');setEditingParameter({id:instance.id,kind:parameter.kind,value:String(parameter.value)});}}>{details.editLabel}</button>}
+     {details&&parameter&&<button type="button" onClick={()=>{
+      const [x,y,z]=parameter.pivot??[0,0,0];
+      setError('');
+      setEditingParameter({id:instance.id,kind:parameter.kind,value:String(parameter.value),pivotValues:[String(x),String(y),String(z)]});
+     }}>{details.editLabel}</button>}
      <button type="button" onClick={()=>{setError('');setDetaching(instance);}}>Отсоединить сопряжение</button></>}
     <button type="button" onClick={()=>setRemoving(instance)}>Удалить вхождение</button>
    </li>;
@@ -104,13 +110,18 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    {!current()&&<p role="status">Введите имя и конечные значения в пределах ±1 000 000 мм и ±360°.</p>}
    {error&&<p role="alert">{error}</p>}
   </Dialog>}
-  {editingParameter&&<Dialog open title={mateParameterDetails[editingParameter.kind].editTitle} confirmDisabled={targetValue===undefined} onCancel={()=>{setEditingParameter(null);setError('');}} onConfirm={()=>{
-   if(targetValue===undefined)return;
-   try{onEditParameter(editingParameter.id,{kind:editingParameter.kind,value:targetValue});setEditingParameter(null);}catch(e){setError(String(e));}
+  {editingParameter&&<Dialog open title={mateParameterDetails[editingParameter.kind].editTitle} confirmDisabled={!canEditParameter} onCancel={()=>{setEditingParameter(null);setError('');}} onConfirm={()=>{
+   if(!canEditParameter||targetValue===undefined)return;
+   const kind=editingParameter.kind;
+   const parameter:MateParameter=kind==='hinge'?{kind,value:targetValue,pivot:targetPivot}:{kind,value:targetValue};
+   try{onEditParameter(editingParameter.id,parameter);setEditingParameter(null);}catch(e){setError(String(e));}
   }}>
-   {editedMate&&isHinge(editedMate)&&targetValue!==undefined&&
-    <HingePreview mate={{...editedMate,hingeAngle:targetValue}}/>}
    <MateParameterField kind={editingParameter.kind} value={editingParameter.value} onChange={value=>{setEditingParameter({...editingParameter,value});setError('');}}/>
+   {editingParameter.kind==='hinge'&&<HingePivotFields values={editingParameter.pivotValues} onChange={pivotValues=>{
+    setEditingParameter({...editingParameter,pivotValues});setError('');
+   }}/>}
+   {editedMate&&isHinge(editedMate)&&targetValue!==undefined&&targetPivot&&
+    <HingePreview mate={{...editedMate,hingeAngle:targetValue,hingePivot:targetPivot}}/>}
    {error&&<p role="alert">{error}</p>}
   </Dialog>}
   {detaching&&<Dialog open title="Отсоединить сопряжение" onCancel={()=>setDetaching(null)} onConfirm={()=>{

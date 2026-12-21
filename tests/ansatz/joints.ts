@@ -52,6 +52,12 @@ export function runJoints(solve: (model: unknown) => SolveEnvelope) {
   const repeated = report('repeated hinge drive', hinge(driven.entities, 0.4));
   const zero = report('zero hinge drive', hinge(repeated.entities, 0));
 
+  // Coincident world pivot at (3,-2,1) with a nonzero follower anchor.
+  const shifted = report('shifted leader pivot', {
+    entities: [rigid(1, 0, 0, 0), rigid(2, 2, -2, 0)],
+    constraints: [fixed, revolute(2, 1, 2, vector(3,-2,1), vector(1,0,1), -0.6)],
+  });
+
   // Three links form a triangle with pivots at (0, 0), (2, 0), and (3, 1).
   // Perturb both moving links near this assembly branch before solving.
   const loop = report('triangular linkage', {
@@ -74,7 +80,7 @@ export function runJoints(solve: (model: unknown) => SolveEnvelope) {
     ]
   });
 
-  const results = {free, driven, repeated, zero, loop, conflict};
+  const results = {free, driven, repeated, zero, shifted, loop, conflict};
   return Object.fromEntries(Object.entries(results).map(([name, {outcome, diagnostics, entities}]) => [
     name,
     {
@@ -99,5 +105,11 @@ export function nativeHinge() {
   const pose = (radians: number) => resolveAssemblyPoses(placements, [
     {...capture, hingeAngle:radians * 180 / Math.PI},
   ]).get('arm')!;
-  return {driven:pose(0.4), repeated:pose(0.4), zero:pose(0)};
+  const shiftedPlacements: AssemblyPlacement[] = [
+    placements[0], {...placements[1], position:[2,-2,0]},
+  ];
+  const shiftedMate = hingeAssemblyMateFromPoses(resolveAssemblyPoses(shiftedPlacements, []),
+    'ground', 'arm', -0.6 * 180 / Math.PI, 'Z', [3,-2,1]);
+  const shifted = resolveAssemblyPoses(shiftedPlacements, [shiftedMate]).get('arm')!;
+  return {driven:pose(0.4), repeated:pose(0.4), zero:pose(0), shifted};
 }
