@@ -547,6 +547,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Schema 41 records a locked coaxial pose. Both axes can be selected in 3D or by diameter. Source edits do not rebind the faces. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 331 hosted browser tests passed. Merged as `8cb9e88702f85cdc647187de006fd13e6e0fa183` with the verified tree.
 
+## P1-07 · Signed coaxial offset
+
+- [Main CI after #152](https://github.com/Do4ent/CADGUI/actions/runs/50870773099) passed.
+- [PR #153](https://github.com/Do4ent/CADGUI/pull/153) at `7e48294703532140ec53362fa8cbdc1586257410` on `feat/offset-stage` against `8cb9e88`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50880919735).
+- Reviewed b3ae879 and 7e3fc79. Production build, 117 local suites and seven Chromium assembly cases passed.
+- Schema 42 records a signed offset and the original leader axis alongside the zero transform. Schema 41 mates remain locked. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50870773099). Continue P1-07 with editable axial offsets for coaxial mates.
+Check #153 CI and exact base and head before merging. Verify the merged tree.
