@@ -553,7 +553,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #153](https://github.com/Do4ent/CADGUI/pull/153) at `7e48294703532140ec53362fa8cbdc1586257410` on `feat/offset-stage` against `8cb9e88`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50880919735).
 - Reviewed b3ae879 and 7e3fc79. Production build, 117 local suites and seven Chromium assembly cases passed.
 - Schema 42 records a signed offset and the original leader axis alongside the zero transform. Schema 41 mates remain locked. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 331 hosted browser tests passed. Merged as `e632d114b558b003a5638858629e154f95e39a86` with the verified tree.
 
 ## Resume
 
-Check #153 CI and exact base and head before merging. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50887474728). Continue P1-07 with editable rotation about a coaxial mate axis.
