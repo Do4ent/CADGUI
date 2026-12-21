@@ -5,9 +5,10 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
-import {fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,type AssemblyMate,type MateParameter} from './assemblyMates';
+import {drivenLocalPose,hingeAssemblyMateFromPoses,type HingeAssemblyMate,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,type AssemblyMate,type MateParameter} from './assemblyMates';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterField} from '../components/dialog/ParameterField';
+import {TechnicalIcon} from '../components/icons/TechnicalIcon';
 
 export function fixedMateCandidates(
  instances: readonly AssemblyInstance[], availableSources: ReadonlySet<string>, mates: readonly AssemblyMate[],
@@ -25,12 +26,23 @@ export function fixedMateCandidates(
  return result;
 }
 
+const format = (n:number) => (Number(n.toFixed(4)) || 0).toLocaleString('ru-RU',{maximumFractionDigits:4});
+
+export function HingePreview({mate}:{mate:HingeAssemblyMate}) {
+ const {offset} = drivenLocalPose(mate);
+ return <div role="status" data-hinge-preview="" style={{border:'1px solid currentColor',padding:8}}>
+  <strong>Положение ведомого в системе ведущего после поворота вокруг {mate.hingeAxis}</strong>
+  <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+   {offset.toArray().map((v,i)=><span key={i}>{'XYZ'[i]} = {format(v)} мм</span>)}
+  </div>
+ </div>;
+}
+
 function FixedOffset({world,leader,follower}: {
  world: ReadonlyMap<string, AssemblyWorldPose>; leader: string; follower: string;
 }) {
  const {translation,quaternion:[x,y,z,w]} = fixedAssemblyMateFromPoses(world,leader,follower);
  const angle = 2 * Math.atan2(Math.hypot(x,y,z), Math.abs(w)) * 180 / Math.PI;
- const format = (n:number) => (Number(n.toFixed(4)) || 0).toLocaleString('ru-RU',{maximumFractionDigits:4});
  return <div role="status" data-fixed-offset="" style={{border:'1px solid currentColor',padding:8}}>
   <strong>В системе координат ведущего</strong>
   <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
@@ -78,6 +90,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [followerId,setFollowerId]=useState('');
  const [kind,setKind]=useState<'fixed'|'planar'|MateParameter['kind']>('fixed');
  const [value,setValue]=useState('');
+ const [hingeAxis,setHingeAxis]=useState<NonNullable<MateParameter['axis']>>('Z');
  const [error,setError]=useState('');
  const [leaderFace,setLeaderFace]=useState<FaceSelection>();
  const [followerFace,setFollowerFace]=useState<FaceSelection>();
@@ -205,15 +218,18 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
     .finally(()=>{if(!controller.signal.aborted){pending.current=null;setBusy(false);}});
    return;
   }
-  try{onAttach(leaderId,followerId,kind==='fixed'||target===undefined?undefined:{kind,value:target});onClose();}catch(e){setError(String(e));}
+  const parameter:MateParameter|undefined=kind==='fixed'||target===undefined?undefined:
+   kind==='hinge'?{kind,value:target,axis:hingeAxis}:{kind,value:target};
+  try{onAttach(leaderId,followerId,parameter);onClose();}catch(e){setError(String(e));}
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'){setKind(next);setValue('');setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='hinge'){setKind(next);setValue('');setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
    <option value="angular">Угловое</option>
+   <option value="hinge">Шарнир</option>
    <option value="planar">Совмещение плоских граней</option>
   </select></label>
   <label>Ведущее вхождение <select aria-label="Ведущее вхождение" disabled={busy} value={leader?.id??''} onChange={event=>{
@@ -232,15 +248,23 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    <PlanarFaceField label="Ведущая грань" value={leaderIndex} catalog={leaderCatalog} disabled={busy} onSelect={index=>setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index})} onPick={button=>beginPick('leader',button)} pickLabel="Выбрать ведущую грань в 3D"/>
    <PlanarFaceField label="Ведомая грань" value={followerIndex} catalog={followerCatalog} disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})} onPick={button=>beginPick('follower',button)} pickLabel="Выбрать ведомую грань в 3D"/>
   </>}
+  {kind==='hinge'&&<label><span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>Ось шарнира <select aria-label="Ось шарнира" value={hingeAxis} onChange={event=>{
+   const axis=event.target.value;
+   if(axis==='X'||axis==='Y'||axis==='Z'){setHingeAxis(axis);setError('');}
+  }}>
+   <option value="X">X</option>
+   <option value="Y">Y</option>
+   <option value="Z">Z</option>
+  </select></label>}
   {kind!=='fixed'&&kind!=='planar'&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
+  {kind==='hinge'&&leader&&follower&&target!==undefined&&
+   <HingePreview mate={hingeAssemblyMateFromPoses(world,leader.id,follower.id,target,hingeAxis)}/>}
   {kind==='fixed'&&leader&&follower&&<FixedOffset world={world} leader={leader.id} follower={follower.id}/>}
-  {kind==='fixed'
-   ? <p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>
-   : kind==='angular'
-     ? <p>Угол задаётся от оси +X ведущего до проекции оси +X ведомого на плоскость XY ведущего. Положение, наклон и крен ведомого сохраняются относительно ведущего.</p>
-     : kind==='planar'
-      ? <p>Плоскости совмещаются, а внешние нормали направляются навстречу друг другу.</p>
-      : <p>Расстояние измеряется между началами координат вхождений. Сопряжение сохраняет направление и относительный поворот. Для совпадающих начал используется ось +X ведущего вхождения.</p>}
+  {kind==='fixed'&&<p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>}
+  {kind==='angular'&&<p>Угол задаётся от оси +X ведущего до проекции оси +X ведомого на плоскость XY ведущего. Положение, наклон и крен ведомого сохраняются относительно ведущего.</p>}
+  {kind==='planar'&&<p>Плоскости совмещаются, а внешние нормали направляются навстречу друг другу.</p>}
+  {kind==='distance'&&<p>Расстояние измеряется между началами координат вхождений. Сопряжение сохраняет направление и относительный поворот. Для совпадающих начал используется ось +X ведущего вхождения.</p>}
+  {kind==='hinge'&&<p>Текущее положение ведомого соответствует углу 0°. Ведомое вращается вокруг выбранной локальной оси, проходящей через начало координат ведущего вхождения.</p>}
   {error&&<p role="alert">{error}</p>}
  </Dialog>
  {pickSide&&<aside className="bc-dialog assembly-face-pick" aria-label="Выбор грани в 3D">
@@ -281,6 +305,7 @@ function PlanarFaceField({label,value,catalog,disabled,onSelect,onPick,pickLabel
 export const mateParameterDetails = {
  distance: {title:'Сопряжение по расстоянию', editTitle:'Расстояние сопряжения', editLabel:'Изменить расстояние', label:'Расстояние (мм)', icon:'length', unit:'мм', min:0, max:MAX_MATE_DISTANCE},
  angular: {title:'Угловое сопряжение', editTitle:'Угол сопряжения', editLabel:'Изменить угол', label:'Угол (°)', icon:'angle', unit:'°', min:-MAX_MATE_ANGLE, max:MAX_MATE_ANGLE},
+ hinge: {title:'Шарнир', editTitle:'Угол шарнира', editLabel:'Изменить угол шарнира', label:'Угол шарнира (°)', icon:'angle', unit:'°', min:-MAX_MATE_ANGLE, max:MAX_MATE_ANGLE},
 } as const;
 
 export function parseMateParameter(kind: MateParameter['kind'], value: string): number | undefined {

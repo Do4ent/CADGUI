@@ -57,6 +57,11 @@ def test_offset_hinge_preserves_pivot(comparison, name):
     angle = poses[2]['rotation'][2] if name == 'free' else (0 if name == 'zero' else 0.4)
     assert poses[2]['rotation'] == pytest.approx([0, 0, angle], abs=1e-7)
     assert translation(poses[2]) == pytest.approx([-math.cos(angle), -math.sin(angle), 0], abs=1e-7)
+    if name != 'free':
+        native = comparison['nativeHinge'][name]
+        assert native['position'] == pytest.approx(translation(poses[2]), abs=1e-7)
+        half = poses[2]['rotation'][2] / 2
+        assert native['quaternion'] == pytest.approx([0, 0, math.sin(half), math.cos(half)], abs=1e-7)
     if name == 'repeated':
         assert poses == solved(comparison, 'driven', 0)
 

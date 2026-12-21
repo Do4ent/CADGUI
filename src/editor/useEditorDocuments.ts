@@ -4,7 +4,7 @@ import type {ChooseSplitFace} from '../documents/rebuildPlanarMates';
 import {assertAssemblyPlanarFaceSource,captureAssemblyPlanarFaceReference,resolveAssemblyPlanarFaceReference,type InspectPlanarFaces} from '../documents/assemblyFaceReferences';
 import {verifyImportedPlanarMates} from '../documents/assemblyPlanarMateImport';
 import {planarMateTransform} from '../documents/planarMateTransform';
-import {angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
+import {hingeAssemblyMateFromPoses,angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from '../documents/assemblyInstances';
 import {detachAssemblyInstance,pruneAssemblyMates,resolveAssemblyHierarchy,validateAssemblyGroups,type AssemblyGroup} from '../documents/assemblyHierarchy';
 import {WorkspacePersistence} from './workspacePersistence';
@@ -170,7 +170,9 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   const {items,modelAnnotations,exactModel,sketchModel,assemblyInstances,assemblyFixedMates=[]}=active.document;
   const {world}=resolveAssemblyHierarchy(assemblyInstances??[],active.document.assemblyGroups??[],assemblyFixedMates);
   const createMate = parameter?.kind === 'angular' ? angularAssemblyMateFromPoses : distanceAssemblyMateFromPoses;
-  const mate = parameter ? createMate(world,leaderId,followerId,parameter.value) : fixedAssemblyMateFromPoses(world,leaderId,followerId);
+  const mate = !parameter ? fixedAssemblyMateFromPoses(world,leaderId,followerId)
+    : parameter.kind === 'hinge' ? hingeAssemblyMateFromPoses(world,leaderId,followerId,parameter.value,parameter.axis)
+    : createMate(world,leaderId,followerId,parameter.value);
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,[...assemblyFixedMates,mate]);
  };
  const attachAssemblyPlanarMate=async(leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal)=>{
@@ -208,6 +210,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   const mate = assemblyFixedMates.find(item => item.followerId === followerId);
   if (!mate) throw Error('Сопряжение не найдено');
   const changed = parameter.kind === 'angular' && 'angle' in mate ? {...mate,angle:parameter.value}
+    : parameter.kind === 'hinge' && 'hingeAngle' in mate ? {...mate,hingeAngle:parameter.value}
     : parameter.kind === 'distance' && 'distance' in mate ? {...mate,distance:parameter.value} : undefined;
   if (!changed) throw Error('Неверный параметр сопряжения');
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,assemblyFixedMates.map(item => item === mate ? changed : item));

@@ -1,12 +1,16 @@
 import {useEffect, useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {ExactBody,Vec3} from '../kernel/types';
-import type {AssemblyMate,AssemblyWorldPose,MateParameter} from './assemblyMates';
+import type {AssemblyMate,AssemblyWorldPose,HingeAssemblyMate,MateParameter} from './assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
 import {rebaseAssemblyPose,type AssemblyGroup} from './assemblyHierarchy';
-import {MateParameterField,mateParameterDetails,parseMateParameter} from './AssemblyFixedMateDialog';
+import {HingePreview,MateParameterField,mateParameterDetails,parseMateParameter} from './AssemblyFixedMateDialog';
 import {AssemblyGroupsEditor,AssemblyParentField,AssemblyPoseFields} from './AssemblyGroupsEditor';
 import {AssemblyBomDialog} from './AssemblyBomDialog';
+
+function isHinge(mate: AssemblyMate): mate is HingeAssemblyMate {
+ return 'hingeAngle' in mate && 'hingeAxis' in mate;
+}
 
 type Props = {
  instances: readonly AssemblyInstance[];
@@ -33,6 +37,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
  const [editingParameter,setEditingParameter]=useState<{id:string; kind:MateParameter['kind']; value:string}|null>(null);
  const targetValue=editingParameter?parseMateParameter(editingParameter.kind,editingParameter.value):undefined;
  const followers=new Map(mates.map(mate=>[mate.followerId,mate]));
+ const editedMate=editingParameter?followers.get(editingParameter.id):undefined;
  const mated=new Set(mates.flatMap(mate=>[mate.leaderId,mate.followerId]));
  const groupNames=new Map(groups.map(group=>[group.id,group.name]));
  useEffect(()=>{setDraft(null);setRemoving(null);setDetaching(null);setEditingParameter(null);setError('');},[instances,bodies,mates,groups]);
@@ -69,7 +74,8 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   {bomOpen&&<AssemblyBomDialog instances={instances} groups={groups} bodies={bodies} onClose={()=>setBomOpen(false)}/>}
   <ul>{displayInstances.map(instance=>{
    const mate=followers.get(instance.id);
-   const parameter:MateParameter|undefined=mate&&('angle' in mate ? {kind:'angular',value:mate.angle}
+   const parameter:MateParameter|undefined=mate&&(isHinge(mate) ? {kind:'hinge',value:mate.hingeAngle,axis:mate.hingeAxis}
+     : 'angle' in mate ? {kind:'angular',value:mate.angle}
      : 'distance' in mate ? {kind:'distance',value:mate.distance} : undefined);
    const details=parameter&&mateParameterDetails[parameter.kind];
    const leader=mate&&instances.find(item=>item.id===mate.leaderId);
@@ -80,7 +86,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
     <p>{instance.position.map(value=>Number(value.toFixed(6))).join(' / ')} мм · {instance.rotation.map(value=>Number(value.toFixed(6))).join(' / ')}°</p>
     <button type="button" disabled={!source||!!leader} onClick={()=>open(instances.find(item=>item.id===instance.id))}>Изменить вхождение</button>
     {leader&&mate&&<>
-     <p>{details&&parameter ? `${details.title} · ${parameter.value} ${details.unit}` : 'leaderFace' in mate ? 'Совмещение плоских граней' : 'Фиксированное сопряжение'} · {leader.name}</p>
+     <p>{details&&parameter ? `${details.title}${parameter.axis ? ` · ось ${parameter.axis}` : ''} · ${parameter.value} ${details.unit}` : 'leaderFace' in mate ? 'Совмещение плоских граней' : 'Фиксированное сопряжение'} · {leader.name}</p>
      {details&&parameter&&<button type="button" onClick={()=>{setError('');setEditingParameter({id:instance.id,kind:parameter.kind,value:String(parameter.value)});}}>{details.editLabel}</button>}
      <button type="button" onClick={()=>{setError('');setDetaching(instance);}}>Отсоединить сопряжение</button></>}
     <button type="button" onClick={()=>setRemoving(instance)}>Удалить вхождение</button>
@@ -102,6 +108,8 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    if(targetValue===undefined)return;
    try{onEditParameter(editingParameter.id,{kind:editingParameter.kind,value:targetValue});setEditingParameter(null);}catch(e){setError(String(e));}
   }}>
+   {editedMate&&isHinge(editedMate)&&targetValue!==undefined&&
+    <HingePreview mate={{...editedMate,hingeAngle:targetValue}}/>}
    <MateParameterField kind={editingParameter.kind} value={editingParameter.value} onChange={value=>{setEditingParameter({...editingParameter,value});setError('');}}/>
    {error&&<p role="alert">{error}</p>}
   </Dialog>}

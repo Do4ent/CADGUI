@@ -24,14 +24,19 @@ export interface DistanceAssemblyMate {
 export interface AngularAssemblyMate extends FixedAssemblyMate {
   angle: number;
 }
+export type HingeAxis = 'X' | 'Y' | 'Z';
+export interface HingeAssemblyMate extends FixedAssemblyMate {
+  hingeAngle: number;
+  hingeAxis: HingeAxis;
+}
 export interface PlanarAssemblyMate extends FixedAssemblyMate {
   leaderFace: AssemblyPlanarFaceReference;
   followerFace: AssemblyPlanarFaceReference;
 }
-export type AssemblyMate = FixedAssemblyMate | DistanceAssemblyMate | AngularAssemblyMate | PlanarAssemblyMate;
-export type MateParameter = {kind: 'distance' | 'angular'; value: number};
+export type AssemblyMate = FixedAssemblyMate | DistanceAssemblyMate | AngularAssemblyMate | HingeAssemblyMate | PlanarAssemblyMate;
+export type MateParameter = {kind: 'distance' | 'angular' | 'hinge'; value: number; axis?: HingeAxis};
 export const MAX_MATE_ANGLE = 180;
-export const validMateAngle = (angle: number) => Number.isFinite(angle) && Math.abs(angle) <= MAX_MATE_ANGLE;
+export const validMateAngle = (angle: unknown): angle is number => typeof angle === 'number' && Number.isFinite(angle) && Math.abs(angle) <= MAX_MATE_ANGLE;
 export const MAX_MATE_DISTANCE = Math.hypot(2e6, 2e6, 2e6);
 export const validMateDistance = (distance: number) =>
   Number.isFinite(distance) && distance >= 0 && distance <= MAX_MATE_DISTANCE;
@@ -41,14 +46,35 @@ export interface AssemblyWorldPose {
   quaternion: Rotation;
 }
 const radians = Math.PI / 180;
-const zAxis = new Vector3(0, 0, 1);
-const zRotation = (degrees: number) => new Quaternion().setFromAxisAngle(zAxis, degrees * radians);
+const hingeAxes: Record<HingeAxis, Vector3> = {
+  X: new Vector3(1, 0, 0),
+  Y: new Vector3(0, 1, 0),
+  Z: new Vector3(0, 0, 1),
+};
+export const validHingeAxis = (axis: unknown): axis is HingeAxis => axis === 'X' || axis === 'Y' || axis === 'Z';
+const axisRotation = (axis: HingeAxis, degrees: number) =>
+  new Quaternion().setFromAxisAngle(hingeAxes[axis], degrees * radians);
 const heading = (orientation: Quaternion) => {
   const axis = new Vector3(1, 0, 0).applyQuaternion(orientation);
   return Math.hypot(axis.x, axis.y) < 1e-9 ? undefined : Math.atan2(axis.y, axis.x) / radians;
 };
 const finite = (values: readonly number[], size: number) =>
   Array.isArray(values) && values.length === size && Array.from(values).every(Number.isFinite);
+
+/** Evaluate a validated mate in its leader frame without modifying its zero pose. */
+export function drivenLocalPose(mate: AssemblyMate) {
+  const offset = 'distance' in mate
+    ? new Vector3(...mate.direction).setLength(mate.distance)
+    : new Vector3(...mate.translation);
+  const relative = new Quaternion(...mate.quaternion);
+  if ('hingeAngle' in mate) {
+    const drive = axisRotation(mate.hingeAxis, mate.hingeAngle);
+    offset.applyQuaternion(drive);
+    relative.premultiply(drive);
+  }
+  if ('angle' in mate) relative.premultiply(axisRotation('Z', mate.angle));
+  return {offset, relative};
+}
 
 /** Apply assembly constraints in dependency order without altering stored poses. */
 export function resolveAssemblyPoses(
@@ -77,6 +103,13 @@ export function resolveAssemblyPoses(
     if (!validOffset || !finite(quaternion, 4) || Math.abs(Math.hypot(...quaternion) - 1) > 1e-9) {
       throw new Error('Invalid relative pose');
     }
+    if ('hingeAngle' in mate || 'hingeAxis' in mate) {
+      if (!('hingeAngle' in mate) || !('hingeAxis' in mate) ||
+          'distance' in mate || 'angle' in mate || 'leaderFace' in mate || 'followerFace' in mate ||
+          !validMateAngle(mate.hingeAngle) || !validHingeAxis(mate.hingeAxis)) {
+        throw new Error('Некорректное шарнирное сопряжение');
+      }
+    }
     if ('angle' in mate) {
       const capturedHeading = heading(new Quaternion(...quaternion).normalize());
       if (!validMateAngle(mate.angle) || capturedHeading === undefined || Math.abs(capturedHeading) > 1e-4) {
@@ -95,14 +128,10 @@ export function resolveAssemblyPoses(
     const leader = resolved.get(id)!;
     const orientation = new Quaternion(...leader.quaternion);
     for (const mate of children.get(id) ?? []) {
-      const offset = 'distance' in mate
-        ? new Vector3(...mate.direction).setLength(mate.distance)
-        : new Vector3(...mate.translation);
+      const {offset, relative} = drivenLocalPose(mate);
       const position = offset.applyQuaternion(orientation)
         .add(new Vector3(...leader.position)).toArray();
       if (!finite(position, 3)) throw new Error('Invalid resolved position');
-      const relative = new Quaternion(...mate.quaternion);
-      if ('angle' in mate) relative.premultiply(zRotation(mate.angle));
       const quaternion = orientation.clone().multiply(relative).normalize().toArray();
       resolved.set(mate.followerId, {position, quaternion});
       order.push(mate.followerId);
@@ -151,7 +180,16 @@ export function angularAssemblyMateFromPoses(
   if (capturedHeading === undefined) {
     throw Error('Ось +X ведомого вхождения параллельна оси Z ведущего. Задайте исходное направление.');
   }
-  return {...fixed, angle, quaternion: orientation.premultiply(zRotation(-capturedHeading)).normalize().toArray()};
+  return {...fixed, angle, quaternion: orientation.premultiply(axisRotation('Z', -capturedHeading)).normalize().toArray()};
+}
+
+/** Capture the current relative pose as zero about the leader's local hinge axis. */
+export function hingeAssemblyMateFromPoses(
+  world: ReadonlyMap<string, AssemblyWorldPose>, leaderId: string, followerId: string,
+  angle: number, axis: HingeAxis = 'Z',
+): HingeAssemblyMate {
+  if (!validMateAngle(angle) || !validHingeAxis(axis)) throw new Error('Некорректное шарнирное сопряжение');
+  return {...fixedAssemblyMateFromPoses(world, leaderId, followerId), hingeAngle: angle, hingeAxis: axis};
 }
 
 export function createFixedAssemblyMate(
@@ -189,11 +227,13 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error('Некорректное сопряжение');
     const isDistance = Object.hasOwn(raw, 'distance');
     const isAngular = Object.hasOwn(raw, 'angle');
+    const isHinge = Object.hasOwn(raw, 'hingeAngle') || Object.hasOwn(raw, 'hingeAxis');
     const keys = ['leaderId', 'followerId', 'quaternion', ...(isDistance ? ['direction', 'distance'] : ['translation'])];
     if (isAngular) keys.push('angle');
+    if (isHinge) keys.push('hingeAngle', 'hingeAxis');
     const isPlanar = Object.hasOwn(raw, 'leaderFace') || Object.hasOwn(raw, 'followerFace');
     if (isPlanar) keys.push('leaderFace','followerFace');
-    if ((Number(isDistance) + Number(isAngular) + Number(isPlanar) > 1) || Object.keys(raw).length !== keys.length || !keys.every(key => Object.hasOwn(raw, key)) ||
+    if ((Number(isDistance) + Number(isAngular) + Number(isHinge) + Number(isPlanar) > 1) || Object.keys(raw).length !== keys.length || !keys.every(key => Object.hasOwn(raw, key)) ||
         typeof raw.leaderId !== 'string' || typeof raw.followerId !== 'string' || !finite(raw.quaternion, 4)) {
       throw Error('Некорректное сопряжение');
     }
@@ -202,6 +242,9 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
       return {...raw, direction: [...raw.direction], quaternion: [...raw.quaternion]};
     }
     if (isAngular && !validMateAngle(raw.angle)) throw Error('Некорректный угол сопряжения');
+    if (isHinge && (!validMateAngle(raw.hingeAngle) || !validHingeAxis(raw.hingeAxis))) {
+      throw Error('Некорректное шарнирное сопряжение');
+    }
     if (!finite(raw.translation, 3)) throw Error('Некорректное фиксированное сопряжение');
     if (isPlanar) {
       const leaderFace = validateAssemblyPlanarFaceReference(raw.leaderFace);
