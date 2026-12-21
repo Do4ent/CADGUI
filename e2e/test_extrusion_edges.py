@@ -47,7 +47,7 @@ def test_named_extrusion_edge_chamfer_survives_reopen_and_rebuild(page, tmp_path
 
     filename = 'chamfered-box.json'
     saved = save_document(page, tmp_path, filename)
-    assert saved['schemaVersion'] == 42
+    assert saved['schemaVersion'] == 43
     modifier, = saved['sketchModel']['edgeModifiers']
     assert modifier['id']
     assert modifier['edgeKey']
@@ -125,6 +125,6 @@ def test_legacy_occt_box_import_preserves_brep(page, tmp_path):
     expect(tabs).to_have_count(count + 1, timeout=120000)
     assert inspect(page, box['id'])['volume'] == pytest.approx(6000)
     migrated = save_document(page, tmp_path, 'migrated.json')
-    assert migrated['schemaVersion'] == 42
+    assert migrated['schemaVersion'] == 43
     assert migrated['exactModel']['kernelVersion'] == '5.27.0'
     assert migrated['exactModel']['bodies'] == [box]

@@ -113,7 +113,7 @@ def test_cross_parent_driven_hinge(page, tmp_path, case, initial, final, detache
     assert_world_pose(page, follower, [19, 20, 3], 210)
     drive(-90)
     saved = save_document(page, tmp_path, 'hinge.json')
-    assert saved['schemaVersion'] == 42
+    assert saved['schemaVersion'] == 43
     assert saved['exactModel'] == source
     (mate,) = saved['assemblyFixedMates']
     assert (mate['leaderId'], mate['followerId']) == (leader, follower)
