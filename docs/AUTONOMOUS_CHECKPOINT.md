@@ -509,10 +509,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · Driven assembly hinge
 
-- [PR #148](https://github.com/Do4ent/CADGUI/pull/148) at `00492a13a7e521cbdbc30ee0f6a77920be073ef2` on `feat/joint-stage` against `3fa0ae6`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50732858537) pending.
+- [PR #148](https://github.com/Do4ent/CADGUI/pull/148) at `00492a13a7e521cbdbc30ee0f6a77920be073ef2` on `feat/joint-stage` against `3fa0ae6`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50732858537) passed all 324 Chromium cases. Prior main CI 50730727298 passed.
 - Reviewed 6a2c18f and 35238cd plus the integrated changes. Local production build and 116 suites passed. Six Chromium mate cases plus eight final checks including the repeated hinge case and Ansatz passed. Corrected TypeScript narrowing in the validator and preview.
 - Schema 38 stores leader-local driven hinge angle and axis with captured zero pose. Arbitrary pivots, free motion and cyclic linkages remain open.
+- Merged as `77147310bdebbf9f0b2c60a8ea271e08511663b1` with the verified tree. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 
 ## Resume
 
-Check PR #148 and runs 50732858537 and 50730727298 before merging.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50736943654). Continue P1-07 with user-defined hinge pivot placement.
