@@ -514,6 +514,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Schema 38 stores leader-local driven hinge angle and axis with captured zero pose. Arbitrary pivots, free motion and cyclic linkages remain open.
 - Merged as `77147310bdebbf9f0b2c60a8ea271e08511663b1` with the verified tree. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 
+## P1-07 · Shifted hinge axis
+
+- [Main CI after #148](https://github.com/Do4ent/CADGUI/actions/runs/50736943654) passed.
+- [PR #149](https://github.com/Do4ent/CADGUI/pull/149) at `ef60bfbf4c6718810749e27dc7d8df450879182e` on `feat/pivot-stage` against `7714731`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50794803192).
+- Reviewed 92d5424 and 024ceed. Production build, 116 local suites, two cross-parent hinge cases and eight Ansatz checks passed.
+- Schema 39 adds a leader-local axis point with live preview and editing. Axis direction is still local X, Y or Z. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50736943654). Continue P1-07 with user-defined hinge pivot placement.
+Check #149 CI and exact base and head before merging. Verify the merged tree.
