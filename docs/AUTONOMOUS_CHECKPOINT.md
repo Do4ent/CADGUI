@@ -528,7 +528,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #150](https://github.com/Do4ent/CADGUI/pull/150) at `f174ce80122501cc00d81f69da89ef9857815b5a` on `feat/vector-stage` against `ab23f87`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50819574266).
 - Reviewed d598fe3 and f9c83e2. Production build, 116 local suites, nine Chromium assembly cases and nine Ansatz checks passed.
 - Schema 40 adds leader-local direction vectors to driven hinges. Principal axis presets remain compatible. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 328 hosted browser tests passed. Merged as `084a3fb79177a41c5795738aece1d2f5a0e8e2be` with the verified tree.
 
 ## Resume
 
-Check #150 CI and exact base and head before merging. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50825623072). Continue P1-07 with hinge axis selection from cylindrical geometry.
