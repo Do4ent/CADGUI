@@ -545,7 +545,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - The first run exceeded 35 minutes at 98% of the Chromium suite. Raised the timeout to 50 minutes and reran all checks.
 - Reviewed 3cde132 and 0605bfd. Production build, 117 local suites and six distinct Chromium assembly cases passed.
 - Schema 41 records a locked coaxial pose. Both axes can be selected in 3D or by diameter. Source edits do not rebind the faces. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 331 hosted browser tests passed. Merged as `8cb9e88702f85cdc647187de006fd13e6e0fa183` with the verified tree.
 
 ## Resume
 
-Check #152 CI and exact base and head before merging. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50870773099). Continue P1-07 with editable axial offsets for coaxial mates.
