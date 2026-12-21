@@ -1,15 +1,19 @@
 import {useEffect, useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {ExactBody,Vec3} from '../kernel/types';
-import type {AssemblyMate,AssemblyWorldPose,HingeAssemblyMate,MateParameter} from './assemblyMates';
+import type {AssemblyMate,AssemblyWorldPose,CoaxialAssemblyMate,HingeAssemblyMate,MateParameter} from './assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
 import {rebaseAssemblyPose,type AssemblyGroup} from './assemblyHierarchy';
-import {formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseHingeAxis,parseHingePivot,parseMateParameter,type HingePivotValues} from './AssemblyFixedMateDialog';
+import {CoaxialDirection,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseHingeAxis,parseHingePivot,parseMateParameter,type HingePivotValues} from './AssemblyFixedMateDialog';
 import {AssemblyGroupsEditor,AssemblyParentField,AssemblyPoseFields} from './AssemblyGroupsEditor';
 import {AssemblyBomDialog} from './AssemblyBomDialog';
 
 function isHinge(mate: AssemblyMate): mate is HingeAssemblyMate {
  return 'hingeAngle' in mate && 'hingeAxis' in mate;
+}
+
+function isDrivenCoaxial(mate: AssemblyMate): mate is CoaxialAssemblyMate & Required<Pick<CoaxialAssemblyMate,'coaxialAxis'|'axialOffset'>> {
+ return 'coaxial' in mate && mate.coaxialAxis !== undefined && mate.axialOffset !== undefined;
 }
 
 type Props = {
@@ -79,7 +83,8 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    const mate=followers.get(instance.id);
    const parameter:MateParameter|undefined=mate&&(isHinge(mate) ? {kind:'hinge',value:mate.hingeAngle,axis:mate.hingeAxis,pivot:mate.hingePivot}
      : 'angle' in mate ? {kind:'angular',value:mate.angle}
-     : 'distance' in mate ? {kind:'distance',value:mate.distance} : undefined);
+     : 'distance' in mate ? {kind:'distance',value:mate.distance}
+     : isDrivenCoaxial(mate) ? {kind:'coaxial',value:mate.axialOffset} : undefined);
    const details=parameter&&mateParameterDetails[parameter.kind];
    const leader=mate&&instances.find(item=>item.id===mate.leaderId);
    const source=bodies.find(body=>body.id===instance.sourceBodyId);
@@ -89,7 +94,8 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
     <p>{instance.position.map(value=>Number(value.toFixed(6))).join(' / ')} мм · {instance.rotation.map(value=>Number(value.toFixed(6))).join(' / ')}°</p>
     <button type="button" disabled={!source||!!leader} onClick={()=>open(instances.find(item=>item.id===instance.id))}>Изменить вхождение</button>
     {leader&&mate&&<>
-     <p>{details&&parameter ? `${details.title}${parameter.axis ? ` · ось ${formatHingeAxis(parameter.axis)}` : ''} · ${parameter.value} ${details.unit}` : 'coaxial' in mate ? 'Соосность' : 'leaderFace' in mate ? 'Совмещение плоских граней' : 'Фиксированное сопряжение'} · {leader.name}</p>
+     <p>{'coaxial' in mate ? mateParameterDetails.coaxial.title : details&&parameter ? `${details.title}${parameter.axis ? ` · ось ${formatHingeAxis(parameter.axis)}` : ''} · ${parameter.value} ${details.unit}` : 'leaderFace' in mate ? 'Совмещение плоских граней' : 'Фиксированное сопряжение'} · {leader.name}</p>
+     {parameter?.kind==='coaxial'&&<p>Осевое смещение {String(parameter.value).replace('.', ',')} мм</p>}
      {details&&parameter&&<button type="button" onClick={()=>{
       const [x,y,z]=parameter.pivot??[0,0,0];
       setError('');
@@ -128,6 +134,10 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    </>}
    {editedMate&&isHinge(editedMate)&&targetValue!==undefined&&targetAxis&&targetPivot&&
     <HingePreview mate={{...editedMate,hingeAngle:targetValue,hingeAxis:targetAxis,hingePivot:targetPivot}}/>}
+   {editedMate&&isDrivenCoaxial(editedMate)&&<>
+    <CoaxialDirection axis={editedMate.coaxialAxis}/>
+    {targetValue!==undefined&&<CoaxialPreview mate={{...editedMate,axialOffset:targetValue}}/>}
+   </>}
    {error&&<p role="alert">{error}</p>}
   </Dialog>}
   {detaching&&<Dialog open title="Отсоединить сопряжение" onCancel={()=>setDetaching(null)} onConfirm={()=>{

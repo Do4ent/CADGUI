@@ -1,4 +1,6 @@
 """Align an offset shaft and a bored sleeve in different subassemblies."""
+import json
+
 import pytest
 from playwright.sync_api import expect
 
@@ -49,31 +51,73 @@ def test_coaxial_shaft_and_bore(page, tmp_path):
     for role, item in [('leader', leader), ('follower', follower)]:
         expect(page.locator(f'[data-assembly-face-highlight="{role}"]').first).to_have_attribute(
             'data-occurrence-id', item)
+    offset = dialog.get_by_label('Осевое смещение (мм)', exact=True)
+    expect(offset).to_have_value('0')
+    offset.fill('1000001')
+    expect(confirm).to_be_disabled()
+    expect(dialog.locator('[data-coaxial-preview]')).to_have_count(0)
+    offset.fill('2,5')
+    expect(dialog.locator('[data-coaxial-preview]')).to_contain_text('Z = 1,5 мм')
     assert_world_pose(page, follower, [-4, 9, 2], 90)
     confirm.click()
     expect(dialog).not_to_be_visible(timeout=120000)
     expect(panel).to_contain_text('Соосность · Вал')
-    # Both axes now pass through world XY (10,22). The axial station is unchanged.
+    # Both axes pass through world XY (10,22). Positive offsets follow the leader's +Z.
+    assert_world_pose(page, follower, [12, 22, 4.5], 90)
+    edit = panel.get_by_role('button', name='Изменить осевое смещение', exact=True)
+
+    def set_offset(value, cancel=False):
+        edit.click()
+        editor = page.get_by_role('dialog', name='Осевое смещение сопряжения', exact=True)
+        field = editor.get_by_label('Осевое смещение (мм)', exact=True)
+        field.fill('-1000001')
+        expect(editor.get_by_role('button', name='ОК', exact=True)).to_be_disabled()
+        field.fill(value)
+        expect(editor.locator('[data-coaxial-preview]')).to_be_visible()
+        if cancel:
+            page.keyboard.press('Escape')
+        else:
+            editor.get_by_role('button', name='ОК', exact=True).click()
+        expect(editor).not_to_be_visible()
+
+    set_offset('-4', cancel=True)
+    assert_world_pose(page, follower, [12, 22, 4.5], 90)
+    set_offset('0')
     assert_world_pose(page, follower, [12, 22, 2], 90)
     reposition_group(page, base, 30, 180)
     assert_world_pose(page, follower, [28, 22, 2], 180)
+    set_offset('-3,5')
+    assert_world_pose(page, follower, [28, 22, -1.5], 180)
     saved = save_document(page, tmp_path, 'coaxial.json')
-    assert saved['schemaVersion'] == 41 and saved['exactModel'] == source
+    assert saved['schemaVersion'] == 42 and saved['exactModel'] == source
     (mate,) = saved['assemblyFixedMates']
     assert mate['coaxial'] is True
+    assert mate['coaxialAxis'] == pytest.approx([0, 0, 1])
+    assert mate['axialOffset'] == -3.5
     assert mate['translation'] == pytest.approx([1, -2, -1])
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     count = tabs.count()
     page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / 'coaxial.json'))
     expect(tabs).to_have_count(count + 1, timeout=120000)
-    assert_world_pose(page, follower, [28, 22, 2], 180)
+    assert_world_pose(page, follower, [28, 22, -1.5], 180)
     panel.get_by_role('button', name='Отсоединить сопряжение', exact=True).click()
     page.get_by_role('dialog', name='Отсоединить сопряжение', exact=True).get_by_role(
         'button', name='ОК', exact=True
     ).click()
     detached = save_document(page, tmp_path, 'detached.json')
     assert detached['assemblyFixedMates'] == []
+    assert_world_pose(page, follower, [28, 22, -1.5], 180)
+
+    # Schema 41 captured only a locked transform. Do not invent a direction on import.
+    saved['schemaVersion'] = 41
+    del mate['axialOffset'], mate['coaxialAxis']
+    legacy = tmp_path / 'legacy.json'
+    legacy.write_text(json.dumps(saved), encoding='utf-8')
+    count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(legacy))
+    expect(tabs).to_have_count(count + 1, timeout=120000)
     assert_world_pose(page, follower, [28, 22, 2], 180)
+    expect(edit).to_have_count(0)
 
 
 def test_pick_both_cylinders_in_3d(page, tmp_path):

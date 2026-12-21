@@ -5,7 +5,8 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
-import {drivenLocalPose,hingeAssemblyMateFromPoses,type HingeAssemblyMate,type HingeAxis,validHingeAxis,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,type AssemblyMate,type MateParameter} from './assemblyMates';
+import {drivenLocalPose,hingeAssemblyMateFromPoses,type CoaxialAssemblyMate,type HingeAssemblyMate,type HingeAxis,validHingeAxis,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,MAX_AXIAL_OFFSET,type AssemblyMate,type MateParameter} from './assemblyMates';
+import {coaxialMateTransform} from './coaxialMateTransform';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterField} from '../components/dialog/ParameterField';
 import {TechnicalIcon} from '../components/icons/TechnicalIcon';
@@ -42,6 +43,20 @@ export function HingePreview({mate}:{mate:HingeAssemblyMate}) {
  </div>;
 }
 
+export function CoaxialDirection({axis}:{axis:NonNullable<CoaxialAssemblyMate['coaxialAxis']>}) {
+ return <p>Направление оси ведущего ({axis.map(format).join('; ')})</p>;
+}
+
+export function CoaxialPreview({mate}:{mate:CoaxialAssemblyMate}) {
+ const {offset} = drivenLocalPose(mate);
+ return <div role="status" data-coaxial-preview="" style={{border:'1px solid currentColor',padding:8}}>
+  <strong>Начало координат ведомого в системе ведущего</strong>
+  <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+   {offset.toArray().map((v,i)=><span key={i}>{'XYZ'[i]} = {format(v)} мм</span>)}
+  </div>
+ </div>;
+}
+
 function FixedOffset({world,leader,follower}: {
  world: ReadonlyMap<string, AssemblyWorldPose>; leader: string; follower: string;
 }) {
@@ -63,7 +78,7 @@ type Props = {
  paths: ReadonlyMap<string, readonly string[]>;
  bodies: readonly ExactBody[];
  inspectPlanarFaces: InspectPlanarFaces;
- onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial')=>Promise<void>;
+ onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial',axialOffset?:number)=>Promise<void>;
  onAttach: (leaderId: string, followerId: string, parameter?: MateParameter) => void;
  onClose: () => void;
  onViewportPick: (request:AssemblyViewportFacePick|null) => void;
@@ -92,7 +107,7 @@ function useMateFaces(brep:string|undefined,inspect:InspectPlanarFaces) {
 export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,inspectPlanarFaces,onAttachFaceMate,onAttach,onClose,onViewportPick,onFaceHighlights}:Props){
  const [leaderId,setLeaderId]=useState('');
  const [followerId,setFollowerId]=useState('');
- const [kind,setKind]=useState<'fixed'|'planar'|'coaxial'|MateParameter['kind']>('fixed');
+ const [kind,setKind]=useState<'fixed'|'planar'|MateParameter['kind']>('fixed');
  const [value,setValue]=useState('');
  const [fromCylinder,setFromCylinder]=useState(false);
  const hingeFromCylinder=kind==='hinge'&&fromCylinder;
@@ -145,6 +160,17 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const followerIndex=faceValue(followerFace,followerBody);
  const cylinder=leaderCatalog.cylinders?.find(face=>String(face.faceIndex)===leaderIndex);
  const followerCylinder=followerCatalog.cylinders?.find(face=>String(face.faceIndex)===followerIndex);
+ const axialOffset=kind==='coaxial'?parseMateParameter(kind,value):undefined;
+ const leaderPose=world.get(leaderId);
+ const followerPose=world.get(followerId);
+ let coaxialPreview:CoaxialAssemblyMate|undefined;
+ let coaxialError='';
+ if(kind==='coaxial'&&leaderPose&&followerPose&&cylinder&&followerCylinder&&axialOffset!==undefined){
+  try{
+   const transform=coaxialMateTransform(leaderPose,followerPose,cylinder,followerCylinder);
+   coaxialPreview={...transform,leaderId,followerId,coaxial:true,coaxialAxis:[...cylinder.direction],axialOffset};
+  }catch(e){coaxialError=String(e);}
+ }
  const pivot=hingeFromCylinder?cylinder?.origin:parseHingePivot(pivotValues);
  const hingeAxis=hingeFromCylinder?cylinder?.direction:parseHingeAxis(axisInput);
  useLayoutEffect(()=>{
@@ -172,8 +198,8 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  useLayoutEffect(()=>()=>onFaceHighlights([]),[onFaceHighlights]);
  const selectedFaces = leaderCatalog.faces?.some(face=>String(face.faceIndex)===leaderIndex) &&
   followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex);
- const canConfirm=!busy&&followerValid&&(kind==='coaxial'?!!cylinder&&!!followerCylinder:kind==='planar'?selectedFaces:kind==='fixed'||target!==undefined&&(kind!=='hinge'||hingeAxis!==undefined&&pivot!==undefined));
- const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':kind==='coaxial'?'Соосность':mateParameterDetails[kind].title;
+ const canConfirm=!busy&&followerValid&&(kind==='coaxial'?!!coaxialPreview:kind==='planar'?selectedFaces:kind==='fixed'||target!==undefined&&(kind!=='hinge'||hingeAxis!==undefined&&pivot!==undefined));
+ const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':mateParameterDetails[kind].title;
  const close=()=>{pending.current?.abort();onClose();};
  const endPick=()=>{
   pickRequest.current=null;
@@ -233,7 +259,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   if(faceMate){
    const controller=new AbortController();
    pending.current=controller;setBusy(true);setError('');
-   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,kind)
+   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,kind,axialOffset)
     .then(()=>{if(!controller.signal.aborted)onClose();})
     .catch(error=>{if(!controller.signal.aborted)setError(String(error));})
     .finally(()=>{if(!controller.signal.aborted){pending.current=null;setBusy(false);}});
@@ -245,7 +271,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'){setKind(next);setFromCylinder(false);setValue('');setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'){setKind(next);setFromCylinder(false);setValue(next==='coaxial'?'0':'');setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
@@ -284,10 +310,18 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
     <p>Сохраняются точка и направление оси. При изменении грани ось не обновляется.</p>
    </>}
   </>}
-  {kind==='coaxial'&&<CylinderFaceField label="Цилиндрическая грань ведомого" value={followerIndex} catalog={followerCatalog}
-   disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})}
-   onPick={button=>beginPick('follower',button)} pickLabel="Выбрать цилиндрическую грань ведомого в 3D"
-   emptyMessage="У ведомого вхождения нет цилиндрических граней."/>}
+  {kind==='coaxial'&&<>
+   <CylinderFaceField label="Цилиндрическая грань ведомого" value={followerIndex} catalog={followerCatalog}
+    disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})}
+    onPick={button=>beginPick('follower',button)} pickLabel="Выбрать цилиндрическую грань ведомого в 3D"
+    emptyMessage="У ведомого вхождения нет цилиндрических граней."/>
+   <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minInlineSize:0}}>
+    <MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>
+   </fieldset>
+   {cylinder&&<CoaxialDirection axis={cylinder.direction}/>}
+   {coaxialPreview&&<CoaxialPreview mate={coaxialPreview}/>}
+   {coaxialError&&<p role="alert">{coaxialError}</p>}
+  </>}
   {kind==='hinge'&&!cylinderMode&&<HingeAxisFields input={axisInput} onChange={input=>{setAxisInput(input);setError('');}}/>}
   {kind==='hinge'&&!cylinderMode&&<HingePivotFields values={pivotValues} onChange={values=>{setPivotValues(values);setError('');}}/>}
   {kind!=='fixed'&&!faceMate&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
@@ -297,7 +331,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   {kind==='fixed'&&<p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>}
   {kind==='angular'&&<p>Угол задаётся от оси +X ведущего до проекции оси +X ведомого на плоскость XY ведущего. Положение, наклон и крен ведомого сохраняются относительно ведущего.</p>}
   {kind==='planar'&&<p>Плоскости совмещаются, а внешние нормали направляются навстречу друг другу.</p>}
-  {kind==='coaxial'&&<p>Оси цилиндров совмещаются. Середина ведомого цилиндра сохраняет положение вдоль оси ведущего. Относительное положение и ориентация фиксируются по снимку геометрии на момент подтверждения.</p>}
+  {kind==='coaxial'&&<p>Ноль сохраняет осевое положение середины ведомого цилиндра при совмещении осей. Положительное смещение направлено вдоль оси ведущего цилиндра.</p>}
   {kind==='distance'&&<p>Расстояние измеряется между началами координат вхождений. Сопряжение сохраняет направление и относительный поворот. Для совпадающих начал используется ось +X ведущего вхождения.</p>}
   {kind==='hinge'&&<p>Текущее положение ведомого соответствует углу 0°. Точка и направление оси шарнира заданы в системе ведущего вхождения.</p>}
   {error&&<p role="alert">{error}</p>}
@@ -367,6 +401,7 @@ export const mateParameterDetails = {
  distance: {title:'Сопряжение по расстоянию', editTitle:'Расстояние сопряжения', editLabel:'Изменить расстояние', label:'Расстояние (мм)', icon:'length', unit:'мм', min:0, max:MAX_MATE_DISTANCE},
  angular: {title:'Угловое сопряжение', editTitle:'Угол сопряжения', editLabel:'Изменить угол', label:'Угол (°)', icon:'angle', unit:'°', min:-MAX_MATE_ANGLE, max:MAX_MATE_ANGLE},
  hinge: {title:'Шарнир', editTitle:'Угол шарнира', editLabel:'Изменить угол шарнира', label:'Угол шарнира (°)', icon:'angle', unit:'°', min:-MAX_MATE_ANGLE, max:MAX_MATE_ANGLE},
+ coaxial: {title:'Соосность', editTitle:'Осевое смещение сопряжения', editLabel:'Изменить осевое смещение', label:'Осевое смещение (мм)', icon:'length', unit:'мм', min:-MAX_AXIAL_OFFSET, max:MAX_AXIAL_OFFSET},
 } as const;
 
 export function parseMateParameter(kind: MateParameter['kind'], value: string): number | undefined {
@@ -377,7 +412,7 @@ export function parseMateParameter(kind: MateParameter['kind'], value: string): 
 export function MateParameterField({kind,value,onChange}:{kind:MateParameter['kind']; value:string; onChange:(value:string)=>void}) {
  const details = mateParameterDetails[kind];
  return <ParameterField label={details.label} icon={details.icon} value={value} onChange={onChange}
-  error={value ? validateNumber(value.replace(',', '.'),details) : undefined}/>;
+  error={value||kind==='coaxial' ? validateNumber(value.replace(',', '.'),details) : undefined}/>;
 }
 
 type HingeAxisValues = [string,string,string];

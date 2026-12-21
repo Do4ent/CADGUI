@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 41;
+export const DOCUMENT_SCHEMA_VERSION = 42;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -130,6 +130,9 @@ export function validateDocument(value: unknown): CadDocument {
   }
   if (value.schemaVersion < 41 && assemblyFixedMates?.some(mate => 'coaxial' in mate)) {
     throw Error('Соосность требует схему 41');
+  }
+  if (value.schemaVersion < 42 && assemblyFixedMates?.some(mate => 'axialOffset' in mate || 'coaxialAxis' in mate)) {
+    throw Error('Осевое смещение требует схему 42');
   }
   for (const mate of assemblyFixedMates??[]) {
     if (!('leaderFace' in mate)) continue;

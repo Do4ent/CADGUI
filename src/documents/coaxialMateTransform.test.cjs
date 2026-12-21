@@ -9,6 +9,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 ).outputText, file);
 
 const {coaxialMateTransform} = require('./coaxialMateTransform.ts');
+const {MAX_AXIAL_OFFSET, resolveAssemblyPoses, validateAssemblyMates} = require('./assemblyMates.ts');
 
 const identity = {position: [0, 0, 0], quaternion: [0, 0, 0, 1]};
 const leaderFace = {faceIndex: 1, origin: [4, -2, 5], direction: [0, 0, 1], radius: 5};
@@ -61,4 +62,59 @@ test('rejects unusable cylinder geometry and malformed occurrence poses', () => 
   }
   assert.throws(() => coaxialMateTransform({...identity, quaternion: [0, 0, 0, 0]}, identity, leaderFace, followerFace),
     /положение вхождения/);
+});
+
+const placements = [
+  {id: 'leader', position: [1, 2, 3], rotation: [0, 90, 0]},
+  {id: 'follower', position: [30, 40, 50], rotation: [15, 25, 35]},
+];
+const lockedMate = {
+  leaderId: 'leader', followerId: 'follower', coaxial: true,
+  translation: [1, -10, 12], quaternion: [0, 0, 0, 1],
+};
+
+test('applies signed travel along the rotated leader axis from the unchanged coaxial zero pose', () => {
+  const locked = resolveAssemblyPoses(placements, [lockedMate]).get('follower');
+  const coaxialAxis = [0, 0, -1];
+  near(vector(locked.position).distanceTo(vector([13, -8, 2])), 0);
+  for (const axialOffset of [7, -13, 0, 7, MAX_AXIAL_OFFSET, -MAX_AXIAL_OFFSET]) {
+    const mate = {...lockedMate, coaxialAxis, axialOffset};
+    const solved = resolveAssemblyPoses(placements, [mate]).get('follower');
+    near(vector(solved.position).distanceTo(vector([13 - axialOffset, -8, 2])), 0);
+    assert.deepEqual(solved.quaternion, locked.quaternion);
+    assert.deepEqual(mate.translation, [1, -10, 12]);
+    assert.deepEqual(mate.coaxialAxis, [0, 0, -1]);
+  }
+});
+
+test('round-trips legacy and driven coaxial mates with a detached axis array', () => {
+  const drivenMate = {...lockedMate, coaxialAxis: [0, 0, -1], axialOffset: -9};
+  const records = [lockedMate, drivenMate];
+  assert.deepEqual(validateAssemblyMates(JSON.parse(JSON.stringify(records))), records);
+  const validated = validateAssemblyMates(records);
+  assert.notStrictEqual(validated[1].coaxialAxis, drivenMate.coaxialAxis);
+  drivenMate.coaxialAxis[2] = 1;
+  assert.deepEqual(validated[1].coaxialAxis, [0, 0, -1]);
+});
+
+test('rejects malformed or mixed coaxial drive records in storage and the runtime solver', () => {
+  const driven = {...lockedMate, coaxialAxis: [0, 0, 1], axialOffset: 3};
+  const {coaxial, ...fixedOnly} = lockedMate;
+  const invalidRecords = [
+    {...lockedMate, axialOffset: 3},
+    {...lockedMate, coaxialAxis: [0, 0, 1]},
+    {...fixedOnly, coaxialAxis: [0, 0, 1], axialOffset: 3},
+    {...driven, coaxial: false},
+    {...driven, angle: 0},
+    {...driven, direction: [0, 0, 1]},
+    {...driven, hingeAxis: 'X'},
+    ...[undefined, null, NaN, Infinity, '3', MAX_AXIAL_OFFSET + 1, -MAX_AXIAL_OFFSET - 1]
+      .map(axialOffset => ({...driven, axialOffset})),
+    ...[undefined, null, [0, 0, 0], [0, 0, 2], [0, 0, '1'], [0, 0, NaN], [0, 0, 1, 0], [, 0, 1]]
+      .map(coaxialAxis => ({...driven, coaxialAxis})),
+  ];
+  for (const mate of invalidRecords) {
+    assert.throws(() => validateAssemblyMates([mate]), /Некорректное сопряжение/);
+    assert.throws(() => resolveAssemblyPoses(placements, [mate]), /Некорректное сопряжение соосности/);
+  }
 });
