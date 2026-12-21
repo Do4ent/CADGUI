@@ -4,6 +4,27 @@ The product continues to resolve placements in dependency order. Its fixed mate 
 
 [Ansatz](https://github.com/LAU-MARS/Ansatz) is a test dependency. The MIT-licensed npm package `ansatz-wasm` 0.5.0 includes a WASM binary, Node glue and typed assembly constraints. A test-only Vite plugin replaces the Node file read with a browser fetch and converts the exports to ES modules. A changed loader signature fails the build. The worker installs its listener before loading the module. The main thread terminates the worker after 30 seconds or on completion. No trial pose is returned for a conflict.
 
+## Driven hinge in the editor
+
+Schema 38 stores `hingeAxis` and `hingeAngle` alongside the zero translation
+and quaternion in the leader frame. Earlier documents still open with their
+original mate semantics. A hinge requires schema 38.
+
+1. Add two occurrences and choose **Сборка → Создать сопряжение → Шарнир**.
+2. Select the leader and follower, then choose the leader's local X, Y or Z
+   axis through its origin. Positive angles follow the right-hand rule.
+3. Enter −180° to 180°. The dialog reports the predicted follower origin
+   in leader coordinates. Confirm to apply the placement to the assembly.
+4. Choose **Изменить угол шарнира** to drive the joint from its stored zero.
+   Detaching preserves the current world pose in the follower's parent frame.
+
+For example, the follower starts at (10, 0, 0) mm in leader coordinates.
+A +90° turn about Z places it at (0, 10, 0). Choosing Y instead gives
+(0, 0, −10). The same local rotation applies to the captured orientation.
+Changing the drive never recaptures the current world pose. A follower on
+the spin axis rotates in place. The existing **Угловое** mate keeps the
+origin fixed and sets the relative heading.
+
 ## Reproduce
 
 ```sh
@@ -11,6 +32,8 @@ npm ci
 python -m pip install -r e2e/requirements.txt
 python -m playwright install --with-deps chromium
 python -m pytest -q e2e/test_ansatz.py e2e/test_planegcs.py
+# With a running production preview on port 4173
+BENDCORE_URL=http://127.0.0.1:4173 python -m pytest -q e2e/test_assembly_hinge.py
 ```
 
 The Python harness builds each comparison page separately in a temporary directory. Chromium runs the WASM solver. Python checks positions and rotations independently of solver diagnostics with a tolerance of 1e-7.
@@ -19,8 +42,8 @@ The Python harness builds each comparison page separately in a temporary directo
 | --- | --- |
 | Captured rigid transform | Ground the moved leader and align the captured mate frames with a zero-driven revolute. From the old follower pose, reach (−1, 12, −1) mm with zero DOF. Verify both quaternions up to sign. |
 | Persistence | Reopen a native two-instance assembly using the OCCT box fixture. Compare both placements with an equivalent schema 15 document without mates. |
-| Offset hinge | Leave one DOF free, drive to 0.4 radians, repeat without drift and return to zero. Keep the pivot at the origin. |
+| Offset hinge | Leave one DOF free, drive to 0.4 radians, repeat without drift and return to zero. Compare the native follower position and quaternion to Ansatz for all three driven poses. Keep the pivot at the origin. |
 | Closed loop | Solve a perturbed triangle of three revolute joints with zero DOF and check all three transforms. |
 | Inconsistent distances | Identify constraints 2 and 3 targeting 2 and 4 mm on the same pair of origins. Withhold trial transforms. |
 
-The browser comparison covers these fixtures only. The native editor still disallows cyclic dependencies and multiple leaders. Free hinges, driven joints and closed chains are experimental solver cases. Product integration would need persistent joint frames, branch continuity and atomic edit recovery. [FreeCAD OndselSolver](https://github.com/FreeCAD/OndselSolver) remains a C++ fallback under LGPL-2.1. It requires a separate binding and build and was not executed here.
+The browser comparison covers these fixtures only. The native editor still disallows cyclic dependencies and multiple leaders. Free hinges and closed chains remain comparison cases. The native driven hinge currently uses occurrence origins and principal axes. Picking custom pivot geometry and free dragging are outside this scope. [FreeCAD OndselSolver](https://github.com/FreeCAD/OndselSolver) remains a C++ fallback under LGPL-2.1. It requires a separate binding and build and was not executed here.

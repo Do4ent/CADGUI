@@ -1,3 +1,4 @@
+import {hingeAssemblyMateFromPoses, resolveAssemblyPoses, type AssemblyPlacement} from '../../src/documents/assemblyMates';
 import type {AnsatzModel, Constraint, Entity, SolveEnvelope, Vec3} from 'ansatz-wasm/types/ansatz';
 
 function vector(x = 0, y = 0, z = 0): Vec3 {
@@ -85,4 +86,18 @@ export function runJoints(solve: (model: unknown) => SolveEnvelope) {
       })
     }
   ]));
+}
+
+// Same zero frame as the reference revolute at the leader origin. Reusing the
+// captured transform ensures repeated drives cannot accumulate rotation.
+export function nativeHinge() {
+  const placements: AssemblyPlacement[] = [
+    {id:'ground', position:[0,0,0], rotation:[0,0,0]},
+    {id:'arm', position:[-1,0,0], rotation:[0,0,0]},
+  ];
+  const capture = hingeAssemblyMateFromPoses(resolveAssemblyPoses(placements, []), 'ground', 'arm', 0, 'Z');
+  const pose = (radians: number) => resolveAssemblyPoses(placements, [
+    {...capture, hingeAngle:radians * 180 / Math.PI},
+  ]).get('arm')!;
+  return {driven:pose(0.4), repeated:pose(0.4), zero:pose(0)};
 }
