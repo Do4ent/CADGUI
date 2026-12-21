@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 40;
+export const DOCUMENT_SCHEMA_VERSION = 41;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -127,6 +127,9 @@ export function validateDocument(value: unknown): CadDocument {
   }
   if (value.schemaVersion < 40 && assemblyFixedMates?.some(mate => 'hingeAxis' in mate && Array.isArray(mate.hingeAxis))) {
     throw Error('Произвольная ось шарнира требует схему 40');
+  }
+  if (value.schemaVersion < 41 && assemblyFixedMates?.some(mate => 'coaxial' in mate)) {
+    throw Error('Соосность требует схему 41');
   }
   for (const mate of assemblyFixedMates??[]) {
     if (!('leaderFace' in mate)) continue;

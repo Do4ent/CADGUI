@@ -34,7 +34,7 @@ def end_cap_cut(page, tmp_path):
     expect(dialog).not_to_be_visible(timeout=120000)
 
     created = save_document(page, tmp_path, 'recovery-created.json')
-    assert created['schemaVersion'] == 40
+    assert created['schemaVersion'] == 41
     cut, = created['sketchModel']['cuts']
     assert cut['targetCap'] == {'featureId': extrusion['id'], 'role': 'end-cap'}
     return created
@@ -64,7 +64,7 @@ def test_recovery_rebuilds_stale_named_cap_cut(page, tmp_path, end_cap_cut):
     workspace = json.loads(primary)
     tab = next(tab for tab in workspace['tabs'] if tab['document']['id'] == workspace['activeId'])
     document = tab['document']
-    assert document['schemaVersion'] == 40
+    assert document['schemaVersion'] == 41
     assert document['sketchModel']['cuts'] == [cut]
     cached = next(body for body in document['exactModel']['bodies'] if body['id'] == body_id)
     assert cached['brep'] != stale_brep
@@ -83,7 +83,7 @@ def test_recovery_rebuilds_stale_named_cap_cut(page, tmp_path, end_cap_cut):
         return body && body.brep !== staleBrep;
     }''', arg={'key': PRIMARY, 'bodyId': body_id, 'staleBrep': stale_brep})
     exported = save_document(page, tmp_path, 'recovery-rebuilt.json')
-    assert exported['schemaVersion'] == 40
+    assert exported['schemaVersion'] == 41
     assert exported['sketchModel']['cuts'] == [cut]
 
 

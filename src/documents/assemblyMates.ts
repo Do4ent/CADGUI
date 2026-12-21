@@ -30,11 +30,15 @@ export interface HingeAssemblyMate extends FixedAssemblyMate {
   hingeAxis: HingeAxis;
   hingePivot?: Triple;
 }
+// A locked relative transform captured from two cylinder axes.
+export interface CoaxialAssemblyMate extends FixedAssemblyMate {
+  coaxial: true;
+}
 export interface PlanarAssemblyMate extends FixedAssemblyMate {
   leaderFace: AssemblyPlanarFaceReference;
   followerFace: AssemblyPlanarFaceReference;
 }
-export type AssemblyMate = FixedAssemblyMate | DistanceAssemblyMate | AngularAssemblyMate | HingeAssemblyMate | PlanarAssemblyMate;
+export type AssemblyMate = FixedAssemblyMate | DistanceAssemblyMate | AngularAssemblyMate | HingeAssemblyMate | PlanarAssemblyMate | CoaxialAssemblyMate;
 export type MateParameter = {kind: 'distance' | 'angular' | 'hinge'; value: number; axis?: HingeAxis; pivot?: Triple};
 export const MAX_MATE_ANGLE = 180;
 export const validMateAngle = (angle: unknown): angle is number => typeof angle === 'number' && Number.isFinite(angle) && Math.abs(angle) <= MAX_MATE_ANGLE;
@@ -125,6 +129,10 @@ export function resolveAssemblyPoses(
       : finite(mate.translation, 3);
     if (!validOffset || !finite(quaternion, 4) || Math.abs(Math.hypot(...quaternion) - 1) > 1e-9) {
       throw new Error('Invalid relative pose');
+    }
+    if ('coaxial' in mate && (mate.coaxial !== true || 'distance' in mate || 'angle' in mate ||
+        'leaderFace' in mate || 'followerFace' in mate || 'hingeAngle' in mate)) {
+      throw new Error('Некорректное сопряжение соосности');
     }
     if ('hingeAngle' in mate || 'hingeAxis' in mate || 'hingePivot' in mate) {
       if (!('hingeAngle' in mate) || !('hingeAxis' in mate) ||
@@ -266,7 +274,10 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     if (isHinge && hasPivot) keys.push('hingePivot');
     const isPlanar = Object.hasOwn(raw, 'leaderFace') || Object.hasOwn(raw, 'followerFace');
     if (isPlanar) keys.push('leaderFace','followerFace');
-    if ((Number(isDistance) + Number(isAngular) + Number(isHinge) + Number(isPlanar) > 1) || Object.keys(raw).length !== keys.length || !keys.every(key => Object.hasOwn(raw, key)) ||
+    const isCoaxial = Object.hasOwn(raw,'coaxial');
+    if (isCoaxial) keys.push('coaxial');
+    if ((isCoaxial && raw.coaxial !== true) ||
+        (Number(isCoaxial) + Number(isDistance) + Number(isAngular) + Number(isHinge) + Number(isPlanar) > 1) || Object.keys(raw).length !== keys.length || !keys.every(key => Object.hasOwn(raw, key)) ||
         typeof raw.leaderId !== 'string' || typeof raw.followerId !== 'string' || !finite(raw.quaternion, 4)) {
       throw Error('Некорректное сопряжение');
     }

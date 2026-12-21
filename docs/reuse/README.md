@@ -16,6 +16,8 @@ Baseline [aee1697](https://github.com/Do4ent/CADGUI/tree/aee1697), 13 December 2
 
 ## P1-07 | Workspaces
 
+For coaxial alignment, the same BREP face catalog supplies both cylinder frames. [Three.js Quaternion.setFromUnitVectors](https://threejs.org/docs/pages/Quaternion.html#setFromUnitVectors) rotates the follower to the nearer of the two equivalent axis directions. A projection of the follower midpoint onto the leader line sets the axial location. The acceptance fixture creates a shaft and cuts an actual bore from a second OCCT solid before mating occurrences in separate subassemblies.
+
 For driven hinges, the installed [occt-wasm 5.27.0](https://github.com/andymai/occt-wasm) provides the cylinder frame and radius through `surfaceData`. The viewport uses `faceGroupsIndexed` to identify a face on the same BREP. Only the analytic surface supplies the axis. Existing WASM packaging and license notices apply unchanged. Tests cover a translated shaft, a rotated placement, a reflection and both walls of a bored cylinder.
 
 | Area and candidate | Evidence and integration gate |

@@ -104,7 +104,7 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
     facePick.report('Сетка исходного тела обновилась. Повторите выбор.');return;
    }
    const faceIndex=event.faceIndex==null?undefined:exactFaceAtTriangle(result.mesh,event.faceIndex,facePick.surface);
-   if(faceIndex===undefined){facePick.report(facePick.surface==='cylinder'?'Выберите цилиндрическую грань ведущего вхождения.':'Однозначная плоская грань не найдена.');return;}
+   if(faceIndex===undefined){facePick.report(facePick.surface==='cylinder'?'Выберите цилиндрическую грань указанного вхождения.':'Однозначная плоская грань не найдена.');return;}
    facePick.accept(faceIndex);
   }:undefined} castShadow receiveShadow>
    <meshStandardMaterial color={body.color} wireframe={wire} clippingPlanes={planes} side={THREE.DoubleSide}/>

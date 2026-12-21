@@ -26,7 +26,7 @@ def create_curve(page, kind='circle', radius=2, plane='XY'):
 
 
 def source(document):
-    assert document['schemaVersion'] == 40
+    assert document['schemaVersion'] == 41
     return document['sketchModel']
 
 
