@@ -502,10 +502,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 ## P1-07 · Nonlinear sketch diagnostics
 
-- [PR #147](https://github.com/Do4ent/CADGUI/pull/147) at `5dfb7221041c9712a3405d8b208be9ef33994e7f` on `feat/p107-conflict` against `a069a81`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50726837574) pending.
+- [PR #147](https://github.com/Do4ent/CADGUI/pull/147) at `5dfb7221041c9712a3405d8b208be9ef33994e7f` on `feat/p107-conflict` against `a069a81`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50726837574) passed all 323 Chromium cases.
 - Local production build, 114 Node suites and 31 Chromium scenarios passed. Reviewed 401310b and 67efd30. Four new browser cases preserve the linked extrusion after draft cancellation.
 - Covers projections, equality chains, triangle bounds, directed angle cycles and tangency. General nonlinear isolation remains open.
+- Merged as `3fa0ae61604b6df4fa3c79b8f4b1cbef6dd381fa` with the verified tree. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 
 ## Resume
 
-Check PR #147 and run 50726837574 before merging. Next P1-07 candidate is assembly joints.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50730727298). Continue P1-07 with assembly joints, using existing Ansatz comparison evidence.
