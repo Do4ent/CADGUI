@@ -530,6 +530,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Schema 40 adds leader-local direction vectors to driven hinges. Principal axis presets remain compatible. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 328 hosted browser tests passed. Merged as `084a3fb79177a41c5795738aece1d2f5a0e8e2be` with the verified tree.
 
+## P1-07 · Capture hinge axes from cylinders
+
+- [Main CI after #150](https://github.com/Do4ent/CADGUI/actions/runs/50825623072) passed.
+- [PR #151](https://github.com/Do4ent/CADGUI/pull/151) at `14e42a837cee8fec352d5a1ce8056f15ba86330d` on `feat/cyl-stage` against `084a3fb`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50845024074).
+- Reviewed 6d2b845 and d19ca1a. Production build, 116 local suites, 3,846 expanded kernel checks and six Chromium assembly cases passed.
+- Pick a cylinder in 3D or by diameter. Schema 40 stores the numeric axis without a live link to the face. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50825623072). Continue P1-07 with hinge axis selection from cylindrical geometry.
+Check #151 CI and exact base and head before merging. Verify the merged tree.
