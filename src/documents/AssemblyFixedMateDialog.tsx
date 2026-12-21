@@ -5,7 +5,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
-import {drivenLocalPose,hingeAssemblyMateFromPoses,type CoaxialAssemblyMate,type HingeAssemblyMate,type HingeAxis,validHingeAxis,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,MAX_AXIAL_OFFSET,type AssemblyMate,type MateParameter} from './assemblyMates';
+import {drivenLocalPose,hingeAssemblyMateFromPoses,type CoaxialAssemblyMate,type HingeAssemblyMate,type HingeAxis,validHingeAxis,validHingePivot,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,MAX_AXIAL_OFFSET,type AssemblyMate,type MateParameter} from './assemblyMates';
 import {coaxialMateTransform} from './coaxialMateTransform';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterField} from '../components/dialog/ParameterField';
@@ -78,7 +78,7 @@ type Props = {
  paths: ReadonlyMap<string, readonly string[]>;
  bodies: readonly ExactBody[];
  inspectPlanarFaces: InspectPlanarFaces;
- onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial',axialOffset?:number)=>Promise<void>;
+ onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial',axialOffset?:number,coaxialAngle?:number)=>Promise<void>;
  onAttach: (leaderId: string, followerId: string, parameter?: MateParameter) => void;
  onClose: () => void;
  onViewportPick: (request:AssemblyViewportFacePick|null) => void;
@@ -109,6 +109,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [followerId,setFollowerId]=useState('');
  const [kind,setKind]=useState<'fixed'|'planar'|MateParameter['kind']>('fixed');
  const [value,setValue]=useState('');
+ const [coaxialAngleInput,setCoaxialAngleInput]=useState('0');
  const [fromCylinder,setFromCylinder]=useState(false);
  const hingeFromCylinder=kind==='hinge'&&fromCylinder;
  const cylinderMode=kind==='coaxial'||hingeFromCylinder;
@@ -161,14 +162,16 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const cylinder=leaderCatalog.cylinders?.find(face=>String(face.faceIndex)===leaderIndex);
  const followerCylinder=followerCatalog.cylinders?.find(face=>String(face.faceIndex)===followerIndex);
  const axialOffset=kind==='coaxial'?parseMateParameter(kind,value):undefined;
+ const coaxialAngle=kind==='coaxial'?parseCoaxialAngle(coaxialAngleInput):undefined;
  const leaderPose=world.get(leaderId);
  const followerPose=world.get(followerId);
  let coaxialPreview:CoaxialAssemblyMate|undefined;
  let coaxialError='';
- if(kind==='coaxial'&&leaderPose&&followerPose&&cylinder&&followerCylinder&&axialOffset!==undefined){
+ if(kind==='coaxial'&&leaderPose&&followerPose&&cylinder&&followerCylinder&&axialOffset!==undefined&&coaxialAngle!==undefined){
   try{
+   if(!validHingePivot(cylinder.origin))throw new Error('Координаты точки оси ведущего цилиндра должны быть в пределах ±1 000 000 мм.');
    const transform=coaxialMateTransform(leaderPose,followerPose,cylinder,followerCylinder);
-   coaxialPreview={...transform,leaderId,followerId,coaxial:true,coaxialAxis:[...cylinder.direction],axialOffset};
+   coaxialPreview={...transform,leaderId,followerId,coaxial:true,coaxialAxis:[...cylinder.direction],axialOffset,coaxialPivot:[...cylinder.origin],coaxialAngle};
   }catch(e){coaxialError=String(e);}
  }
  const pivot=hingeFromCylinder?cylinder?.origin:parseHingePivot(pivotValues);
@@ -259,7 +262,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   if(faceMate){
    const controller=new AbortController();
    pending.current=controller;setBusy(true);setError('');
-   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,kind,axialOffset)
+   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,kind,axialOffset,coaxialAngle)
     .then(()=>{if(!controller.signal.aborted)onClose();})
     .catch(error=>{if(!controller.signal.aborted)setError(String(error));})
     .finally(()=>{if(!controller.signal.aborted){pending.current=null;setBusy(false);}});
@@ -271,7 +274,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'){setKind(next);setFromCylinder(false);setValue(next==='coaxial'?'0':'');setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'){setKind(next);setFromCylinder(false);setValue(next==='coaxial'?'0':'');setCoaxialAngleInput('0');setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
@@ -317,6 +320,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
     emptyMessage="У ведомого вхождения нет цилиндрических граней."/>
    <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minInlineSize:0}}>
     <MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>
+    <CoaxialAngleField value={coaxialAngleInput} onChange={value=>{setCoaxialAngleInput(value);setError('');}}/>
    </fieldset>
    {cylinder&&<CoaxialDirection axis={cylinder.direction}/>}
    {coaxialPreview&&<CoaxialPreview mate={coaxialPreview}/>}
@@ -331,7 +335,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   {kind==='fixed'&&<p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>}
   {kind==='angular'&&<p>Угол задаётся от оси +X ведущего до проекции оси +X ведомого на плоскость XY ведущего. Положение, наклон и крен ведомого сохраняются относительно ведущего.</p>}
   {kind==='planar'&&<p>Плоскости совмещаются, а внешние нормали направляются навстречу друг другу.</p>}
-  {kind==='coaxial'&&<p>Ноль сохраняет осевое положение середины ведомого цилиндра при совмещении осей. Положительное смещение направлено вдоль оси ведущего цилиндра.</p>}
+  {kind==='coaxial'&&<p>Нулевое смещение сохраняет осевое положение середины ведомого цилиндра при совмещении осей. Положительное смещение направлено вдоль оси ведущего цилиндра. При 0° сохраняется ориентация после совмещения осей.</p>}
   {kind==='distance'&&<p>Расстояние измеряется между началами координат вхождений. Сопряжение сохраняет направление и относительный поворот. Для совпадающих начал используется ось +X ведущего вхождения.</p>}
   {kind==='hinge'&&<p>Текущее положение ведомого соответствует углу 0°. Точка и направление оси шарнира заданы в системе ведущего вхождения.</p>}
   {error&&<p role="alert">{error}</p>}
@@ -413,6 +417,16 @@ export function MateParameterField({kind,value,onChange}:{kind:MateParameter['ki
  const details = mateParameterDetails[kind];
  return <ParameterField label={details.label} icon={details.icon} value={value} onChange={onChange}
   error={value||kind==='coaxial' ? validateNumber(value.replace(',', '.'),details) : undefined}/>;
+}
+
+export function parseCoaxialAngle(value: string): number | undefined {
+ return parseMateParameter('angular',value);
+}
+
+export function CoaxialAngleField({value,onChange}:{value:string; onChange:(value:string)=>void}) {
+ return <ParameterField label="Угол поворота (°)" icon="angle" value={value} onChange={onChange}
+  error={validateNumber(value.replace(',', '.'),mateParameterDetails.angular)}
+  help="Положительный угол задаёт поворот вокруг оси ведущего цилиндра по правилу правой руки."/>;
 }
 
 type HingeAxisValues = [string,string,string];

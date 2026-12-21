@@ -57,22 +57,33 @@ def test_coaxial_shaft_and_bore(page, tmp_path):
     expect(confirm).to_be_disabled()
     expect(dialog.locator('[data-coaxial-preview]')).to_have_count(0)
     offset.fill('2,5')
+    angle = dialog.get_by_label('Угол поворота (°)', exact=True)
+    expect(angle).to_have_value('0')
+    angle.fill('181')
+    expect(confirm).to_be_disabled()
+    expect(dialog.locator('[data-coaxial-preview]')).to_have_count(0)
+    angle.fill('90,0')
+    expect(dialog.locator('[data-coaxial-preview]')).to_contain_text('X = 3 мм')
     expect(dialog.locator('[data-coaxial-preview]')).to_contain_text('Z = 1,5 мм')
     assert_world_pose(page, follower, [-4, 9, 2], 90)
     confirm.click()
     expect(dialog).not_to_be_visible(timeout=120000)
     expect(panel).to_contain_text('Соосность · Вал')
     # Both axes pass through world XY (10,22). Positive offsets follow the leader's +Z.
-    assert_world_pose(page, follower, [12, 22, 4.5], 90)
-    edit = panel.get_by_role('button', name='Изменить осевое смещение', exact=True)
+    assert_world_pose(page, follower, [10, 24, 4.5], 180)
+    edit = panel.get_by_role('button', name='Изменить смещение и угол', exact=True)
 
-    def set_offset(value, cancel=False):
+    def drive(value, degrees, cancel=False):
         edit.click()
-        editor = page.get_by_role('dialog', name='Осевое смещение сопряжения', exact=True)
+        editor = page.get_by_role('dialog', name='Осевое смещение и угол поворота сопряжения', exact=True)
         field = editor.get_by_label('Осевое смещение (мм)', exact=True)
         field.fill('-1000001')
         expect(editor.get_by_role('button', name='ОК', exact=True)).to_be_disabled()
         field.fill(value)
+        turn = editor.get_by_label('Угол поворота (°)', exact=True)
+        turn.fill('-181')
+        expect(editor.get_by_role('button', name='ОК', exact=True)).to_be_disabled()
+        turn.fill(degrees)
         expect(editor.locator('[data-coaxial-preview]')).to_be_visible()
         if cancel:
             page.keyboard.press('Escape')
@@ -80,33 +91,55 @@ def test_coaxial_shaft_and_bore(page, tmp_path):
             editor.get_by_role('button', name='ОК', exact=True).click()
         expect(editor).not_to_be_visible()
 
-    set_offset('-4', cancel=True)
+    drive('-4', '-45', cancel=True)
+    assert_world_pose(page, follower, [10, 24, 4.5], 180)
+    drive('2,5', '0')
     assert_world_pose(page, follower, [12, 22, 4.5], 90)
-    set_offset('0')
+    drive('0', '0')
     assert_world_pose(page, follower, [12, 22, 2], 90)
     reposition_group(page, base, 30, 180)
     assert_world_pose(page, follower, [28, 22, 2], 180)
-    set_offset('-3,5')
-    assert_world_pose(page, follower, [28, 22, -1.5], 180)
+    drive('-3,5', '-90')
+    assert_world_pose(page, follower, [30, 20, -1.5], 90)
     saved = save_document(page, tmp_path, 'coaxial.json')
-    assert saved['schemaVersion'] == 42 and saved['exactModel'] == source
+    assert saved['schemaVersion'] == 43 and saved['exactModel'] == source
     (mate,) = saved['assemblyFixedMates']
     assert mate['coaxial'] is True
     assert mate['coaxialAxis'] == pytest.approx([0, 0, 1])
     assert mate['axialOffset'] == -3.5
+    assert mate['coaxialPivot'] == pytest.approx([1, 0, 2.5])
+    assert mate['coaxialAngle'] == -90
     assert mate['translation'] == pytest.approx([1, -2, -1])
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     count = tabs.count()
     page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / 'coaxial.json'))
     expect(tabs).to_have_count(count + 1, timeout=120000)
-    assert_world_pose(page, follower, [28, 22, -1.5], 180)
+    assert_world_pose(page, follower, [30, 20, -1.5], 90)
     panel.get_by_role('button', name='Отсоединить сопряжение', exact=True).click()
     page.get_by_role('dialog', name='Отсоединить сопряжение', exact=True).get_by_role(
         'button', name='ОК', exact=True
     ).click()
     detached = save_document(page, tmp_path, 'detached.json')
     assert detached['assemblyFixedMates'] == []
+    assert_world_pose(page, follower, [30, 20, -1.5], 90)
+
+    # Schema 42 has the direction but no pivot. Only the offset can be edited.
+    saved['schemaVersion'] = 42
+    del mate['coaxialAngle'], mate['coaxialPivot']
+    previous = tmp_path / 'offset-only.json'
+    previous.write_text(json.dumps(saved), encoding='utf-8')
+    count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(previous))
+    expect(tabs).to_have_count(count + 1, timeout=120000)
     assert_world_pose(page, follower, [28, 22, -1.5], 180)
+    expect(edit).to_have_count(0)
+    offset_edit = panel.get_by_role('button', name='Изменить осевое смещение', exact=True)
+    offset_edit.click()
+    old_editor = page.get_by_role('dialog', name='Осевое смещение сопряжения', exact=True)
+    expect(old_editor.get_by_label('Угол поворота (°)', exact=True)).to_have_count(0)
+    old_editor.get_by_label('Осевое смещение (мм)', exact=True).fill('1')
+    old_editor.get_by_role('button', name='ОК', exact=True).click()
+    assert_world_pose(page, follower, [28, 22, 3], 180)
 
     # Schema 41 captured only a locked transform. Do not invent a direction on import.
     saved['schemaVersion'] = 41
@@ -118,6 +151,7 @@ def test_coaxial_shaft_and_bore(page, tmp_path):
     expect(tabs).to_have_count(count + 1, timeout=120000)
     assert_world_pose(page, follower, [28, 22, 2], 180)
     expect(edit).to_have_count(0)
+    expect(offset_edit).to_have_count(0)
 
 
 def test_pick_both_cylinders_in_3d(page, tmp_path):

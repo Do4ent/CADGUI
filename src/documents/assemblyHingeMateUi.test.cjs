@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 require.extensions['.css'] = () => {};
 
-const {CoaxialDirection,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
+const {CoaxialAngleField,CoaxialDirection,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
 const {AssemblyInstancesPanel} = require('./AssemblyInstancesPanel.tsx');
 const noop = () => {};
 
@@ -151,3 +151,29 @@ assert.match(coaxialPreview, />X = 10 мм</);
 assert.match(coaxialPreview, />Y = 12,5 мм</);
 assert.match(coaxialPreview, />Z = 0 мм</);
 console.log('PASS signed coaxial offset validation, preview and legacy occurrence row');
+
+for (const [input, expected] of [['0', 0], ['-12,5', -12.5], ['+12,5', 12.5], ['-180', -180], ['180', 180]]) {
+  assert.equal(parseCoaxialAngle(input), expected);
+  const field = renderToStaticMarkup(createElement(CoaxialAngleField,{value:input,onChange:noop}));
+  assert.match(field, /Угол поворота \(°\)/);
+  assert.match(field, /aria-invalid="false"/);
+}
+for (const input of ['', ' ', '180,01', '-180.01', 'Infinity', '-1,2x']) {
+  assert.equal(parseCoaxialAngle(input), undefined);
+  const field = renderToStaticMarkup(createElement(CoaxialAngleField,{value:input,onChange:noop}));
+  assert.match(field, /aria-invalid="true"/);
+}
+
+const spinningCoaxial = {...drivenCoaxial,coaxialPivot:[2,0,0],coaxialAngle:90};
+assert.doesNotMatch(legacyCoaxialMarkup, /Угол поворота|Изменить смещение и угол/);
+assert.doesNotMatch(drivenCoaxialMarkup, /Угол поворота|Изменить смещение и угол/);
+const spinningCoaxialMarkup = coaxialOccurrenceMarkup(spinningCoaxial);
+assert.match(spinningCoaxialMarkup, /Осевое смещение -12,5 мм/);
+assert.match(spinningCoaxialMarkup, /Угол поворота 90°/);
+assert.match(spinningCoaxialMarkup, />Изменить смещение и угол<\/button>/);
+assert.match(coaxialOccurrenceMarkup({...spinningCoaxial,coaxialAngle:0}), /Угол поворота 0°/);
+const spinningCoaxialPreview = renderToStaticMarkup(createElement(CoaxialPreview,{mate:spinningCoaxial}));
+assert.match(spinningCoaxialPreview, />X = 2 мм</);
+assert.match(spinningCoaxialPreview, />Y = 12,5 мм</);
+assert.match(spinningCoaxialPreview, />Z = 8 мм</);
+console.log('PASS signed coaxial spin validation, preview and occurrence row');

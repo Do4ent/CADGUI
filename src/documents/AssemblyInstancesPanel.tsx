@@ -4,7 +4,7 @@ import type {ExactBody,Vec3} from '../kernel/types';
 import type {AssemblyMate,AssemblyWorldPose,CoaxialAssemblyMate,HingeAssemblyMate,MateParameter} from './assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
 import {rebaseAssemblyPose,type AssemblyGroup} from './assemblyHierarchy';
-import {CoaxialDirection,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseHingeAxis,parseHingePivot,parseMateParameter,type HingePivotValues} from './AssemblyFixedMateDialog';
+import {CoaxialAngleField,CoaxialDirection,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseCoaxialAngle,parseHingeAxis,parseHingePivot,parseMateParameter,type HingePivotValues} from './AssemblyFixedMateDialog';
 import {AssemblyGroupsEditor,AssemblyParentField,AssemblyPoseFields} from './AssemblyGroupsEditor';
 import {AssemblyBomDialog} from './AssemblyBomDialog';
 
@@ -38,11 +38,14 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
  const [bomOpen,setBomOpen]=useState(false);
  const [error,setError]=useState('');
  const [detaching,setDetaching]=useState<AssemblyInstance|null>(null);
- const [editingParameter,setEditingParameter]=useState<{id:string; kind:MateParameter['kind']; value:string; axisInput:ReturnType<typeof hingeAxisInput>; pivotValues:HingePivotValues}|null>(null);
+ const [editingParameter,setEditingParameter]=useState<{id:string; kind:MateParameter['kind']; value:string; coaxialAngleInput?:string; axisInput:ReturnType<typeof hingeAxisInput>; pivotValues:HingePivotValues}|null>(null);
  const targetValue=editingParameter?parseMateParameter(editingParameter.kind,editingParameter.value):undefined;
  const targetPivot=editingParameter?.kind==='hinge'?parseHingePivot(editingParameter.pivotValues):undefined;
  const targetAxis=editingParameter?.kind==='hinge'?parseHingeAxis(editingParameter.axisInput):undefined;
- const canEditParameter=targetValue!==undefined&&(editingParameter?.kind!=='hinge'||targetAxis!==undefined&&targetPivot!==undefined);
+ const coaxialAngleInput=editingParameter?.coaxialAngleInput;
+ const targetCoaxialAngle=coaxialAngleInput===undefined?undefined:parseCoaxialAngle(coaxialAngleInput);
+ const canEditParameter=targetValue!==undefined&&(editingParameter?.kind!=='hinge'||targetAxis!==undefined&&targetPivot!==undefined)
+  &&(coaxialAngleInput===undefined||targetCoaxialAngle!==undefined);
  const followers=new Map(mates.map(mate=>[mate.followerId,mate]));
  const editedMate=editingParameter?followers.get(editingParameter.id):undefined;
  const mated=new Set(mates.flatMap(mate=>[mate.leaderId,mate.followerId]));
@@ -84,7 +87,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    const parameter:MateParameter|undefined=mate&&(isHinge(mate) ? {kind:'hinge',value:mate.hingeAngle,axis:mate.hingeAxis,pivot:mate.hingePivot}
      : 'angle' in mate ? {kind:'angular',value:mate.angle}
      : 'distance' in mate ? {kind:'distance',value:mate.distance}
-     : isDrivenCoaxial(mate) ? {kind:'coaxial',value:mate.axialOffset} : undefined);
+     : isDrivenCoaxial(mate) ? {kind:'coaxial',value:mate.axialOffset,coaxialAngle:mate.coaxialAngle} : undefined);
    const details=parameter&&mateParameterDetails[parameter.kind];
    const leader=mate&&instances.find(item=>item.id===mate.leaderId);
    const source=bodies.find(body=>body.id===instance.sourceBodyId);
@@ -96,11 +99,12 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
     {leader&&mate&&<>
      <p>{'coaxial' in mate ? mateParameterDetails.coaxial.title : details&&parameter ? `${details.title}${parameter.axis ? ` · ось ${formatHingeAxis(parameter.axis)}` : ''} · ${parameter.value} ${details.unit}` : 'leaderFace' in mate ? 'Совмещение плоских граней' : 'Фиксированное сопряжение'} · {leader.name}</p>
      {parameter?.kind==='coaxial'&&<p>Осевое смещение {String(parameter.value).replace('.', ',')} мм</p>}
+     {parameter?.coaxialAngle!==undefined&&<p>Угол поворота {String(parameter.coaxialAngle).replace('.', ',')}°</p>}
      {details&&parameter&&<button type="button" onClick={()=>{
       const [x,y,z]=parameter.pivot??[0,0,0];
       setError('');
-      setEditingParameter({id:instance.id,kind:parameter.kind,value:String(parameter.value),axisInput:hingeAxisInput(parameter.axis),pivotValues:[String(x),String(y),String(z)]});
-     }}>{details.editLabel}</button>}
+      setEditingParameter({id:instance.id,kind:parameter.kind,value:String(parameter.value),coaxialAngleInput:parameter.coaxialAngle===undefined?undefined:String(parameter.coaxialAngle),axisInput:hingeAxisInput(parameter.axis),pivotValues:[String(x),String(y),String(z)]});
+     }}>{parameter.coaxialAngle===undefined?details.editLabel:'Изменить смещение и угол'}</button>}
      <button type="button" onClick={()=>{setError('');setDetaching(instance);}}>Отсоединить сопряжение</button></>}
     <button type="button" onClick={()=>setRemoving(instance)}>Удалить вхождение</button>
    </li>;
@@ -117,13 +121,17 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    {!current()&&<p role="status">Введите имя и конечные значения в пределах ±1 000 000 мм и ±360°.</p>}
    {error&&<p role="alert">{error}</p>}
   </Dialog>}
-  {editingParameter&&<Dialog open title={mateParameterDetails[editingParameter.kind].editTitle} confirmDisabled={!canEditParameter} onCancel={()=>{setEditingParameter(null);setError('');}} onConfirm={()=>{
+  {editingParameter&&<Dialog open title={coaxialAngleInput===undefined?mateParameterDetails[editingParameter.kind].editTitle:'Осевое смещение и угол поворота сопряжения'} confirmDisabled={!canEditParameter} onCancel={()=>{setEditingParameter(null);setError('');}} onConfirm={()=>{
    if(!canEditParameter||targetValue===undefined)return;
    const kind=editingParameter.kind;
-   const parameter:MateParameter=kind==='hinge'?{kind,value:targetValue,axis:targetAxis,pivot:targetPivot}:{kind,value:targetValue};
+   const parameter:MateParameter=kind==='hinge'?{kind,value:targetValue,axis:targetAxis,pivot:targetPivot}
+    :targetCoaxialAngle===undefined?{kind,value:targetValue}:{kind,value:targetValue,coaxialAngle:targetCoaxialAngle};
    try{onEditParameter(editingParameter.id,parameter);setEditingParameter(null);}catch(e){setError(String(e));}
   }}>
    <MateParameterField kind={editingParameter.kind} value={editingParameter.value} onChange={value=>{setEditingParameter({...editingParameter,value});setError('');}}/>
+   {coaxialAngleInput!==undefined&&<CoaxialAngleField value={coaxialAngleInput} onChange={value=>{
+    setEditingParameter({...editingParameter,coaxialAngleInput:value});setError('');
+   }}/>}
    {editingParameter.kind==='hinge'&&<>
     <HingeAxisFields input={editingParameter.axisInput} onChange={axisInput=>{
      setEditingParameter({...editingParameter,axisInput});setError('');
@@ -136,7 +144,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
     <HingePreview mate={{...editedMate,hingeAngle:targetValue,hingeAxis:targetAxis,hingePivot:targetPivot}}/>}
    {editedMate&&isDrivenCoaxial(editedMate)&&<>
     <CoaxialDirection axis={editedMate.coaxialAxis}/>
-    {targetValue!==undefined&&<CoaxialPreview mate={{...editedMate,axialOffset:targetValue}}/>}
+    {canEditParameter&&targetValue!==undefined&&<CoaxialPreview mate={{...editedMate,axialOffset:targetValue,...(targetCoaxialAngle===undefined?{}:{coaxialAngle:targetCoaxialAngle})}}/>}
    </>}
    {error&&<p role="alert">{error}</p>}
   </Dialog>}

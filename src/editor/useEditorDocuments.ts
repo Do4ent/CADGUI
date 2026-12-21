@@ -5,7 +5,7 @@ import {assertAssemblyPlanarFaceSource,captureAssemblyPlanarFaceReference,resolv
 import {verifyImportedPlanarMates} from '../documents/assemblyPlanarMateImport';
 import {coaxialMateTransform} from '../documents/coaxialMateTransform';
 import {planarMateTransform} from '../documents/planarMateTransform';
-import {validAxialOffset,hingeAssemblyMateFromPoses,angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
+import {validMateAngle,validAxialOffset,hingeAssemblyMateFromPoses,angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from '../documents/assemblyInstances';
 import {detachAssemblyInstance,pruneAssemblyMates,resolveAssemblyHierarchy,validateAssemblyGroups,type AssemblyGroup} from '../documents/assemblyHierarchy';
 import {WorkspacePersistence} from './workspacePersistence';
@@ -177,7 +177,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
     : createMate(world,leaderId,followerId,parameter.value);
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,[...assemblyFixedMates,mate]);
  };
- const attachAssemblyFaceMate=async(leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind:'planar'|'coaxial'='planar',axialOffset=0)=>{
+ const attachAssemblyFaceMate=async(leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind:'planar'|'coaxial'='planar',axialOffset=0,coaxialAngle=0)=>{
   const {items,modelAnnotations,exactModel,sketchModel,assemblyInstances,assemblyGroups,assemblyFixedMates=[]}=active.document;
   const sources = {instances:assemblyInstances??[],bodies:exactModel.bodies};
   const inspections = new Map<string, ReturnType<InspectPlanarFaces>>();
@@ -200,12 +200,14 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   };
   let mate:AssemblyMate;
   if(kind==='coaxial'){
+   if(!validMateAngle(coaxialAngle)) throw Error('Некорректный угол поворота');
    if(!validAxialOffset(axialOffset)) throw Error('Некорректное осевое смещение');
    const [first,second]=await Promise.all([cylinder(leaderId,leaderFaceIndex),cylinder(followerId,followerFaceIndex)]);
    const pose=coaxialMateTransform(world.get(leaderId)!,world.get(followerId)!,first,second);
    // The geometric solver may flip its target for the shortest rotation.
    // Preserve the leader's original direction for signed offset edits.
-   mate={leaderId,followerId,coaxial:true,...pose,coaxialAxis:[...first.direction],axialOffset};
+   mate={leaderId,followerId,coaxial:true,...pose,coaxialAxis:[...first.direction],axialOffset,
+    coaxialPivot:[...first.origin],coaxialAngle};
   }else{
    const [leaderFace,followerFace] = await Promise.all([
     captureAssemblyPlanarFaceReference(sources,leaderId,leaderFaceIndex,inspectSnapshot),
@@ -232,7 +234,9 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   if (!mate) throw Error('Сопряжение не найдено');
   const changed = parameter.kind === 'angular' && 'angle' in mate ? {...mate,angle:parameter.value}
     : parameter.kind === 'coaxial' && 'coaxial' in mate && mate.coaxialAxis && validAxialOffset(parameter.value)
-      ? {...mate,axialOffset:parameter.value}
+      && (parameter.coaxialAngle===undefined || (mate.coaxialPivot && validMateAngle(parameter.coaxialAngle)))
+      ? {...mate,axialOffset:parameter.value,
+         ...(parameter.coaxialAngle===undefined ? {} : {coaxialAngle:parameter.coaxialAngle})}
     : parameter.kind === 'hinge' && 'hingeAngle' in mate ? {
        ...mate,hingeAngle:parameter.value,
        ...(parameter.axis === undefined ? {} : {hingeAxis:structuredClone(parameter.axis)}),

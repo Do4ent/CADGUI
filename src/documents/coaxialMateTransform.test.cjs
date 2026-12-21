@@ -9,7 +9,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 ).outputText, file);
 
 const {coaxialMateTransform} = require('./coaxialMateTransform.ts');
-const {MAX_AXIAL_OFFSET, resolveAssemblyPoses, validateAssemblyMates} = require('./assemblyMates.ts');
+const {MAX_AXIAL_OFFSET, MAX_HINGE_PIVOT_COORDINATE, MAX_MATE_ANGLE, resolveAssemblyPoses, validateAssemblyMates} = require('./assemblyMates.ts');
 
 const identity = {position: [0, 0, 0], quaternion: [0, 0, 0, 1]};
 const leaderFace = {faceIndex: 1, origin: [4, -2, 5], direction: [0, 0, 1], radius: 5};
@@ -112,6 +112,62 @@ test('rejects malformed or mixed coaxial drive records in storage and the runtim
       .map(axialOffset => ({...driven, axialOffset})),
     ...[undefined, null, [0, 0, 0], [0, 0, 2], [0, 0, '1'], [0, 0, NaN], [0, 0, 1, 0], [, 0, 1]]
       .map(coaxialAxis => ({...driven, coaxialAxis})),
+  ];
+  for (const mate of invalidRecords) {
+    assert.throws(() => validateAssemblyMates([mate]), /Некорректное сопряжение/);
+    assert.throws(() => resolveAssemblyPoses(placements, [mate]), /Некорректное сопряжение соосности/);
+  }
+});
+
+test('orbits the original cylinder line and applies signed travel in the rotated leader frame', () => {
+  const coaxialPivot = [...leaderFace.origin];
+  const coaxialAxis = [0, 0, -1];
+  const zeroRotation = new Quaternion().setFromAxisAngle(vector([1, 0, 0]), Math.PI / 2);
+  const localMidpoint = vector(followerFace.origin).applyQuaternion(zeroRotation.clone().invert());
+  const cases = [
+    {coaxialAngle: 90, axialOffset: 7, position: [6, 3, 7], direction: [0, 0, 1]},
+    {coaxialAngle: -90, axialOffset: 7, position: [6, -3, -9], direction: [0, 0, -1]},
+    {coaxialAngle: 0, axialOffset: 0, position: [13, -8, 2], direction: [0, -1, 0]},
+    {coaxialAngle: 180, axialOffset: -2, position: [15, 8, -4], direction: [0, 1, 0]},
+    {coaxialAngle: -180, axialOffset: -2, position: [15, 8, -4], direction: [0, 1, 0]},
+  ];
+  for (const {coaxialAngle, axialOffset, position, direction} of cases) {
+    const mate = {...lockedMate, coaxialAxis, axialOffset, coaxialPivot, coaxialAngle, quaternion: zeroRotation.toArray()};
+    const solved = resolveAssemblyPoses(placements, [mate]).get('follower');
+    near(vector(solved.position).distanceTo(vector(position)), 0);
+    near(vector([0, 0, 1]).applyQuaternion(rotation(solved)).distanceTo(vector(direction)), 0);
+    const midpoint = localMidpoint.clone().applyQuaternion(rotation(solved)).add(vector(solved.position));
+    near(midpoint.distanceTo(vector([15 - axialOffset, 0, -1])), 0);
+    assert.deepEqual(mate.translation, [1, -10, 12]);
+    assert.deepEqual(mate.coaxialPivot, leaderFace.origin);
+    assert.deepEqual(mate.quaternion, zeroRotation.toArray());
+  }
+});
+
+test('round-trips both drives and detaches the stored cylinder pivot', () => {
+  const spin = {...lockedMate, coaxialAxis: [0, 0, 1], axialOffset: -9, coaxialPivot: [4, -2, 5], coaxialAngle: -20};
+  assert.deepEqual(validateAssemblyMates(JSON.parse(JSON.stringify([spin]))), [spin]);
+  const [validated] = validateAssemblyMates([spin]);
+  assert.notStrictEqual(validated.coaxialPivot, spin.coaxialPivot);
+  spin.coaxialPivot[0] = 0;
+  assert.deepEqual(validated.coaxialPivot, [4, -2, 5]);
+});
+
+test('rejects malformed or mixed coaxial spin records in storage and the runtime solver', () => {
+  const driven = {...lockedMate, coaxialAxis: [0, 0, 1], axialOffset: 3};
+  const spin = {...driven, coaxialPivot: [0, 0, 1], coaxialAngle: -15};
+  const {coaxial, ...fixedOnly} = lockedMate;
+  const invalidRecords = [
+    {...driven, coaxialAngle: 0},
+    {...driven, coaxialPivot: [0, 0, 1]},
+    {...lockedMate, coaxialPivot: [0, 0, 1], coaxialAngle: 0},
+    {...fixedOnly, coaxialPivot: [0, 0, 1], coaxialAngle: 0},
+    {...spin, hingeAngle: 0, hingeAxis: 'Z'},
+    ...[undefined, null, NaN, Infinity, '0', MAX_MATE_ANGLE + 1, -MAX_MATE_ANGLE - 1]
+      .map(coaxialAngle => ({...spin, coaxialAngle})),
+    ...[undefined, null, [0, 1], [0, 0, Infinity], [0, 0, '1'], [0, 0, 1, 0], [, 0, 1],
+      [MAX_HINGE_PIVOT_COORDINATE + 1, 0, 0]]
+      .map(coaxialPivot => ({...spin, coaxialPivot})),
   ];
   for (const mate of invalidRecords) {
     assert.throws(() => validateAssemblyMates([mate]), /Некорректное сопряжение/);
