@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 require.extensions['.css'] = () => {};
 
-const {hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
+const {CoaxialDirection,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
 const {AssemblyInstancesPanel} = require('./AssemblyInstancesPanel.tsx');
 const noop = () => {};
 
@@ -114,3 +114,40 @@ assert.match(customPreview, />X = 6,5 мм</);
 assert.match(customPreview, />Y = 3,5 мм</);
 assert.match(customPreview, />Z = -4,9497 мм</);
 console.log('PASS hinge angle, pivot and direction validation, preview and occurrence row');
+
+for (const [input, expected] of [['0', 0], ['-12,5', -12.5], ['+12,5', 12.5], ['-1000000', -1000000], ['1000000', 1000000]]) {
+  assert.equal(parseMateParameter('coaxial', input), expected);
+}
+for (const input of ['', '1000000.1', '-1000000.1', 'Infinity', '-1,2x']) {
+  assert.equal(parseMateParameter('coaxial', input), undefined);
+  const field = renderToStaticMarkup(createElement(MateParameterField,{kind:'coaxial',value:input,onChange:noop}));
+  assert.match(field, /Осевое смещение \(мм\)/);
+  assert.match(field, /aria-invalid="true"/);
+}
+
+const legacyCoaxial = {
+  leaderId:leader.id, followerId:follower.id, translation:follower.position,
+  quaternion:[0,0,0,1], coaxial:true,
+};
+const drivenCoaxial = {...legacyCoaxial,coaxialAxis:[0,-1,0],axialOffset:-12.5};
+const coaxialOccurrenceMarkup = mate => renderToStaticMarkup(createElement(AssemblyInstancesPanel,{
+  instances, displayInstances:instances, groups:[], paths:new Map(), world:new Map(),
+  bodies:[{id:'part',name:'Деталь'}], canCreateMate:true, mates:[mate],
+  onCreateMate:noop,onDetach:noop,onEditParameter:noop,onChange:noop,onGroupsChange:noop,
+}));
+const legacyCoaxialMarkup = coaxialOccurrenceMarkup(legacyCoaxial);
+assert.match(legacyCoaxialMarkup, /Соосность · Ведущее/);
+assert.doesNotMatch(legacyCoaxialMarkup, /Изменить осевое смещение/);
+const drivenCoaxialMarkup = coaxialOccurrenceMarkup(drivenCoaxial);
+assert.match(drivenCoaxialMarkup, /Соосность · Ведущее/);
+assert.match(drivenCoaxialMarkup, /Осевое смещение -12,5 мм/);
+assert.match(drivenCoaxialMarkup, />Изменить осевое смещение<\/button>/);
+assert.match(coaxialOccurrenceMarkup({...drivenCoaxial,axialOffset:0}), /Осевое смещение 0 мм/);
+const coaxialDirection = renderToStaticMarkup(createElement(CoaxialDirection,{axis:drivenCoaxial.coaxialAxis}));
+assert.match(coaxialDirection, /Направление оси ведущего \(0; -1; 0\)/);
+const coaxialPreview = renderToStaticMarkup(createElement(CoaxialPreview,{mate:drivenCoaxial}));
+assert.match(coaxialPreview, /data-coaxial-preview/);
+assert.match(coaxialPreview, />X = 10 мм</);
+assert.match(coaxialPreview, />Y = 12,5 мм</);
+assert.match(coaxialPreview, />Z = 0 мм</);
+console.log('PASS signed coaxial offset validation, preview and legacy occurrence row');

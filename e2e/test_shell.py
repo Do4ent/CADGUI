@@ -55,7 +55,7 @@ def test_named_extrusion_cap_shell_lifecycle(page, tmp_path):
 
     filename = 'shell.json'
     saved = save_document(page, tmp_path, filename)
-    assert saved['schemaVersion'] == 41
+    assert saved['schemaVersion'] == 42
     shell, = saved['sketchModel']['shellFeatures']
     assert shell['id']
     bodies = {body['id']: body for body in saved['exactModel']['bodies']}
