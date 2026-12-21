@@ -36,6 +36,16 @@ Changing the drive never recaptures the current world pose. A follower on
 the spin axis rotates in place. The existing **Угловое** mate keeps the
 origin fixed and sets the relative heading.
 
+## Shaft and bore selection
+
+When creating a hinge, enable **Ось по цилиндрической грани** and select a
+leader face from the list or in 3D. The preview uses the direction of the
+analytic cylinder and a point on its axis at the midpoint of the trimmed V
+range. Positive angles follow the displayed direction. Use a negative angle
+to reverse motion. A click on a cap or another occurrence leaves the picker
+active. Escape returns to the dialog. Confirmation copies the point and
+direction into schema 40. Later edits use the numeric controls.
+
 ## Reproduce
 
 ```sh
@@ -44,7 +54,7 @@ python -m pip install -r e2e/requirements.txt
 python -m playwright install --with-deps chromium
 python -m pytest -q e2e/test_ansatz.py e2e/test_planegcs.py
 # With a running production preview on port 4173
-BENDCORE_URL=http://127.0.0.1:4173 python -m pytest -q e2e/test_assembly_hinge.py
+BENDCORE_URL=http://127.0.0.1:4173 python -m pytest -q e2e/test_assembly_hinge.py e2e/test_assembly_cylinder_hinge.py
 ```
 
 The Python harness builds each comparison page separately in a temporary directory. Chromium runs the WASM solver. Python checks positions and rotations independently of solver diagnostics with a tolerance of 1e-7.
@@ -59,4 +69,4 @@ The Python harness builds each comparison page separately in a temporary directo
 | Closed loop | Solve a perturbed triangle of three revolute joints with zero DOF and check all three transforms. |
 | Inconsistent distances | Identify constraints 2 and 3 targeting 2 and 4 mm on the same pair of origins. Withhold trial transforms. |
 
-The browser comparison covers these fixtures only. The native editor still disallows cyclic dependencies and multiple leaders. Free hinges and closed chains remain comparison cases. The native driven hinge takes a point and direction in the leader frame. Picking custom pivot geometry and free dragging are outside this scope. [FreeCAD OndselSolver](https://github.com/FreeCAD/OndselSolver) remains a C++ fallback under LGPL-2.1. It requires a separate binding and build and was not executed here.
+The browser comparison covers these fixtures only. The native editor still disallows cyclic dependencies and multiple leaders. Free hinges and closed chains remain comparison cases. The native driven hinge takes a point and direction in the leader frame. Cylinder selection is covered separately by the OCCT and viewport tests. Free dragging remains outside this scope. [FreeCAD OndselSolver](https://github.com/FreeCAD/OndselSolver) remains a C++ fallback under LGPL-2.1. It requires a separate binding and build and was not executed here.

@@ -16,20 +16,27 @@ result.mesh.faceGroups=new Int32Array([0,3,47,3,3,47]);const range=faceHighlight
 
 const THREE=require('three');
 const {visiblePickRaycast}=require('./ExactModelLayer.tsx');
-const {exactPlanarFaceRange,exactPlaneAtTriangle,matchesFacePickSource}=require('../documents/assemblyViewportFacePick.ts');
+const {exactFaceRange,exactFaceAtTriangle,matchesFacePickSource}=require('../documents/assemblyViewportFacePick.ts');
 const pickMesh={...result.mesh,planarFaceIndices:new Int32Array([5,-1])};
-assert.equal(exactPlaneAtTriangle(pickMesh,0),5);
-assert.deepEqual(exactPlanarFaceRange(pickMesh,5),{start:0,count:3});
-assert.equal(exactPlanarFaceRange(pickMesh,1),undefined);
-assert.equal(exactPlanarFaceRange({...pickMesh,planarFaceIndices:new Int32Array([5,5])},5),undefined);
-assert.equal(exactPlanarFaceRange({...pickMesh,faceGroups:new Int32Array([1,3,47,3,3,91])},5),undefined);
+assert.equal(exactFaceAtTriangle(pickMesh,0),5);
+assert.deepEqual(exactFaceRange(pickMesh,5),{start:0,count:3});
+assert.equal(exactFaceRange(pickMesh,1),undefined);
+assert.equal(exactFaceRange({...pickMesh,planarFaceIndices:new Int32Array([5,5])},5),undefined);
+assert.equal(exactFaceRange({...pickMesh,faceGroups:new Int32Array([1,3,47,3,3,91])},5),undefined);
+const mixedMesh={...pickMesh,cylinderFaceIndices:new Int32Array([-1,7])};
+assert.equal(exactFaceAtTriangle(mixedMesh,1,'cylinder'),7);
+assert.equal(exactFaceAtTriangle(mixedMesh,0,'cylinder'),undefined);
+assert.equal(exactFaceAtTriangle(mixedMesh,1,'plane'),undefined);
+assert.equal(exactFaceAtTriangle(pickMesh,0,'cylinder'),undefined);
+assert.deepEqual(exactFaceRange(mixedMesh,7,'cylinder'),{start:3,count:3});
+assert.equal(exactFaceRange(mixedMesh,7),undefined);
 const selectedOccurrence={occurrenceId:'one',sourceBodyId:'shared',brep:'v1'};
 assert.equal(matchesFacePickSource(selectedOccurrence,'one',{id:'shared',brep:'v1'}),true);
 assert.equal(matchesFacePickSource(selectedOccurrence,'two',{id:'shared',brep:'v1'}),false);
 assert.equal(matchesFacePickSource(selectedOccurrence,'one',{id:'shared',brep:'v2'}),false);
-for(const triangle of [1,2,-1,0.1,Infinity])assert.equal(exactPlaneAtTriangle(pickMesh,triangle),undefined);
-assert.equal(exactPlaneAtTriangle(result.mesh,0),undefined);
-assert.equal(exactPlaneAtTriangle({...pickMesh,planarFaceIndices:new Int32Array([5])},0),undefined);
+for(const triangle of [1,2,-1,0.1,Infinity])assert.equal(exactFaceAtTriangle(pickMesh,triangle),undefined);
+assert.equal(exactFaceAtTriangle(result.mesh,0),undefined);
+assert.equal(exactFaceAtTriangle({...pickMesh,planarFaceIndices:new Int32Array([5])},0),undefined);
 
 const box=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
 box.position.z=-0.5;

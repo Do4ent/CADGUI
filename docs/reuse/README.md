@@ -16,6 +16,8 @@ Baseline [aee1697](https://github.com/Do4ent/CADGUI/tree/aee1697), 13 December 2
 
 ## P1-07 | Workspaces
 
+For driven hinges, the installed [occt-wasm 5.27.0](https://github.com/andymai/occt-wasm) provides the cylinder frame and radius through `surfaceData`. The viewport uses `faceGroupsIndexed` to identify a face on the same BREP. Only the analytic surface supplies the axis. Existing WASM packaging and license notices apply unchanged. Tests cover a translated shaft, a rotated placement, a reflection and both walls of a bored cylinder.
+
 | Area and candidate | Evidence and integration gate |
 |---|---|
 | Sketch constraints — [PlaneGCS 1.3.0](https://github.com/Salusoft89/planegcs), LGPL-2.0-or-later | [Chromium worker comparison](../../tests/planegcs/README.md) checks signed offsets, directed angles, fixed-arc tangency, equal lengths, movable arc radii, DOF, residuals and conflict IDs. Test dependency only. BendCore retains its solver and uses [coordinate paths, Graphlib and angular cycles](SKETCH_CONFLICTS.md) to explain rejected constraints. |

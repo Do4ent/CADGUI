@@ -12,7 +12,7 @@ import {validateMixedEdges} from '../sketch/mixed';
 import {profilePoints,sketchPointToWorld,sketchNormal} from '../sketch/model';
 import {JoinType,OcctKernel,type ShapeHandle} from 'occt-wasm';
 import {MAX_BREP_LENGTH} from './model';
-import type {KernelBodyResult,KernelOutput,KernelRequest,PlanarFaceDescriptor,PlanarFaceInspection,Vec3} from './types';
+import type {CylinderFaceDescriptor,KernelBodyResult,KernelOutput,KernelRequest,PlanarFaceDescriptor,PlanarFaceInspection,Vec3} from './types';
 const MAX_TRIANGLES=200_000,MAX_COORDINATE=1_000_000;
 function number(value:unknown,positive=false):number{if(typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>MAX_COORDINATE||(positive&&value<1e-5))throw Error('Координаты должны быть конечными в пределах ±1000000 мм; размеры от 0.00001 до 1000000 мм');return value;}
 function vector(value:unknown):Vec3{if(!Array.isArray(value)||value.length!==3)throw Error('Требуются координаты XYZ');return value.map(v=>number(v)) as Vec3;}
@@ -140,13 +140,19 @@ export class ExactKernelBackend{
  /** Each group carries its exact face position on the live render shape.
   * A shared face may occur in multiple groups. Never infer identity from
   * the group order, a hash or a previous BREP snapshot. */
- private planarMeshFaceIndices(shape: ShapeHandle, count: number, indices?: Int32Array): Int32Array {
-  const result = new Int32Array(count).fill(-1);
+ private meshFaceIndices(shape: ShapeHandle, count: number, indices?: Int32Array) {
+  const result = {
+   planarFaceIndices:new Int32Array(count).fill(-1),
+   cylinderFaceIndices:new Int32Array(count).fill(-1),
+  };
   const k = this.kernel;
   if (!count || indices?.length !== count || k.subShapeCount(shape, 'face') > MAX_TRIANGLES) return result;
   const faces = k.getSubShapes(shape, 'face');
   for (const [group, index] of indices.entries()) {
-   if (index >= 0 && index < faces.length && k.surfaceType(faces[index]) === 'plane') result[group] = index;
+   if (index < 0 || index >= faces.length) continue;
+   const surface = k.surfaceType(faces[index]);
+   if (surface === 'plane') result.planarFaceIndices[group] = index;
+   if (surface === 'cylinder') result.cylinderFaceIndices[group] = index;
   }
   return result;
  }
@@ -162,9 +168,18 @@ export class ExactKernelBackend{
    if(!Object.values(bounds).every(value=>Number.isFinite(value)&&Math.abs(value)<=MAX_COORDINATE))throw Error('Некорректные границы тела');
    const faceCount = k.subShapeCount(shape, 'face');
    if(faceCount>MAX_TRIANGLES)throw Error('Слишком много граней для инспекции');
-   const faces = this.planarFaces(shape);
+   const faces: PlanarFaceDescriptor[] = [];
+   const cylinders: CylinderFaceDescriptor[] = [];
+   for (const [faceIndex, face] of k.getSubShapes(shape, 'face').entries()) {
+    const type = k.surfaceType(face);
+    if (type === 'plane') faces.push(this.describePlanarFace(face, faceIndex));
+    if (type === 'cylinder') {
+     const cylinder = this.describeCylinderFace(face, faceIndex);
+     if (cylinder) cylinders.push(cylinder);
+    }
+   }
    for (const {origin} of faces) vector(origin);
-   const inspection: PlanarFaceInspection = {kind:'planar-faces',brep,faces};
+   const inspection: PlanarFaceInspection = {kind:'planar-faces',brep,faces,cylinders};
    if (includeEdges) {
     const edgeCount = k.subShapeCount(shape, 'edge');
     if (faceCount + edgeCount > MAX_TRIANGLES) throw Error('Слишком много элементов для проверки связей');
@@ -210,6 +225,26 @@ export class ExactKernelBackend{
    throw Error('Некорректная нормаль плоской грани');
   }
   return {faceIndex, origin: [x, y, z], normal: [nx || 0, ny || 0, nz || 0]};
+ }
+
+ private describeCylinderFace(face: ShapeHandle, faceIndex: number): CylinderFaceDescriptor | undefined {
+  try {
+   const surface = this.kernel.surfaceData(face);
+   if (surface.kind !== 'cylinder') return;
+   const {axis, location, radius} = surface;
+   const {vMin, vMax} = this.kernel.uvBounds(face);
+   const midV = vMin / 2 + vMax / 2;
+   // The surface frame includes placement and is independent of face orientation.
+   // Its V midpoint anchors the axis near the trimmed face.
+   const origin: Vec3 = [location.x + midV * axis.x, location.y + midV * axis.y, location.z + midV * axis.z];
+   const direction: Vec3 = [axis.x, axis.y, axis.z];
+   if (!Number.isFinite(radius) || radius <= 0 || !direction.every(Number.isFinite) ||
+       Math.abs(Math.hypot(...direction) - 1) > 1e-9) return;
+   return {faceIndex, origin: vector(origin), direction: direction.map(value => value || 0) as Vec3, radius};
+  } catch {
+   // A cylinder with unusable analytic data cannot supply a hinge axis.
+   return;
+  }
  }
 
  private regionFace(request: Pick<Extract<KernelRequest, {op: 'cut-region'}>, 'region' | 'plane' | 'origin'>) {
@@ -410,11 +445,11 @@ export class ExactKernelBackend{
    const groups=mesh.faceGroups??new Int32Array();
    if(groups.length%3)throw Error('Некорректные группы граней');
    for(let i=0;i<groups.length;i+=3)if(groups[i]<0||groups[i+1]<=0||groups[i]+groups[i+1]>mesh.indices.length||groups[i]%3||groups[i+1]%3)throw Error('Некорректные диапазоны граней');
-   const planarFaceIndices=this.planarMeshFaceIndices(renderShape,groups.length/3,mesh.faceGroupsIndexed);
+   const faceIndices=this.meshFaceIndices(renderShape,groups.length/3,mesh.faceGroupsIndexed);
    const outline=k.wireframe(renderShape,{source:'triangulation',deflection:.05}),lines:number[]=[];
    for(let i=0;i<outline.edgeGroups.length;i+=3){const start=outline.edgeGroups[i],end=start+outline.edgeGroups[i+1];for(let j=start;j+5<end;j+=3){lines.push(...outline.points.slice(j,j+3),...outline.points.slice(j+3,j+6));if(lines.length>3_000_000)throw Error('Слишком много рёбер отображения');}}
    if(!lines.every(Number.isFinite))throw Error('Некорректные рёбра отображения');
-   return {brep:native,mesh:{positions:mesh.positions,normals:mesh.normals,indices:mesh.indices,faceGroups:groups,planarFaceIndices},lines:new Float32Array(lines),volume,area,bounds:[[bounds.xmin,bounds.ymin,bounds.zmin],[bounds.xmax,bounds.ymax,bounds.zmax]],center:[center.x,center.y,center.z],topology:{solids,faces:k.subShapeCount(shape,'face'),edges:k.subShapeCount(shape,'edge'),vertices:k.subShapeCount(shape,'vertex')}} satisfies KernelBodyResult;
+   return {brep:native,mesh:{positions:mesh.positions,normals:mesh.normals,indices:mesh.indices,faceGroups:groups,...faceIndices},lines:new Float32Array(lines),volume,area,bounds:[[bounds.xmin,bounds.ymin,bounds.zmin],[bounds.xmax,bounds.ymax,bounds.zmax]],center:[center.x,center.y,center.z],topology:{solids,faces:k.subShapeCount(shape,'face'),edges:k.subShapeCount(shape,'edge'),vertices:k.subShapeCount(shape,'vertex')}} satisfies KernelBodyResult;
   }finally{k.releaseSince(mark);}
  }
 }

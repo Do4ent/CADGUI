@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type {ExactBody,ExactModelState,ExactSelection,KernelBodyResult} from './types';
 import {ExactSelectionRuntime,validateInspectionMesh} from './selection';
 import type {CanonicalInspection} from './selection';
-import {exactPlanarFaceRange,exactPlaneAtTriangle,matchesFacePickSource,type AssemblyFaceHighlight,type AssemblyViewportFacePick} from '../documents/assemblyViewportFacePick';
+import {exactFaceRange,exactFaceAtTriangle,matchesFacePickSource,type AssemblyFaceHighlight,type AssemblyViewportFacePick} from '../documents/assemblyViewportFacePick';
 import type {AssemblyInstance} from '../documents/assemblyInstances';
 import {attachExactPickBVH,visiblePickRaycast} from './exactPickRaycast';
 
@@ -77,9 +77,9 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
  const index=selection?.faceIndex;
  const highlight=useMemo(()=>{
   if(!result||record?.sourceBrep!==body.brep||index===undefined)return null;
-  const range=exactPlanarFaceRange(result.mesh,index);
+  const range=exactFaceRange(result.mesh,index,selection?.surface);
   return range?faceHighlightGeometry(result,range.start,range.count):null;
- },[result,record?.sourceBrep,body.brep,index]);
+ },[result,record?.sourceBrep,body.brep,index,selection?.surface]);
  useEffect(()=>()=>highlight?.dispose(),[highlight]);
 
  const planes=useMemo(()=>exactClippingPlanes(section,sectionOffset),[section,sectionOffset]);
@@ -103,8 +103,8 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
    if(!record||!result||runtime.inspection(body)!==record||record.sourceBrep!==body.brep){
     facePick.report('Сетка исходного тела обновилась. Повторите выбор.');return;
    }
-   const faceIndex=event.faceIndex==null?undefined:exactPlaneAtTriangle(result.mesh,event.faceIndex);
-   if(faceIndex===undefined){facePick.report('Однозначная плоская грань не найдена.');return;}
+   const faceIndex=event.faceIndex==null?undefined:exactFaceAtTriangle(result.mesh,event.faceIndex,facePick.surface);
+   if(faceIndex===undefined){facePick.report(facePick.surface==='cylinder'?'Выберите цилиндрическую грань ведущего вхождения.':'Однозначная плоская грань не найдена.');return;}
    facePick.accept(faceIndex);
   }:undefined} castShadow receiveShadow>
    <meshStandardMaterial color={body.color} wireframe={wire} clippingPlanes={planes} side={THREE.DoubleSide}/>

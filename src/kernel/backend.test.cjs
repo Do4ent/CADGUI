@@ -73,6 +73,36 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  } finally {kernel.ancestorsIndexed=readAncestors;}
  const cylinderPlanes=planarFaces(cylinder.brep);equal(cylinderPlanes.faces.map(face=>face.faceIndex),[1,2]);
  for(const face of cylinderPlanes.faces){near(face.origin[0],0);near(face.origin[1],0);near(face.origin[2],face.faceIndex===1?5:0);equal(face.normal,[0,0,face.faceIndex===1?1:-1]);}
+ equal(boxPlanes.cylinders ?? [],[]);
+ function checkCylinderAxis(face,origin,direction,radius){
+  ok(face);
+  origin.forEach((value,i)=>near(face.origin[i],value));
+  direction.forEach((value,i)=>near(face.direction[i],value));
+  near(face.radius,radius);
+ }
+ equal(cylinderPlanes.cylinders.map(face=>face.faceIndex),[0]);
+ checkCylinderAxis(cylinderPlanes.cylinders[0],[0,0,2.5],[0,0,1],2);
+ const translatedCylinder=request({op:'cylinder',radius:3,height:8,origin:[7,-4,5]});
+ const translatedCylinderFaces=planarFaces(translatedCylinder.brep);
+ equal(translatedCylinderFaces.cylinders.map(face=>face.faceIndex),[0]);
+ checkCylinderAxis(translatedCylinderFaces.cylinders[0],[7,-4,9],[0,0,1],3);
+ const placementMark=kernel.checkpoint();
+ let inclinedCylinderBrep,mirroredCylinderBrep;
+ try{
+  const side=Math.SQRT1_2;
+  const rawCylinder=kernel.fromBREP(cylinder.brep);
+  const located=kernel.located(rawCylinder,[side,0,side,7, 0,1,0,-4, -side,0,side,5]);
+  inclinedCylinderBrep=kernel.toBREP(located);
+  const mirrored=kernel.mirror(rawCylinder,{x:0,y:0,z:10},{x:0,y:0,z:1});
+  mirroredCylinderBrep=kernel.toBREP(mirrored);
+ }finally{kernel.releaseSince(placementMark);}
+ const inclinedCylinderFaces=planarFaces(inclinedCylinderBrep);
+ equal(inclinedCylinderFaces.cylinders.map(face=>face.faceIndex),[0]);
+ checkCylinderAxis(inclinedCylinderFaces.cylinders[0],
+  [7+2.5*Math.SQRT1_2,-4,5+2.5*Math.SQRT1_2],[Math.SQRT1_2,0,Math.SQRT1_2],2);
+ const mirroredCylinderFaces=planarFaces(mirroredCylinderBrep);
+ equal(mirroredCylinderFaces.cylinders.map(face=>face.faceIndex),[0]);
+ checkCylinderAxis(mirroredCylinderFaces.cylinders[0],[0,0,17.5],[0,0,-1],2);
  const translatedPlanes=planarFaces(request({op:'box',size:[2,3,4],origin:[7,-4,5]}).brep);
  for(const face of translatedPlanes.faces){equal(face.normal,boxNormals[face.faceIndex]);face.origin.forEach((value,i)=>near(value,boxPlanes.faces[face.faceIndex].origin[i]+[7,-4,5][i]));}
  assert.throws(()=>planarFaces('bad'),/BREP/);
@@ -90,6 +120,14 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  reject({...shellRequest,brep:cylinder.brep,faceIndex:0});
  near(request({op:'inspect',brep:extrusion.brep}).volume,1920);
  const tool=request({op:'cylinder',radius:1,height:5,origin:[0,0,0]}),bore=request({op:'boolean',kind:'cut',a:cylinder.brep,b:tool.brep});near(bore.volume,15*Math.PI);equal(bore.topology.solids,1);ok(bore.topology.faces>=4);mesh(bore);
+ const boreCatalog=planarFaces(bore.brep,true);
+ equal(boreCatalog.faces.length,2);
+ equal(boreCatalog.cylinders.length,2);
+ const boreFaceIndices=[...boreCatalog.faces,...boreCatalog.cylinders].map(face=>face.faceIndex);
+ equal([...new Set(boreFaceIndices)].sort((a,b)=>a-b),[0,1,2,3]);
+ checkCylinderAxis(boreCatalog.cylinders.find(face=>face.radius===1),[0,0,2.5],[0,0,1],1);
+ checkCylinderAxis(boreCatalog.cylinders.find(face=>face.radius===2),[0,0,2.5],[0,0,1],2);
+ equal(planarFaces(bore.brep).cylinders,boreCatalog.cylinders);
  const shifted=request({op:'box',size:[2,3,4],origin:[1,0,0]});for(const [kind,value] of [['fuse',36],['common',12],['cut',12]]){const result=request({op:'boolean',kind,a:box.brep,b:shifted.brep});near(result.volume,value);mesh(result);}
  const distant=request({op:'box',size:[2,3,4],origin:[10,0,0]}),disjoint=request({op:'boolean',kind:'fuse',a:box.brep,b:distant.brep});near(disjoint.volume,48);equal(disjoint.topology.solids,2);mesh(disjoint);
  const bevelSize=.5;
@@ -203,7 +241,11 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  ok(fuseEntries.every(entry=>entry.status==='unchanged'&&entry.targets.length===1));
  const restored=request({op:'inspect',brep:bore.brep});near(restored.volume,bore.volume);equal(restored.bounds,bore.bounds);mesh(restored);
  function checkPlanarMesh(result){
-  const faces=planarFaces(result.brep).faces;
+  const {faces,cylinders}=planarFaces(result.brep);
+  const mapped=result.mesh.cylinderFaceIndices;
+  equal(mapped.length,result.mesh.faceGroups.length/3);
+  equal([...mapped].filter(index=>index>=0).sort((a,b)=>a-b),cylinders.map(face=>face.faceIndex));
+  ok(mapped.every((index,group)=>index<0 || result.mesh.planarFaceIndices[group]===-1));
   const {planarFaceIndices,faceGroups,positions,indices}=result.mesh;
   equal(planarFaceIndices.length,faceGroups.length/3);
   equal([...planarFaceIndices].filter(index=>index>=0).sort((a,b)=>a-b),faces.map(face=>face.faceIndex));
@@ -218,7 +260,7 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   }
  }
  // Map creation-cache and inspection groups to exact, untranslated BREP ordinals.
- for(const result of [box,cylinder,request({op:'inspect',brep:box.brep}),request({op:'inspect',brep:cylinder.brep})])checkPlanarMesh(result);
+ for(const result of [box,cylinder,bore,restored,request({op:'inspect',brep:box.brep}),request({op:'inspect',brep:cylinder.brep})])checkPlanarMesh(result);
  const originalHash=kernel.hashCode,originalMesh=kernel.meshShape;
  kernel.hashCode=()=>assert.fail('Planar mesh mapping called kernel.hashCode');
  let expectedOrdinals;
