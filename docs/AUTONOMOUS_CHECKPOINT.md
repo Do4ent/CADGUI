@@ -522,6 +522,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Schema 39 adds a leader-local axis point with live preview and editing. Axis direction is still local X, Y or Z. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 16 targeted Chromium checks and 326 hosted browser tests passed. Merged as `ab23f871410f676f0a86697c6258615d0eac5954` with the verified tree.
 
+## P1-07 · Custom hinge direction
+
+- [Main CI after #149](https://github.com/Do4ent/CADGUI/actions/runs/50798453528) passed.
+- [PR #150](https://github.com/Do4ent/CADGUI/pull/150) at `f174ce80122501cc00d81f69da89ef9857815b5a` on `feat/vector-stage` against `ab23f87`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50819574266).
+- Reviewed d598fe3 and f9c83e2. Production build, 116 local suites, nine Chromium assembly cases and nine Ansatz checks passed.
+- Schema 40 adds leader-local direction vectors to driven hinges. Principal axis presets remain compatible. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50798453528). Continue P1-07 with a custom leader-local hinge axis direction.
+Check #150 CI and exact base and head before merging. Verify the merged tree.
