@@ -80,3 +80,17 @@ assert.deepEqual(diagnose([width, otherWidth], {geometry: {kind: 'circle', cente
 assert.deepEqual(diagnose([width, otherWidth], {holes: ['hole']}), empty);
 
 console.log('PASS: linear sketch diagnostics');
+
+const {projectedLengthConflicts} = require('./linearDiagnostics');
+const checkLength = (constraints, value, a='a', b='b') => projectedLengthConflicts({
+  ...rectangle, constraints: [...constraints, {id:'length', kind:'distance', a, b, value}],
+});
+const projections = [dx('x', 'b', 'a', -3), dy('y', 'a', 'b', 4), dy('unrelated', 'q', 'r', 5)];
+assert.deepEqual(checkLength(projections, 5), []);
+assert.deepEqual(checkLength(projections, 5 + 2e-8), []);
+assert.deepEqual(checkLength(projections, 6), ['x','y','length']);
+assert.deepEqual(checkLength(projections, 3.5), ['y','length']);
+assert.deepEqual(checkLength(projections.slice(0, 1), 8), []);
+assert.deepEqual(checkLength([fixed('p','a',2,1),fixed('q','b',5,5)], 7), ['p','q','length']);
+assert.deepEqual(checkLength([dx('u','a','c',-1),dx('v','c','b',-3)], 3), ['u','v','length']);
+assert.deepEqual(checkLength([dx('u','a','c',-1),dx('v','c','b',-3)], 4 - 2.9e-8), []);

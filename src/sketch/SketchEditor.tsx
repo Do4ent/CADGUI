@@ -2,7 +2,9 @@ import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import type {PointerEvent as ReactPointerEvent} from 'react';
 import type {Sketch,SketchConstraint,SketchPoint,SketchSegment} from './types';
 import {dimensionConflicts} from './dimensionConflicts';
-import {linearDiagnostics} from './linearDiagnostics';
+import {linearDiagnostics, projectedLengthConflicts} from './linearDiagnostics';
+import {angleConflicts} from './angleConflicts';
+import {lengthConflicts} from './lengthConflicts';
 import {createRectangleSketch,createCircleSketch,createArcSketch,createMixedSketch,curvedProfile,mixedProfile,moveSketchPoint,profilePoints,solveSketch} from './model';
 
 export type SketchEditorProps={sketch:Sketch;onChange:(sketch:Sketch)=>void;disabled?:boolean;onValidityChange?:(valid:boolean)=>void};
@@ -88,9 +90,16 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
  const conflicts = useMemo(() => {
    const candidate = failure?.candidate;
    if (!candidate) return [];
-   const ids = new Set([...linearDiagnostics(candidate).conflicts, ...dimensionConflicts(candidate.constraints)]);
+   // Prefer direct contradictions over longer chains involving the same edit.
+   const direct = [...linearDiagnostics(candidate).conflicts, ...dimensionConflicts(candidate.constraints)];
+   const chain = direct.length ? direct : [
+     ...lengthConflicts(candidate.constraints),
+     ...angleConflicts(candidate.constraints),
+   ];
+   const ids = new Set(chain.length ? chain : projectedLengthConflicts(candidate));
    return candidate.constraints.filter(c => ids.has(c.id));
  }, [failure]);
+ const conflictingIds = useMemo(() => new Set(conflicts.map(c => c.id)), [conflicts]);
  const redundant = useMemo(() => new Set(summary.result?.redundant
    ? linearDiagnostics(sketch).redundant : []), [sketch, summary.result]);
  const profileError=useMemo(()=>{if(!sketch.closed)return 'Открытый профиль: выдавливание недоступно';try{if(sketch.geometry?.kind==='mixed')mixedProfile(sketch);else if(sketch.geometry)curvedProfile(sketch);else profilePoints(sketch);return ''}catch(error){return error instanceof Error?error.message:String(error)}},[sketch]);
@@ -128,7 +137,8 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
       <ul>{conflicts.map(c => <li key={c.id} data-conflicting-id={c.id}>
         <strong>{c.id}</strong> · {names[c.kind]}{' '}
         {c.kind === 'fixed' ? `${c.pointId} (${c.x}, ${c.y})` :
-          c.kind === 'angle' ? `${c.a} → ${c.b}, ${c.c} → ${c.d}` :
+          c.kind === 'angle' || c.kind === 'equal-length' ? `${c.a} → ${c.b}, ${c.c} → ${c.d}` :
+          c.kind === 'tangent' ? `${c.center} → ${c.point}, ${c.point} → ${c.other}` :
           'a' in c ? `${c.a} → ${c.b}` : ''}
         {'value' in c && ` = ${c.value}${c.kind === 'angle' ? '°' : ' мм'}`}
       </li>)}</ul>
@@ -168,7 +178,8 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
   </fieldset>}
   <table aria-label="Координаты точек" style={{fontSize:12}}><thead><tr><th>Точка</th><th>X, мм</th><th>Y, мм</th></tr></thead><tbody key={resetKey}>{sketch.points.map(p=><tr key={p.id} aria-selected={selected===p.id}><td><button type="button" style={square} disabled={disabled} onClick={()=>setSelected(p.id)}>{p.id}</button></td><td><NumericField label={`X ${p.id}`} onValidityChange={reportNumeric(`X ${p.id}`)} value={p.x} disabled={disabled} onCommit={n=>move(p.id,n,p.y)}/></td><td><NumericField label={`Y ${p.id}`} onValidityChange={reportNumeric(`Y ${p.id}`)} value={p.y} disabled={disabled} onCommit={n=>move(p.id,p.x,n)}/></td></tr>)}</tbody></table>
   <fieldset disabled={disabled} style={square}><legend><TechIcon/>Ограничения</legend><ul style={{paddingLeft:18}}>{sketch.constraints.map(c=><li key={c.id} data-sketch-constraint-id={c.id} style={{marginBottom:5}}>
-    {redundant.has(c.id) && <strong title="Остальные ограничения уже задают это условие">Избыточное · </strong>}
+    {conflictingIds.has(c.id) && <strong data-sketch-conflict-row={c.id}>Конфликт · </strong>}
+    {!conflictingIds.has(c.id) && redundant.has(c.id) && <strong title="Остальные ограничения уже задают это условие">Избыточное · </strong>}
     <TechIcon kind={c.kind}/>{names[c.kind]}: {c.kind==='fixed'?c.pointId:c.kind==='tangent'?`${c.center} ⟂ ${c.point} → ${c.other}`:c.kind==='equal-length'||c.kind==='angle'?`${c.a} → ${c.b} = ${c.c} → ${c.d}`:`${c.a} → ${c.b}`} {'value' in c&&<NumericField key={`${c.id}-${resetKey}`} label={`Значение ${c.id}`} onValidityChange={reportNumeric(`value ${c.id}`)} value={c.value} disabled={disabled} onCommit={value=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,value}:row)})}/>} {c.kind==='fixed'&&<><NumericField key={`x-${c.id}-${resetKey}`} label={`X фиксации ${c.id}`} onValidityChange={reportNumeric(`fixedX ${c.id}`)} value={c.x} onCommit={x=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,x}:row)})}/><NumericField key={`y-${c.id}-${resetKey}`} label={`Y фиксации ${c.id}`} onValidityChange={reportNumeric(`fixedY ${c.id}`)} value={c.y} onCommit={y=>attempt({...sketch,constraints:sketch.constraints.map(row=>row.id===c.id?{...c,y}:row)})}/></>} <button type="button" style={square} aria-label={`Удалить ограничение ${c.id}`} onClick={()=>attempt({...sketch,constraints:sketch.constraints.filter(row=>row.id!==c.id)})}>Удалить</button></li>)}</ul>
    <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}><label><TechIcon/>Тип ограничения <select aria-label="Тип ограничения" style={square} value={kind} onChange={e=>setKind(e.target.value as SketchConstraint['kind'])}>{Object.entries(names).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label><label><TechIcon/>{kind==='tangent'?'Центр дуги':'Первая точка'} <select aria-label={kind==='tangent'?'Центр дуги':'Первая точка'} style={square} value={a} onChange={e=>setA(e.target.value)}>{sketch.points.map(p=><option key={p.id}>{p.id}</option>)}</select></label>{kind!=='fixed'&&<label><TechIcon/>{kind==='tangent'?'Точка касания':'Вторая точка'} <select aria-label={kind==='tangent'?'Точка касания':'Вторая точка'} style={square} value={b} onChange={e=>setB(e.target.value)}>{sketch.points.map(p=><option key={p.id}>{p.id}</option>)}</select></label>}
    {(kind==='dx'||kind==='dy'||kind==='distance'||kind==='angle')&&<label><TechIcon/>{kind==='angle'?'Угол, градусы':kind==='distance'?'Длина, мм':'Знаковое расстояние, мм'} <input type="number" step="any" aria-label="Значение ограничения" min={kind==='distance'?.00001:undefined} style={{...square,width:90}} value={value} onChange={e=>setValue(e.target.value)}/></label>}
