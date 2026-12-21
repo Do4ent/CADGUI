@@ -538,6 +538,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Pick a cylinder in 3D or by diameter. Schema 40 stores the numeric axis without a live link to the face. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 329 hosted browser tests passed. Merged as `9698b5f7a6924f354fc716090479bf7b8f82b79c` with the verified tree.
 
+## P1-07 · Locked coaxial assembly mate
+
+- [Main CI after #151](https://github.com/Do4ent/CADGUI/actions/runs/50851415850) passed.
+- [PR #152](https://github.com/Do4ent/CADGUI/pull/152) at `6b5fcea2a6a46ed0e17edb3d239355b60cf89168` on `feat/coax-stage` against `9698b5f`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/50859568600).
+- Reviewed 3cde132 and 0605bfd. Production build, 117 local suites and six distinct Chromium assembly cases passed.
+- Schema 41 records a locked coaxial pose. Both axes can be selected in 3D or by diameter. Source edits do not rebind the faces. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50851415850). Continue P1-07 with coaxial alignment of two cylindrical faces.
+Check #152 CI and exact base and head before merging. Verify the merged tree.
