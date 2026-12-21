@@ -5,7 +5,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
-import {drivenLocalPose,hingeAssemblyMateFromPoses,type HingeAssemblyMate,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,type AssemblyMate,type MateParameter} from './assemblyMates';
+import {drivenLocalPose,hingeAssemblyMateFromPoses,type HingeAssemblyMate,type HingeAxis,validHingeAxis,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,type AssemblyMate,type MateParameter} from './assemblyMates';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterField} from '../components/dialog/ParameterField';
 import {TechnicalIcon} from '../components/icons/TechnicalIcon';
@@ -28,10 +28,14 @@ export function fixedMateCandidates(
 
 const format = (n:number) => (Number(n.toFixed(4)) || 0).toLocaleString('ru-RU',{maximumFractionDigits:4});
 
+export function formatHingeAxis(axis:HingeAxis): string {
+ return typeof axis==='string'?axis:`(${axis.map(value=>String(value).replace('.', ',')).join('; ')})`;
+}
+
 export function HingePreview({mate}:{mate:HingeAssemblyMate}) {
  const {offset} = drivenLocalPose(mate);
  return <div role="status" data-hinge-preview="" style={{border:'1px solid currentColor',padding:8}}>
-  <strong>Положение ведомого в системе ведущего после поворота вокруг {mate.hingeAxis}</strong>
+  <strong>Положение ведомого в системе ведущего после поворота вокруг {formatHingeAxis(mate.hingeAxis)}</strong>
   <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
    {offset.toArray().map((v,i)=><span key={i}>{'XYZ'[i]} = {format(v)} мм</span>)}
   </div>
@@ -90,7 +94,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [followerId,setFollowerId]=useState('');
  const [kind,setKind]=useState<'fixed'|'planar'|MateParameter['kind']>('fixed');
  const [value,setValue]=useState('');
- const [hingeAxis,setHingeAxis]=useState<NonNullable<MateParameter['axis']>>('Z');
+ const [axisInput,setAxisInput]=useState(()=>hingeAxisInput());
  const [pivotValues,setPivotValues]=useState<HingePivotValues>(['0','0','0']);
  const [error,setError]=useState('');
  const [leaderFace,setLeaderFace]=useState<FaceSelection>();
@@ -131,6 +135,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const followerCatalog=usePlanarFaces(kind==='planar'?followerBody?.brep:undefined,inspectPlanarFaces);
  const target=kind==='fixed'||kind==='planar' ? undefined : parseMateParameter(kind,value);
  const pivot=kind==='hinge'?parseHingePivot(pivotValues):undefined;
+ const hingeAxis=kind==='hinge'?parseHingeAxis(axisInput):undefined;
  const faceValue=(selection:FaceSelection|undefined,body:ExactBody|undefined)=>(
   selection&&body&&selection.sourceBodyId===body.id&&selection.brep===body.brep ? selection.index : ''
  );
@@ -155,7 +160,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  useLayoutEffect(()=>()=>onFaceHighlights([]),[onFaceHighlights]);
  const selectedFaces = leaderCatalog.faces?.some(face=>String(face.faceIndex)===leaderIndex) &&
   followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex);
- const canConfirm=!busy&&followerValid&&(kind==='planar'?selectedFaces:kind==='fixed'||target!==undefined&&(kind!=='hinge'||pivot!==undefined));
+ const canConfirm=!busy&&followerValid&&(kind==='planar'?selectedFaces:kind==='fixed'||target!==undefined&&(kind!=='hinge'||hingeAxis!==undefined&&pivot!==undefined));
  const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':mateParameterDetails[kind].title;
  const close=()=>{pending.current?.abort();onClose();};
  const endPick=()=>{
@@ -250,24 +255,17 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    <PlanarFaceField label="Ведущая грань" value={leaderIndex} catalog={leaderCatalog} disabled={busy} onSelect={index=>setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index})} onPick={button=>beginPick('leader',button)} pickLabel="Выбрать ведущую грань в 3D"/>
    <PlanarFaceField label="Ведомая грань" value={followerIndex} catalog={followerCatalog} disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})} onPick={button=>beginPick('follower',button)} pickLabel="Выбрать ведомую грань в 3D"/>
   </>}
-  {kind==='hinge'&&<label><span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>Ось шарнира <select aria-label="Ось шарнира" value={hingeAxis} onChange={event=>{
-   const axis=event.target.value;
-   if(axis==='X'||axis==='Y'||axis==='Z'){setHingeAxis(axis);setError('');}
-  }}>
-   <option value="X">X</option>
-   <option value="Y">Y</option>
-   <option value="Z">Z</option>
-  </select></label>}
+  {kind==='hinge'&&<HingeAxisFields input={axisInput} onChange={input=>{setAxisInput(input);setError('');}}/>}
   {kind==='hinge'&&<HingePivotFields values={pivotValues} onChange={values=>{setPivotValues(values);setError('');}}/>}
   {kind!=='fixed'&&kind!=='planar'&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
-  {kind==='hinge'&&leader&&follower&&target!==undefined&&pivot&&
+  {kind==='hinge'&&leader&&follower&&target!==undefined&&hingeAxis&&pivot&&
    <HingePreview mate={hingeAssemblyMateFromPoses(world,leader.id,follower.id,target,hingeAxis,pivot)}/>}
   {kind==='fixed'&&leader&&follower&&<FixedOffset world={world} leader={leader.id} follower={follower.id}/>}
   {kind==='fixed'&&<p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>}
   {kind==='angular'&&<p>Угол задаётся от оси +X ведущего до проекции оси +X ведомого на плоскость XY ведущего. Положение, наклон и крен ведомого сохраняются относительно ведущего.</p>}
   {kind==='planar'&&<p>Плоскости совмещаются, а внешние нормали направляются навстречу друг другу.</p>}
   {kind==='distance'&&<p>Расстояние измеряется между началами координат вхождений. Сопряжение сохраняет направление и относительный поворот. Для совпадающих начал используется ось +X ведущего вхождения.</p>}
-  {kind==='hinge'&&<p>Текущее положение ведомого соответствует углу 0°. Ось шарнира проходит через заданную точку параллельно выбранной оси ведущего вхождения.</p>}
+  {kind==='hinge'&&<p>Текущее положение ведомого соответствует углу 0°. Точка и направление оси шарнира заданы в системе ведущего вхождения.</p>}
   {error&&<p role="alert">{error}</p>}
  </Dialog>
  {pickSide&&<aside className="bc-dialog assembly-face-pick" aria-label="Выбор грани в 3D">
@@ -320,6 +318,53 @@ export function MateParameterField({kind,value,onChange}:{kind:MateParameter['ki
  const details = mateParameterDetails[kind];
  return <ParameterField label={details.label} icon={details.icon} value={value} onChange={onChange}
   error={value ? validateNumber(value.replace(',', '.'),details) : undefined}/>;
+}
+
+type HingeAxisValues = [string,string,string];
+type HingeAxisInput = {mode: 'X'|'Y'|'Z'|'custom'; values:HingeAxisValues};
+
+export function hingeAxisInput(axis:HingeAxis='Z'): HingeAxisInput {
+ if(typeof axis==='string')return {mode:axis,values:['0','0','1']};
+ const [x,y,z]=axis;
+ return {mode:'custom',values:[String(x),String(y),String(z)]};
+}
+
+const hingeAxisRules = {min:-MAX_HINGE_AXIS_COMPONENT,max:MAX_HINGE_AXIS_COMPONENT};
+
+function hingeAxisComponentError(value:string) {
+ return validateNumber(value.replace(',', '.'),hingeAxisRules);
+}
+
+export function parseHingeAxis({mode,values}:HingeAxisInput): HingeAxis|undefined {
+ if(mode!=='custom')return mode;
+ if(values.some(hingeAxisComponentError))return undefined;
+ const direction=values.map(value=>Number(value.replace(',', '.')));
+ return validHingeAxis(direction)?direction:undefined;
+}
+
+export function HingeAxisFields({input,onChange}:{input:HingeAxisInput;onChange:(input:HingeAxisInput)=>void}) {
+ const {mode,values}=input;
+ const zeroDirection=mode==='custom'&&!values.some(hingeAxisComponentError)&&parseHingeAxis(input)===undefined;
+ return <>
+  <label><span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>Ось шарнира <select aria-label="Ось шарнира" value={mode} onChange={event=>{
+   const mode=event.target.value;
+   if(mode==='X'||mode==='Y'||mode==='Z'||mode==='custom')onChange({...input,mode});
+  }}>
+   <option value="X">X</option>
+   <option value="Y">Y</option>
+   <option value="Z">Z</option>
+   <option value="custom">Произвольное направление</option>
+  </select></label>
+  {mode==='custom'&&<div role="group" aria-label="Направление оси в системе координат ведущего">
+   {values.map((value,index)=><ParameterField key={index} label={`Направление ${'XYZ'[index]}`} icon="direction"
+    value={value} error={hingeAxisComponentError(value)} onChange={value=>{
+     const next:HingeAxisValues=[...values];
+     next[index]=value;
+     onChange({...input,values:next});
+    }}/>)}
+   {zeroDirection&&<p role="alert">Задайте ненулевое направление оси.</p>}
+  </div>}
+ </>;
 }
 
 export type HingePivotValues = [string,string,string];

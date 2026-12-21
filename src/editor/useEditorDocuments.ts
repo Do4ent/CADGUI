@@ -212,6 +212,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   const changed = parameter.kind === 'angular' && 'angle' in mate ? {...mate,angle:parameter.value}
     : parameter.kind === 'hinge' && 'hingeAngle' in mate ? {
        ...mate,hingeAngle:parameter.value,
+       ...(parameter.axis === undefined ? {} : {hingeAxis:structuredClone(parameter.axis)}),
        ...(parameter.pivot === undefined ? {} : {hingePivot:structuredClone(parameter.pivot)}),
       }
     : parameter.kind === 'distance' && 'distance' in mate ? {...mate,distance:parameter.value} : undefined;

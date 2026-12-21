@@ -9,7 +9,8 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 const {Vector3, Quaternion} = require('three');
 const {detachAssemblyInstance, resolveAssemblyHierarchy} = require('./assemblyHierarchy.ts');
 const {
-  drivenLocalPose, fixedAssemblyMateFromPoses, hingeAssemblyMateFromPoses, resolveAssemblyPoses, validateAssemblyMates,
+  drivenLocalPose, fixedAssemblyMateFromPoses, hingeAssemblyMateFromPoses, resolveAssemblyPoses, validHingeAxis,
+  validateAssemblyMates,
 } = require('./assemblyMates.ts');
 
 const placement = (id, position, rotation = [0, 0, 0]) => ({id, position, rotation});
@@ -92,6 +93,38 @@ assert.deepEqual(pivotedMate, pivotedSnapshot);
 samePose(resolveAssemblyPoses(source, [{...defaultMate, hingePivot: [0, 0, 0]}]).get('follower'),
   resolveAssemblyPoses(source, [defaultMate]).get('follower'));
 assert.deepEqual(validateAssemblyMates([{...defaultMate, hingePivot: [1e6, -1e6, 0]}])[0].hingePivot, [1e6, -1e6, 0]);
+
+const customAxis = [2, 2, 0];
+const customMate = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 90, customAxis, [1, 2, 3]);
+const customSnapshot = structuredClone(customMate);
+const [validatedCustomMate] = validateAssemblyMates([customMate]);
+assert.deepEqual(validatedCustomMate, customSnapshot);
+assert.notEqual(validatedCustomMate.hingeAxis, customMate.hingeAxis);
+customAxis[0] = 99;
+const customPose = resolveAssemblyPoses(source, [customMate]).get('follower');
+const diagonal = Math.SQRT1_2;
+near(customPose.position, [7 + diagonal, 22 + diagonal, 33]);
+near(forward(customPose), [-diagonal, -diagonal, 0]);
+for (const axis of [[1e6, 1e6, 0], [Number.MIN_VALUE, Number.MIN_VALUE, 0]]) {
+  assert.ok(validHingeAxis(axis));
+  samePose(resolveAssemblyPoses(source, [{...customMate, hingeAxis: axis}]).get('follower'), customPose);
+}
+const reversed = resolveAssemblyPoses(source, [{...customMate, hingeAxis: [-2, -2, 0], hingeAngle: -90}]);
+samePose(reversed.get('follower'), customPose);
+samePose(resolveAssemblyPoses(source, [{...customMate, hingeAngle: 0}]).get('follower'), free.get('follower'));
+assert.deepEqual(customMate, customSnapshot);
+samePose(resolveAssemblyPoses(source, [{...defaultMate, hingeAxis: [Number.MIN_VALUE, 0, 0]}]).get('follower'),
+  resolveAssemblyPoses(source, [{...defaultMate, hingeAxis: 'X'}]).get('follower'));
+for (const axis of [
+  null, {}, 'Custom', new Float64Array([1, 0, 0]), [1, 0], [1, 0, 0, 0], [, 1, 0], ['1', 0, 0],
+  [0, -0, 0], [NaN, 1, 0], [1, Infinity, 0], [0, 0, -1e6 - 1],
+]) {
+  const malformed = {...defaultMate, hingeAxis: axis};
+  assert.equal(validHingeAxis(axis), false);
+  assert.throws(() => validateAssemblyMates([malformed]), /шарнирное/);
+  assert.throws(() => resolveAssemblyPoses(source, [malformed]), /шарнирное/);
+  assert.throws(() => hingeAssemblyMateFromPoses(free, 'leader', 'follower', 0, axis), /шарнирное/);
+}
 for (const malformedPivot of [
   undefined, null, {}, [0, 0], [0, 0, 0, 0], [, 0, 0], ['0', 0, 0], [NaN, 0, 0], [0, Infinity, 0], [0, 0, -1e6 - 1],
 ]) {
@@ -130,10 +163,13 @@ const driven = resolveAssemblyHierarchy(instances, groups, [descendant, {...hing
 near(driven.get('follower').position, [29, 55, 30]);
 near(driven.get('descendant').position, [29, 56, 30]);
 
-for (const solved of [originDriven, driven]) {
+const customDriven = resolveAssemblyHierarchy(instances, groups, [descendant, {
+  ...hinge, hingeAxis: [2, -3, 4], hingePivot: [2, 3, 0],
+}]).world;
+for (const solved of [originDriven, driven, customDriven]) {
   const materialized = detachAssemblyInstance(instances[1], solved);
   const detached = resolveAssemblyHierarchy([instances[0], materialized, instances[2]], groups, [descendant]).world;
   samePose(detached.get('follower'), solved.get('follower'));
   samePose(detached.get('descendant'), solved.get('descendant'));
 }
-console.log('PASS driven hinges, local axes and pivots, signed rotation, validation, hierarchy and detach');
+console.log('PASS driven hinges, principal and custom local axes, pivots, signed rotation, validation, hierarchy and detach');

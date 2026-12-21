@@ -89,3 +89,12 @@ def test_shifted_leader_pivot(comparison):
     native = comparison['nativeHinge']['shifted']
     assert native['position'] == pytest.approx(translation(reference), abs=1e-7)
     assert native['quaternion'] == pytest.approx([0, 0, -math.sin(0.3), math.cos(0.3)], abs=1e-7)
+
+
+def test_oblique_hinge_axis(comparison):
+    reference = solved(comparison, 'oblique', 0)[2]
+    assert reference['rotation'] == pytest.approx([0, 0.3, 0.4], abs=1e-7)
+    native = comparison['nativeHinge']['oblique']
+    assert native['position'] == pytest.approx(translation(reference), abs=1e-7)
+    assert native['quaternion'] == pytest.approx(
+        [0, 0.6 * math.sin(0.25), 0.8 * math.sin(0.25), math.cos(0.25)], abs=1e-7)

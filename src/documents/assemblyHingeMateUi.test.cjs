@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 require.extensions['.css'] = () => {};
 
-const {HingePivotFields,HingePreview,MateParameterField,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
+const {hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
 const {AssemblyInstancesPanel} = require('./AssemblyInstancesPanel.tsx');
 const noop = () => {};
 
@@ -50,27 +50,67 @@ assert.match(pivotFields, /aria-invalid="false"[^>]*value="0,25"/);
 assert.match(pivotFields, /aria-invalid="true"[^>]*value="1000001"/);
 assert.match(pivotFields, /Значение должно быть не больше 1000000/);
 
+assert.equal(parseHingeAxis(hingeAxisInput()), 'Z');
+assert.equal(parseHingeAxis(hingeAxisInput('X')), 'X');
+assert.deepEqual(hingeAxisInput([-3,0.25,6]), {mode:'custom',values:['-3','0.25','6']});
+assert.deepEqual(parseHingeAxis({mode:'custom',values:[' -1e6 ', '0,25', '2']}), [-1000000,0.25,2]);
+assert.equal(parseHingeAxis({mode:'custom',values:['0', '-0', '0,0']}), undefined);
+for (const text of ['1000000.1', '-1000000.1', '2,5x', '1e999', 'Infinity', '0x10', '']) {
+  assert.equal(parseHingeAxis({mode:'custom',values:['1',text,'0']}), undefined);
+}
+
+const principalAxisFields = renderToStaticMarkup(createElement(HingeAxisFields,{
+  input:hingeAxisInput('X'),onChange:noop,
+}));
+assert.match(principalAxisFields, /<option value="X" selected="">X/);
+assert.match(principalAxisFields, /<option value="custom">Произвольное направление/);
+assert.doesNotMatch(principalAxisFields, /Направление X/);
+
+const directionFields = renderToStaticMarkup(createElement(HingeAxisFields,{
+  input:{mode:'custom',values:['0','0,25','1000001']},onChange:noop,
+}));
+for (const axis of ['X','Y','Z']) {
+  assert.match(directionFields, new RegExp(`<label[^>]*>.*?</span>Направление ${axis}</label>`));
+}
+assert.match(directionFields, /aria-invalid="false"[^>]*value="0,25"/);
+assert.match(directionFields, /aria-invalid="true"[^>]*value="1000001"/);
+assert.match(directionFields, /Значение должно быть не больше 1000000/);
+assert.doesNotMatch(directionFields, /Задайте ненулевое направление оси/);
+
+const zeroDirectionFields = renderToStaticMarkup(createElement(HingeAxisFields,{
+  input:hingeAxisInput([0,0,0]),onChange:noop,
+}));
+assert.match(zeroDirectionFields, /role="alert">Задайте ненулевое направление оси/);
+
 const leader = {id:'leader', sourceBodyId:'part', name:'Ведущее', position:[0,0,0], rotation:[0,0,0]};
 const follower = {...leader,id:'follower',name:'Ведомое',position:[10,0,0]};
 const instances = [leader,follower];
-const markup = renderToStaticMarkup(createElement(AssemblyInstancesPanel,{
+const occurrenceMarkup = hingeAxis => renderToStaticMarkup(createElement(AssemblyInstancesPanel,{
   instances, displayInstances:instances, groups:[], paths:new Map(), world:new Map(),
   bodies:[{id:'part',name:'Деталь'}], canCreateMate:true,
   mates:[{
     leaderId:leader.id, followerId:follower.id, translation:follower.position,
-    quaternion:[0,0,0,1], hingeAngle:-90, hingeAxis:'Y',
+    quaternion:[0,0,0,1], hingeAngle:-90, hingeAxis,
   }],
   onCreateMate:noop,onDetach:noop,onEditParameter:noop,onChange:noop,onGroupsChange:noop,
 }));
+const markup = occurrenceMarkup('Y');
 assert.match(markup, /Шарнир · ось Y · -90 ° · Ведущее/);
 assert.match(markup, />Изменить угол шарнира<\/button>/);
-const preview = renderToStaticMarkup(createElement(HingePreview,{
+assert.match(occurrenceMarkup([-3,0.25,6]), /Шарнир · ось \(-3; 0,25; 6\) · -90 ° · Ведущее/);
+const previewMarkup = hingeAxis => renderToStaticMarkup(createElement(HingePreview,{
   mate:{
     leaderId:leader.id, followerId:follower.id, translation:follower.position,
-    quaternion:[0,0,0,1], hingeAngle:90, hingeAxis:'Z', hingePivot:[4,1,0],
+    quaternion:[0,0,0,1], hingeAngle:90, hingeAxis, hingePivot:[4,1,0],
   },
 }));
+const preview = previewMarkup('Z');
 assert.match(preview, />X = 5 мм</);
 assert.match(preview, />Y = 7 мм</);
 assert.match(preview, />Z = 0 мм</);
-console.log('PASS hinge angle and pivot validation, preview and occurrence row');
+const customPreview = previewMarkup([1,1,0]);
+assert.match(customPreview, /вокруг \(1; 1; 0\)/);
+assert.match(customPreview, />X = 6,5 мм</);
+assert.match(customPreview, />Y = 3,5 мм</);
+assert.match(customPreview, />Z = -4,9497 мм</);
+console.log('PASS hinge angle, pivot and direction validation, preview and occurrence row');

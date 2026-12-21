@@ -52,7 +52,7 @@ def inspect(page, body_id):
 
 
 def model(document):
-    assert document['schemaVersion'] == 39
+    assert document['schemaVersion'] == 40
     state = document['sketchModel']
     assert state['version'] == 1
     assert state['units'] == 'mm'
