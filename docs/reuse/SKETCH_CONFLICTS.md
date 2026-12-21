@@ -1,0 +1,41 @@
+# Sketch constraint diagnostics
+
+After an edit fails, **Конфликт ограничений** lists the supporting constraints
+in document order. **Конфликт** marks the rows that already exist in the
+accepted sketch. A proposed new row appears only in the error. Correct the
+input or choose **Отменить неудачное изменение** to clear the rejected draft.
+
+## Supported explanations
+
+| Rejected change | Evidence |
+| --- | --- |
+| A line has an X offset of 5 mm and a proposed length of 4 mm | The X offset and length. No Y value is needed. |
+| X and Y offsets of 3 and 4 mm with a length of 6 mm | Both coordinate paths and the length. The implied length is 5 mm. |
+| A 2 mm line must equal a 3 mm line | Both driving lengths and the equality links connecting them. |
+| A triangle has side lengths 2, 3 and 6 mm | The driving bounds and any equality links proving the triangle inequality fails. |
+| Directed rotations of 90°, 90° and 0° return to the first direction | The cycle sums to 180° instead of a whole turn. Reversing endpoints changes the orientation. |
+| A line meets the radius at a prescribed angle of 45° with tangency | The angle and tangent relation. Tangency permits either perpendicular direction. |
+
+## Implementation and limits
+
+The existing solver remains responsible for accepting or rejecting edits.
+Diagnostics run only on rejected drafts. Direct contradictions take priority,
+followed by length and angular chains, then projection checks. No additional
+nonlinear solves or saved-document changes are required.
+
+- Coordinate paths reuse the linear constraint forest. Each contributing
+  equation adds its allowed coordinate error. The two coordinate errors
+  combine by Euclidean norm.
+- The existing Graphlib dependency finds shortest paths in the undirected
+  equality graph. Each path expands the driving interval by the solver
+  tolerance per link. Triangle checks compare a lower bound with the sum of
+  the two other upper bounds.
+- Directed angle cycles use a spanning forest and signed rotations. A second
+  pass uses a half-turn period for paths containing tangent relations.
+  Numerical tolerances accumulate only on the cycle.
+
+This is a set of sufficient tests. It can miss coupled nonlinear failures,
+implicit arc relations and conflicts outside the selected cycles. Evidence
+may cover multiple contradictions. The UI makes no claim of a globally
+minimal set. The existing solver message remains available when no supported
+explanation is found. PlaneGCS remains a separate [comparison](../../tests/planegcs/README.md).

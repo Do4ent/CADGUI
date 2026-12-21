@@ -67,7 +67,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Schema 36 stores exact tube parameters with BREP. [Single bends and concentric reducers](reuse/TUBES.md) support editing and open reducer skin export. Multi-bend routes and general surface editing remain open.
 - Editable DXF exchange covers planar circles and arcs, straight dimensions and plain text grids. Compatible export retains static graphics. Native BOM links stay on their original sheet.
 - Fixed mates preview translation and relative orientation in the leader frame. The [Ansatz comparison](../tests/ansatz/README.md) exercises rigid poses, driven hinges, loops and conflicts in a browser worker. The application retains the native placement resolver.
-- Linear sketch edits identify conflicting and redundant constraints. The [PlaneGCS worker comparison](../tests/planegcs/README.md) covers native document reopen, directed angles, fixed-arc tangency, equal lengths and movable arc radii. The editor identifies direct distance and angle conflicts. General nonlinear conflict isolation remains open.
+- Linear sketch edits identify conflicting and redundant constraints. The [PlaneGCS worker comparison](../tests/planegcs/README.md) covers native document reopen, directed angles, fixed-arc tangency, equal lengths and movable arc radii. The editor identifies direct dimension conflicts and [contradictions involving projected lengths, equality chains, triangles, angle cycles and tangency](reuse/SKETCH_CONFLICTS.md). General nonlinear conflict isolation remains open.
 - Sketch UI, assembly relations UI, drawing layouts/annotations UI, sheet metal and tube workflow scaffolds.
 - Exit: every enabled command has a working interaction or is clearly marked unavailable.
 
