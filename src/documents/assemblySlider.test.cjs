@@ -9,7 +9,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 
 const {
   drivenLocalPose, fixedAssemblyMateFromPoses, resolveAssemblyPoses,
-  sliderAssemblyMateFromPoses, validateAssemblyMates,
+  reverseSliderAxis, sliderAssemblyMateFromPoses, validateAssemblyMates,
 } = require('./assemblyMates.ts');
 
 const placements = [
@@ -97,5 +97,27 @@ test('runtime and native validation reject malformed and mixed slider fields', (
   ]) {
     assert.throws(() => validateAssemblyMates([malformed]), /сопряжени/);
     assert.throws(() => resolveAssemblyPoses(placements, [malformed]), /сопряжени/);
+  }
+});
+
+test('reversing a slider copies its axis and preserves travel, limits and relative rotation', () => {
+  for (const [source, expected] of [
+    ['X', [-1, 0, 0]], ['Y', [0, -1, 0]], ['Z', [0, 0, -1]],
+    [Object.freeze([3, -4, 0]), [-3, 4, 0]],
+    [Object.freeze([0, Number.MIN_VALUE, 0]), [0, -Number.MIN_VALUE, 0]],
+  ]) {
+    const forward = slider(-2, source, [-2, 5]);
+    const axis = reverseSliderAxis(source);
+    assert.deepEqual(axis, expected);
+    assert.deepEqual(reverseSliderAxis(source), expected);
+    const reversed = JSON.parse(JSON.stringify(slider(-2, axis, [-2, 5])));
+    assert.deepEqual(reversed, {...forward, sliderAxis: expected});
+    const position = mate => resolveAssemblyPoses(placements, [mate]).get('follower').position;
+    near(position(reversed), position({...forward, sliderOffset: 2}));
+    near(position({...reversed, sliderOffset: 0}), placements[1].position);
+    near(position({...reversed, sliderAxis: reverseSliderAxis(axis)}), position(forward));
+  }
+  for (const axis of ['A', [0, 0, 0], [1, NaN, 0], [0, 0, Infinity], [1e6 + 1, 0, 0]]) {
+    assert.throws(() => reverseSliderAxis(axis), /направление ползуна/);
   }
 });
