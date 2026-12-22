@@ -1,4 +1,4 @@
-import {hingeAssemblyMateFromPoses, resolveAssemblyPoses, type AssemblyPlacement} from '../../src/documents/assemblyMates';
+import {sliderAssemblyMateFromPoses, hingeAssemblyMateFromPoses, resolveAssemblyPoses, type AssemblyPlacement} from '../../src/documents/assemblyMates';
 import type {AnsatzModel, Constraint, Entity, SolveEnvelope, Vec3} from 'ansatz-wasm/types/ansatz';
 
 function vector(x = 0, y = 0, z = 0): Vec3 {
@@ -86,7 +86,15 @@ export function runJoints(solve: (model: unknown) => SolveEnvelope) {
     constraints: [fixed, revolute(2, 1, 2, vector(3,-2,1), vector(1,0,1), 0.5, vector(0,0.6,0.8))],
   });
 
-  const results = {oblique, free, driven, repeated, zero, shifted, loop, conflict};
+  const direction = vector(0,0.6,0.8);
+  const slider = report('oblique slider', {
+    entities: [rigid(1,0,0,0),rigid(2,2,-2,0)],
+    constraints: [fixed, {id:2,kind:{
+      type:'prismatic',a:1,b:2,a_axis:{origin:vector(2,-2,0),direction},
+      b_axis:{origin:vector(),direction},a_ref:vector(1),b_ref:vector(1),roll:0,drive:-5,
+    }}],
+  });
+  const results = {slider, oblique, free, driven, repeated, zero, shifted, loop, conflict};
   return Object.fromEntries(Object.entries(results).map(([name, {outcome, diagnostics, entities}]) => [
     name,
     {
@@ -120,5 +128,8 @@ export function nativeHinge() {
   const obliqueMate = hingeAssemblyMateFromPoses(resolveAssemblyPoses(shiftedPlacements, []),
     'ground','arm', 0.5 * 180 / Math.PI, [0,3,4], [3,-2,1]);
   const oblique = resolveAssemblyPoses(shiftedPlacements, [obliqueMate]).get('arm')!;
-  return {oblique, driven:pose(0.4), repeated:pose(0.4), zero:pose(0), shifted};
+  const rail=sliderAssemblyMateFromPoses(resolveAssemblyPoses(shiftedPlacements, []),
+    'ground','arm',-5,[0,3,4],[-5,10]);
+  const slider=resolveAssemblyPoses(shiftedPlacements,[rail]).get('arm')!;
+  return {slider, oblique, driven:pose(0.4), repeated:pose(0.4), zero:pose(0), shifted};
 }

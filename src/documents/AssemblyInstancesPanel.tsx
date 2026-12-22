@@ -1,15 +1,19 @@
 import {useEffect, useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {ExactBody,Vec3} from '../kernel/types';
-import type {AssemblyMate,AssemblyWorldPose,CoaxialAssemblyMate,HingeAssemblyMate,MateParameter} from './assemblyMates';
+import type {AssemblyMate,AssemblyWorldPose,CoaxialAssemblyMate,HingeAssemblyMate,MateParameter,SliderAssemblyMate} from './assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
 import {rebaseAssemblyPose,type AssemblyGroup} from './assemblyHierarchy';
-import {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter,type HingePivotValues} from './AssemblyFixedMateDialog';
+import {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter,SliderPreview,type HingePivotValues} from './AssemblyFixedMateDialog';
 import {AssemblyGroupsEditor,AssemblyParentField,AssemblyPoseFields} from './AssemblyGroupsEditor';
 import {AssemblyBomDialog} from './AssemblyBomDialog';
 
 function isHinge(mate: AssemblyMate): mate is HingeAssemblyMate {
  return 'hingeAngle' in mate && 'hingeAxis' in mate;
+}
+
+function isSlider(mate: AssemblyMate): mate is SliderAssemblyMate {
+ return 'sliderAxis' in mate && 'sliderOffset' in mate;
 }
 
 function isDrivenCoaxial(mate: AssemblyMate): mate is CoaxialAssemblyMate & Required<Pick<CoaxialAssemblyMate,'coaxialAxis'|'axialOffset'>> {
@@ -44,17 +48,20 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   axisInput:ReturnType<typeof hingeAxisInput>; pivotValues:HingePivotValues;
  }|null>(null);
  const targetValue=editingParameter?parseMateParameter(editingParameter.kind,editingParameter.value):undefined;
- const targetPivot=editingParameter?.kind==='hinge'?parseHingePivot(editingParameter.pivotValues):undefined;
- const targetAxis=editingParameter?.kind==='hinge'?parseHingeAxis(editingParameter.axisInput):undefined;
+ const editingHinge=editingParameter?.kind==='hinge';
+ const editingSlider=editingParameter?.kind==='slider';
+ const editingAxis=editingHinge||editingSlider;
+ const editingAxialLimits=editingParameter?.kind==='coaxial'||editingSlider;
+ const targetPivot=editingHinge?parseHingePivot(editingParameter.pivotValues):undefined;
+ const targetAxis=editingAxis?parseHingeAxis(editingParameter.axisInput):undefined;
  const coaxialAngleInput=editingParameter?.coaxialAngleInput;
  const targetCoaxialAngle=coaxialAngleInput===undefined?undefined:parseCoaxialAngle(coaxialAngleInput);
- const targetAxialLimits=editingParameter?.kind==='coaxial'?parseCoaxialLimits(editingParameter.axialLimitsInput,targetValue):null;
- const editingHinge=editingParameter?.kind==='hinge';
+ const targetAxialLimits=editingAxialLimits?parseCoaxialLimits(editingParameter.axialLimitsInput,targetValue):null;
  const hasRotation=editingHinge||coaxialAngleInput!==undefined;
  const targetRotationAngle=editingHinge?targetValue:targetCoaxialAngle;
  const targetAngularLimits=editingParameter&&hasRotation
   ?parseCoaxialAngularLimits(editingParameter.angularLimitsInput,targetRotationAngle):null;
- const canEditParameter=targetValue!==undefined&&(!editingHinge||targetAxis!==undefined&&targetPivot!==undefined)
+ const canEditParameter=targetValue!==undefined&&(!editingAxis||targetAxis!==undefined)&&(!editingHinge||targetPivot!==undefined)
   &&(coaxialAngleInput===undefined||targetCoaxialAngle!==undefined)&&targetAxialLimits!==undefined&&targetAngularLimits!==undefined;
  const followers=new Map(mates.map(mate=>[mate.followerId,mate]));
  const editedMate=editingParameter?followers.get(editingParameter.id):undefined;
@@ -63,6 +70,11 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   const {angularLimits:previousAngularLimits,...mate}=editedMate;
   hingePreview={...mate,hingeAngle:targetValue,hingeAxis:targetAxis,hingePivot:targetPivot,
    ...(targetAngularLimits?{angularLimits:targetAngularLimits}:{})};
+ }
+ let sliderPreview:SliderAssemblyMate|undefined;
+ if(editedMate&&isSlider(editedMate)&&canEditParameter&&targetValue!==undefined&&targetAxis){
+  const {axialLimits:previousAxialLimits,...mate}=editedMate;
+  sliderPreview={...mate,sliderAxis:targetAxis,sliderOffset:targetValue,...(targetAxialLimits?{axialLimits:targetAxialLimits}:{})};
  }
  let coaxialPreview:CoaxialAssemblyMate|undefined;
  if(editedMate&&isDrivenCoaxial(editedMate)&&canEditParameter&&targetValue!==undefined){
@@ -108,6 +120,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   <ul>{displayInstances.map(instance=>{
    const mate=followers.get(instance.id);
    const parameter:MateParameter|undefined=mate&&(isHinge(mate) ? {kind:'hinge',value:mate.hingeAngle,axis:mate.hingeAxis,pivot:mate.hingePivot,angularLimits:mate.angularLimits}
+     : isSlider(mate) ? {kind:'slider',value:mate.sliderOffset,axis:mate.sliderAxis,axialLimits:mate.axialLimits}
      : 'angle' in mate ? {kind:'angular',value:mate.angle}
      : 'distance' in mate ? {kind:'distance',value:mate.distance}
      : isDrivenCoaxial(mate) ? {kind:'coaxial',value:mate.axialOffset,coaxialAngle:mate.coaxialPivot&&mate.coaxialAngle,
@@ -154,6 +167,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    if(!canEditParameter||targetValue===undefined)return;
    const kind=editingParameter.kind;
    const parameter:MateParameter=kind==='hinge'?{kind,value:targetValue,axis:targetAxis,pivot:targetPivot,angularLimits:targetAngularLimits}
+    :kind==='slider'?{kind,value:targetValue,axis:targetAxis,axialLimits:targetAxialLimits}
     :kind==='coaxial'?{kind,value:targetValue,axialLimits:targetAxialLimits,
      ...(targetCoaxialAngle===undefined?{}:{coaxialAngle:targetCoaxialAngle,angularLimits:targetAngularLimits})}
     :{kind,value:targetValue};
@@ -163,20 +177,19 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    {coaxialAngleInput!==undefined&&<CoaxialAngleField value={coaxialAngleInput} onChange={value=>{
     setEditingParameter({...editingParameter,coaxialAngleInput:value});setError('');
    }}/>}
-   {editingParameter.kind==='coaxial'&&<CoaxialLimitsFields input={editingParameter.axialLimitsInput} offset={targetValue} onChange={axialLimitsInput=>{
+   {editingAxialLimits&&<CoaxialLimitsFields input={editingParameter.axialLimitsInput} offset={targetValue} onChange={axialLimitsInput=>{
     setEditingParameter({...editingParameter,axialLimitsInput});setError('');
    }}/>}
    {hasRotation&&<CoaxialAngularLimitsFields input={editingParameter.angularLimitsInput} angle={targetRotationAngle} onChange={angularLimitsInput=>{
     setEditingParameter({...editingParameter,angularLimitsInput});setError('');
    }}/>}
-   {editingParameter.kind==='hinge'&&<>
-    <HingeAxisFields input={editingParameter.axisInput} onChange={axisInput=>{
-     setEditingParameter({...editingParameter,axisInput});setError('');
-    }}/>
-    <HingePivotFields values={editingParameter.pivotValues} onChange={pivotValues=>{
+   {editingAxis&&<HingeAxisFields label={editingSlider?'Ось ползуна':undefined} input={editingParameter.axisInput} onChange={axisInput=>{
+    setEditingParameter({...editingParameter,axisInput});setError('');
+   }}/>}
+   {editingHinge&&<HingePivotFields values={editingParameter.pivotValues} onChange={pivotValues=>{
      setEditingParameter({...editingParameter,pivotValues});setError('');
-    }}/>
-   </>}
+   }}/>}
+   {sliderPreview&&<SliderPreview mate={sliderPreview}/>}
    {hingePreview&&<HingePreview mate={hingePreview}/>}
    {editedMate&&isDrivenCoaxial(editedMate)&&<>
     <CoaxialDirection axis={editedMate.coaxialAxis}/>

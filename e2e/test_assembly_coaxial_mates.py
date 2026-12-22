@@ -142,7 +142,7 @@ def test_coaxial_shaft_and_bore(page, tmp_path):
     drive('-3,5', '-90')
     assert_world_pose(page, follower, [30, 20, -1.5], 90)
     saved = save_document(page, tmp_path, 'coaxial.json')
-    assert saved['schemaVersion'] == 46 and saved['exactModel'] == source
+    assert saved['schemaVersion'] == 47 and saved['exactModel'] == source
     (mate,) = saved['assemblyFixedMates']
     assert mate['coaxial'] is True
     assert mate['coaxialAxis'] == pytest.approx([0, 0, 1])
