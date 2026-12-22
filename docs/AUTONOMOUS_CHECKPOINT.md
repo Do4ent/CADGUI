@@ -610,7 +610,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #160](https://github.com/Do4ent/CADGUI/pull/160) at `e10485de0b39140e95ce4164a9b129820c9033fd` against `587a317`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51142682007).
 - Reviewed 4f84c09 and e7667ef. Build, 118 suites and seven Chromium scenarios passed locally.
 - List and viewport capture an analytic cylinder direction in schema 47 without coaxial alignment. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 336 hosted browser tests passed. Merged as `f64c4fa19e8580a70113c16bcf02a0133aba79b4` with the verified tree.
 
 ## Resume
 
-Verify the exact PR head, base and full CI before merging #160. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51148424083). Continue P1-07 with a reverse direction control for slider creation.
