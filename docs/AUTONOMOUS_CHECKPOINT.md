@@ -617,7 +617,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #161](https://github.com/Do4ent/CADGUI/pull/161) at `6ff359e590d88cc6f744eee9ab7e989c87e396f4` against `f64c4fa`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51151244534).
 - Reviewed a7cef22 and a82f366. Build, 118 suites and five Chromium scenarios passed locally.
 - Creation reverses any slider direction without changing offset or limits. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- [Main CI after #160](https://github.com/Do4ent/CADGUI/actions/runs/51148424083) passed. All 336 PR browser tests passed. Merged as `cff2ff2ef047be001caf18021d3ed26ce2f30945` with the verified tree.
 
 ## Resume
 
-Verify [main after #160](https://github.com/Do4ent/CADGUI/actions/runs/51148424083), the exact PR head, base and full CI before merging #161. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51156927757). Continue P1-07 with a reverse direction control for editing an existing slider.
