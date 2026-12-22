@@ -577,7 +577,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #156](https://github.com/Do4ent/CADGUI/pull/156) at `870ecf7ab0279383868c2628e09e70fae0da5629` on `feat/stops-stage` against `b0ce4bd`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51015118603).
 - Reviewed f7b1066 and ae30a1b. Production build, 117 local suites and seven Chromium assembly cases passed.
 - Schema 45 stores optional inclusive angular limits independently from axial limits. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 331 hosted browser tests passed. Merged as `365d12f5ab403dfcfd2d59fb9e83b004f0dc3c2f` with the verified tree.
 
 ## Resume
 
-Check #156 CI and exact base and head before merging. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51021504297). Continue P1-07 with configurable angular limits on driven hinges.
