@@ -1080,6 +1080,34 @@ assert.throws(()=>moveRail(0,[0,0,0]));
 assert.throws(()=>moveRail(0,'Z',[2,1]));
 assert.throws(()=>hook.setAssemblyMateParameter(follower.id,{kind:'coaxial',value:1}));
 assert.deepEqual(plain(parseDocument(hook.exportDocument().json)),railNative);
+// Reversing an existing slider is one history entry, even with asymmetric limits.
+const {reverseSliderAxis}=load(path.join(__dirname,'assemblyMates.ts'));
+const forwardRailPose=poses(hook).get(follower.id);
+const reverseAxis=reverseSliderAxis(rail.sliderAxis);
+moveRail(rail.sliderOffset,reverseAxis,rail.axialLimits);
+reverseAxis[1]=0;
+hook=useEditorDocuments(()=>[]);
+const reversedRail={...rail,sliderAxis:[0,-3,-4]};
+const reversedPose={
+ position:hingeStart.position.map((v,i)=>2*v-forwardRailPose.position[i]),
+ quaternion:forwardRailPose.quaternion,
+};
+const checkRail=(expected,pose)=>{
+ const saved=plain(parseDocument(hook.exportDocument().json));
+ assert.deepEqual(saved.assemblyFixedMates,[expected]);
+ samePose(poses(saved).get(follower.id),pose);
+};
+checkRail(reversedRail,reversedPose);
+hook.modelUndo();
+hook=useEditorDocuments(()=>[]);
+checkRail(rail,forwardRailPose);
+hook.modelRedo();
+hook=useEditorDocuments(()=>[]);
+checkRail(reversedRail,reversedPose);
+hook.modelUndo();
+hook=useEditorDocuments(()=>[]);
+checkRail(rail,forwardRailPose);
+console.log('PASS slider reversal persists as one undoable edit with preserved limits and zero pose');
 moveRail(0);
 hook=useEditorDocuments(()=>[]);
 samePose(poses(hook).get(follower.id),hingeStart);
