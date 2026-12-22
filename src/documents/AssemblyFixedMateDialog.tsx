@@ -123,8 +123,11 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [axialLimitsInput,setAxialLimitsInput]=useState(()=>coaxialLimitsInput());
  const [angularLimitsInput,setAngularLimitsInput]=useState(()=>coaxialLimitsInput());
  const [fromCylinder,setFromCylinder]=useState(false);
+ const [fromPlanarNormal,setFromPlanarNormal]=useState(false);
  const hingeFromCylinder=kind==='hinge'&&fromCylinder;
+ const sliderFromPlanarNormal=kind==='slider'&&fromPlanarNormal;
  const cylinderMode=kind==='coaxial'||hingeFromCylinder;
+ const useLeaderPlane=kind==='planar'||sliderFromPlanarNormal;
  const faceMate=kind==='planar'||kind==='coaxial';
  const [axisInput,setAxisInput]=useState(()=>hingeAxisInput());
  const [sliderAxisInput,setSliderAxisInput]=useState(()=>hingeAxisInput('X'));
@@ -164,7 +167,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const follower=followers.find(instance=>instance.id===followerId);
  const leaderBody=bodies.find(body=>body.id===leader?.sourceBodyId);
  const followerBody=bodies.find(body=>body.id===follower?.sourceBodyId);
- const leaderCatalog=useMateFaces(faceMate||hingeFromCylinder?leaderBody?.brep:undefined,inspectPlanarFaces);
+ const leaderCatalog=useMateFaces(useLeaderPlane||cylinderMode?leaderBody?.brep:undefined,inspectPlanarFaces);
  const followerCatalog=useMateFaces(faceMate?followerBody?.brep:undefined,inspectPlanarFaces);
  const target=kind==='fixed'||faceMate ? undefined : parseMateParameter(kind,value);
  const faceValue=(selection:FaceSelection|undefined,body:ExactBody|undefined)=>(
@@ -172,6 +175,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  );
  const leaderIndex=faceValue(leaderFace,leaderBody);
  const followerIndex=faceValue(followerFace,followerBody);
+ const leaderPlane=leaderCatalog.faces?.find(face=>String(face.faceIndex)===leaderIndex);
  const cylinder=leaderCatalog.cylinders?.find(face=>String(face.faceIndex)===leaderIndex);
  const followerCylinder=followerCatalog.cylinders?.find(face=>String(face.faceIndex)===followerIndex);
  const axialOffset=kind==='coaxial'?parseMateParameter(kind,value):undefined;
@@ -206,20 +210,20 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   if(kind==='coaxial'&&follower&&followerBody&&followerCylinder){
    highlights.push({occurrenceId:follower.id,sourceBodyId:followerBody.id,brep:followerBody.brep,role:'follower',surface:'cylinder',faceIndex:followerCylinder.faceIndex});
   }
-  if(kind==='planar'){
-   if(leaderId&&leaderBody&&leaderIndex!==''&&leaderCatalog.faces?.some(face=>String(face.faceIndex)===leaderIndex)){
-    highlights.push({occurrenceId:leaderId,sourceBodyId:leaderBody.id,brep:leaderBody.brep,role:'leader',faceIndex:Number(leaderIndex)});
-   }
-   if(follower&&followerBody&&followerIndex!==''&&followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex)){
-    highlights.push({occurrenceId:follower.id,sourceBodyId:followerBody.id,brep:followerBody.brep,role:'follower',faceIndex:Number(followerIndex)});
-   }
+  if(useLeaderPlane&&leaderBody&&leaderPlane){
+   highlights.push({occurrenceId:leaderId,sourceBodyId:leaderBody.id,brep:leaderBody.brep,role:'leader',faceIndex:leaderPlane.faceIndex});
+  }
+  if(kind==='planar'&&follower&&followerBody&&followerIndex!==''&&followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex)){
+   highlights.push({occurrenceId:follower.id,sourceBodyId:followerBody.id,brep:followerBody.brep,role:'follower',faceIndex:Number(followerIndex)});
   }
   onFaceHighlights(highlights);
- },[kind,cylinderMode,cylinder,leaderId,leaderBody,leaderIndex,leaderCatalog.faces,follower?.id,followerBody,followerIndex,followerCatalog.faces,followerCylinder,onFaceHighlights]);
+ },[kind,cylinderMode,cylinder,useLeaderPlane,leaderId,leaderBody,leaderPlane,follower?.id,followerBody,followerIndex,followerCatalog.faces,followerCylinder,onFaceHighlights]);
  useLayoutEffect(()=>()=>onFaceHighlights([]),[onFaceHighlights]);
- const selectedFaces = leaderCatalog.faces?.some(face=>String(face.faceIndex)===leaderIndex) &&
+ const selectedFaces = leaderPlane &&
   followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex);
- const sliderAxis=kind==='slider'?parseHingeAxis(sliderAxisInput):undefined;
+ const faceNormal=leaderPlane?.normal;
+ const sliderAxis=sliderFromPlanarNormal?(validHingeAxis(faceNormal)?faceNormal:undefined):
+  kind==='slider'?parseHingeAxis(sliderAxisInput):undefined;
  const sliderPreview=kind==='slider'&&followerValid&&leaderPose&&followerPose
   &&target!==undefined&&sliderAxis!==undefined&&axialLimits!==undefined
   ?sliderAssemblyMateFromPoses(world,leaderId,followerId,target,sliderAxis,axialLimits??undefined):undefined;
@@ -299,7 +303,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'||next==='slider'){setKind(next);setFromCylinder(false);setValue(next==='coaxial'||next==='slider'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'||next==='slider'){setKind(next);setFromCylinder(false);setFromPlanarNormal(false);setValue(next==='coaxial'||next==='slider'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
@@ -321,10 +325,13 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    <option value="">Выберите вхождение</option>
    {followers.map(instance=><option key={instance.id} value={instance.id}>{displayPath(instance)}</option>)}
   </select></label>
-  {kind==='planar'&&<>
-   <PlanarFaceField label="Ведущая грань" value={leaderIndex} catalog={leaderCatalog} disabled={busy} onSelect={index=>setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index})} onPick={button=>beginPick('leader',button)} pickLabel="Выбрать ведущую грань в 3D"/>
-   <PlanarFaceField label="Ведомая грань" value={followerIndex} catalog={followerCatalog} disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})} onPick={button=>beginPick('follower',button)} pickLabel="Выбрать ведомую грань в 3D"/>
-  </>}
+  {kind==='slider'&&<label><input type="checkbox" checked={fromPlanarNormal} onChange={event=>{
+   setFromPlanarNormal(event.target.checked);setLeaderFace(undefined);setError('');
+  }}/>Ось по нормали к грани</label>}
+  {useLeaderPlane&&<PlanarFaceField label="Ведущая грань" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
+   onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
+   onPick={button=>beginPick('leader',button)} pickLabel="Выбрать ведущую грань в 3D"/>}
+  {kind==='planar'&&<PlanarFaceField label="Ведомая грань" value={followerIndex} catalog={followerCatalog} disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})} onPick={button=>beginPick('follower',button)} pickLabel="Выбрать ведомую грань в 3D"/>}
   {kind==='hinge'&&<label><input type="checkbox" checked={fromCylinder} onChange={event=>{
    setFromCylinder(event.target.checked);setLeaderFace(undefined);setError('');
   }}/>Ось по цилиндрической грани</label>}
@@ -356,7 +363,11 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   </>}
   {kind==='hinge'&&!cylinderMode&&<HingeAxisFields input={axisInput} onChange={input=>{setAxisInput(input);setError('');}}/>}
   {kind==='hinge'&&!cylinderMode&&<HingePivotFields values={pivotValues} onChange={values=>{setPivotValues(values);setError('');}}/>}
-  {kind==='slider'&&<HingeAxisFields label="Ось ползуна" input={sliderAxisInput} onChange={input=>{setSliderAxisInput(input);setError('');}}/>}
+  {kind==='slider'&&!sliderFromPlanarNormal&&<HingeAxisFields label="Ось ползуна" input={sliderAxisInput} onChange={input=>{setSliderAxisInput(input);setError('');}}/>}
+  {sliderFromPlanarNormal&&<>
+   {leaderPlane&&sliderAxis===undefined&&<p role="alert">У выбранной грани некорректная нормаль.</p>}
+   <p>Направление оси сохраняется по нормали грани на момент создания сопряжения.</p>
+  </>}
   {kind!=='fixed'&&!faceMate&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
   {kind==='slider'&&<CoaxialLimitsFields input={axialLimitsInput} offset={target} onChange={input=>{setAxialLimitsInput(input);setError('');}}/>}
   {sliderPreview&&<SliderPreview mate={sliderPreview}/>}

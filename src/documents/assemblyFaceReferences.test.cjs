@@ -97,6 +97,35 @@ async function main() {
       const restored = JSON.parse(JSON.stringify(selected));
       assert.deepEqual(await resolveAssemblyPlanarFaceReference(actualSources,restored,actualInspect), {status:'resolved',face:cap});
     }
+    const {resolveAssemblyPoses, sliderAssemblyMateFromPoses} = require('./assemblyMates.ts');
+    const placements = [
+      {id: 'leader', position: [10, 20, 30], rotation: [0, 0, 90]},
+      {id: 'follower', position: [7, 22, 34], rotation: [30, -20, 15]},
+    ];
+    const initial = resolveAssemblyPoses(placements, []);
+    const near = (value, expected) => {
+      assert.equal(value.length, expected.length);
+      expected.forEach((v, i) => assert.ok(Math.abs(value[i] - v) < 1e-8, `${value} ≠ ${expected}`));
+    };
+    const prism = backend.execute({
+      op: 'extrude-sketch', plane: 'XY', origin: [8, 2, 1], depth: 6,
+      points: [[0, 0], [4, 0], [0, 3]],
+    });
+    const {faces} = backend.inspectPlanarFaces(prism.brep);
+    const slope = faces.find(({normal: [x, y]}) => Math.abs(x * y) > 0.1);
+    assert.ok(slope);
+    near(slope.normal, [0.6, 0.8, 0]);
+    const mate = sliderAssemblyMateFromPoses(initial, 'leader', 'follower', 5, slope.normal, [-5, 5]);
+    slope.normal.fill(0);
+    const stored = JSON.parse(JSON.stringify(mate));
+    near(stored.sliderAxis, [0.6, 0.8, 0]);
+    // The local displacement (3, 4, 0) rotates to (-4, 3, 0) in world space.
+    for (const [sliderOffset, expected] of [[5, [3, 25, 34]], [-5, [11, 19, 34]]]) {
+      const pose = resolveAssemblyPoses(placements, [{...stored, sliderOffset}]).get('follower');
+      near(pose.position, expected);
+      near(pose.quaternion, initial.get('follower').quaternion);
+    }
+    console.log('PASS signed slider travel along an oblique OCCT face normal in a rotated leader frame');
     assert.equal(kernel.shapeCount,0);
   } finally {
     kernel[Symbol.dispose]();

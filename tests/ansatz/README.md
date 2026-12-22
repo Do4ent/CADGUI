@@ -8,6 +8,8 @@ The product continues to resolve placements in dependency order. Its fixed mate 
 
 Schema 47 adds `sliderAxis`, `sliderOffset` and optional `axialLimits` to the captured relative pose. The editor adds the signed offset times the unit axis to the zero translation in the leader frame. The relative rotation stays fixed. For a zero translation of (2, −2, 0) mm, direction (0, 3, 4) and travel of −5 mm, the expected result is (2, −5, −4) mm. The prismatic fixture compares this pose with Ansatz. Run `e2e/test_assembly_slider.py` against the preview to check editing and persistence across rotated parent assemblies.
 
+The face option captures the oriented normal from the leader’s BREP. No follower plane is needed. The OCCT test in `src/documents/assemblyFaceReferences.test.cjs` extrudes a 3–4–5 triangle and checks travel of ±5 mm on its sloping face with the leader rotated 90° around Z. The expected positive world displacement is (−4, 3, 0) mm. Run `e2e/test_assembly_face_slider.py` for face selection, highlighting, wrong-occurrence rejection and reopening.
+
 ## Driven hinge in the editor
 
 Schema 38 stores `hingeAxis` and `hingeAngle` alongside the zero translation
