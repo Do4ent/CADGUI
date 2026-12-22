@@ -602,7 +602,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #159](https://github.com/Do4ent/CADGUI/pull/159) at `535387743b3c761501fc245a230614b3464564b0` against `8a27370`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51129972392).
 - Reviewed e71c3ad, 64293f5 and 4bc8c27. Centered the viewport fixture. Build, 118 suites and five Chromium scenarios passed locally.
 - List and viewport capture an oriented plane normal in schema 47. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 334 hosted browser tests passed. Merged as `587a31746712aafab49e32929a402ed3b6e0ac89` with the verified tree.
 
 ## Resume
 
-Verify the exact PR head, base and full CI before merging #159. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51137321184). Continue P1-07 with slider direction from a cylindrical leader face.
