@@ -1,0 +1,113 @@
+"""Capture the direction of an analytic leader cylinder for a driven slider."""
+
+import json
+
+import pytest
+from playwright.sync_api import expect
+
+from test_assembly_cylinder_hinge import rotated_cylinder_pair
+from test_assembly_instances import instance_marker
+from test_assembly_viewport_face_pick import click_face
+from test_drawing import save_document
+from test_regression import browser, page
+
+
+@pytest.mark.parametrize('selection', ['list', 'viewport'])
+def test_cylinder_slider_capture_move_and_reopen(page, tmp_path, selection):
+    canvas, before, leader, follower = rotated_cylinder_pair(page, tmp_path)
+    marker = instance_marker(page, follower)
+    initial_orientation = json.loads(marker.get_attribute('data-assembly-world-quaternion'))
+    page.get_by_label('Тип сопряжения', exact=True).select_option('slider')
+    dialog = page.get_by_role('dialog', name='Ползун', exact=True)
+    dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
+    dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
+    dialog.get_by_label('Осевое смещение (мм)', exact=True).fill('-3')
+    axis = dialog.get_by_label('Ось ползуна', exact=True)
+    axis.select_option('custom')
+    custom_y = dialog.get_by_label('Направление Y', exact=True)
+    custom_y.fill('3')
+
+    cylinder_mode = dialog.get_by_label('Ось по цилиндрической грани', exact=True)
+    planar_mode = dialog.get_by_label('Ось по нормали к грани', exact=True)
+    faces = dialog.get_by_label('Цилиндрическая грань ведущего', exact=True)
+    pick = dialog.get_by_role('button', name='Выбрать цилиндрическую грань в 3D', exact=True)
+    confirm = dialog.get_by_role('button', name='ОК', exact=True)
+    preview = dialog.locator('[data-slider-preview]')
+    highlight = page.locator('[data-assembly-face-highlight="leader"]').first
+
+    cylinder_mode.check()
+    expect(faces.locator('option[value="0"]')).to_contain_text('Ø4 мм', timeout=120000)
+    expect(dialog.get_by_label('Цилиндрическая грань ведомого', exact=True)).to_have_count(0)
+    expect(confirm).to_be_disabled()
+    expect(preview).to_have_count(0)
+    faces.select_option('0')
+    expect(highlight).to_have_attribute('data-occurrence-id', leader)
+    expect(highlight).to_have_attribute('data-face-index', '0')
+
+    planar_mode.check()
+    expect(cylinder_mode).not_to_be_checked()
+    planar_faces = dialog.get_by_label('Ведущая грань', exact=True)
+    expect(planar_faces).to_have_value('')
+    expect(highlight).to_have_count(0)
+    expect(confirm).to_be_disabled()
+    planar_faces.select_option(index=1, timeout=120000)
+    expect(confirm).to_be_enabled()
+    cylinder_mode.check()
+    expect(planar_mode).not_to_be_checked()
+    expect(faces).to_have_value('')
+    expect(highlight).to_have_count(0)
+    expect(confirm).to_be_disabled()
+    cylinder_mode.uncheck()
+    expect(axis).to_have_value('custom')
+    expect(custom_y).to_have_value('3')
+    cylinder_mode.check()
+    expect(confirm).to_be_disabled()
+
+    if selection == 'list':
+        faces.select_option('0')
+    else:
+        pick.click()
+        expect(dialog).not_to_be_visible()
+        click_face(page, canvas, [.75, .7, .8, .65], page.get_by_text(
+            'Выбрана грань другого вхождения.', exact=True
+        ))
+        expect(dialog).not_to_be_visible()
+        click_face(page, canvas, [.25, .3, .2, .35], dialog)
+        expect(pick).to_be_focused()
+        expect(faces).to_have_value('0')
+
+    expect(highlight).to_have_attribute('data-occurrence-id', leader)
+    expect(highlight).to_have_attribute('data-face-index', '0')
+    expect(page.locator('[data-assembly-face-highlight="follower"]')).to_have_count(0)
+    expect(preview).to_contain_text('X = 8 мм')
+    expect(preview).to_contain_text('Z = -3 мм')
+    assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx([4, 0, 0])
+    confirm.click()
+    expect(dialog).not_to_be_visible()
+    expect(highlight).to_have_count(0)
+
+    # The leader's local +Z points along world -Y after its 90° X rotation.
+    travel_pose = [4, 3, 0]
+    assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(travel_pose)
+    assert json.loads(marker.get_attribute('data-assembly-world-quaternion')) == pytest.approx(initial_orientation)
+    filename = 'cylinder-slider.json'
+    saved = save_document(page, tmp_path, filename)
+    assert saved['schemaVersion'] == 47
+    assert saved['exactModel'] == before['exactModel']
+    (mate,) = saved['assemblyFixedMates']
+    assert (mate['leaderId'], mate['followerId']) == (leader, follower)
+    assert mate['sliderAxis'] == pytest.approx([0, 0, 1])
+    assert mate['sliderOffset'] == -3
+    assert mate['translation'] == pytest.approx([8, 0, 0], abs=1e-8)
+    assert mate['quaternion'] == pytest.approx([0, 0, 0, 1])
+    assert set(mate) == {'leaderId', 'followerId', 'translation', 'quaternion', 'sliderAxis', 'sliderOffset'}
+
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / filename))
+    expect(tabs).to_have_count(count + 1, timeout=120000)
+    expect(marker).to_be_attached(timeout=120000)
+    assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(travel_pose)
+    assert json.loads(marker.get_attribute('data-assembly-world-quaternion')) == pytest.approx(initial_orientation)
+    reopened = save_document(page, tmp_path, 'cylinder-slider-reopened.json')
+    assert reopened['assemblyFixedMates'] == [mate]

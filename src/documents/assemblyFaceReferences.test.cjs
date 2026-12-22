@@ -107,6 +107,25 @@ async function main() {
       assert.equal(value.length, expected.length);
       expected.forEach((v, i) => assert.ok(Math.abs(value[i] - v) < 1e-8, `${value} ≠ ${expected}`));
     };
+    // A cylinder contributes only its direction. Its off-centre axis must not
+    // snap the follower to the shaft or rotate the follower into alignment.
+    assert.equal(inspection.cylinders.length, 1);
+    const [shaft] = inspection.cylinders;
+    near(shaft.origin, [1, 2, 5.5]);
+    near(shaft.direction, [0, 0, 1]);
+    const tilted = [{...placements[0], rotation: [0, 90, 0]}, placements[1]];
+    const tiltedWorld = resolveAssemblyPoses(tilted, []);
+    const rail = sliderAssemblyMateFromPoses(tiltedWorld, 'leader', 'follower', 4, shaft.direction, [-2, 4]);
+    shaft.direction.fill(0);
+    const reopened = JSON.parse(JSON.stringify(rail));
+    near(reopened.sliderAxis, [0, 0, 1]);
+    for (const sliderOffset of [4, 0, -2]) {
+      const pose = resolveAssemblyPoses(tilted, [{...reopened, sliderOffset}]).get('follower');
+      near(pose.position, [7 + sliderOffset, 22, 34]);
+      near(pose.quaternion, tiltedWorld.get('follower').quaternion);
+    }
+    console.log('PASS signed travel along a rotated OCCT cylinder axis without alignment or zero-pose drift');
+
     const prism = backend.execute({
       op: 'extrude-sketch', plane: 'XY', origin: [8, 2, 1], depth: 6,
       points: [[0, 0], [4, 0], [0, 3]],
