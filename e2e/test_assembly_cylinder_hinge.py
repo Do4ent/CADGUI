@@ -56,10 +56,14 @@ def test_cylinder_hinge_pick(page, tmp_path):
     click_face(page, canvas, [.25, .3, .2, .35], dialog)
     expect(faces).to_have_value('0')
     expect(highlight).to_have_attribute('data-face-index', '0')
+    dialog.get_by_label('Ограничить угол поворота', exact=True).check()
+    dialog.get_by_label('Минимум (°)', exact=True).fill('90')
+    dialog.get_by_label('Максимум (°)', exact=True).fill('90')
     confirm.click()
     expect(dialog).not_to_be_visible()
     saved = save_document(page, tmp_path, 'shaft-hinge.json')
     (mate,) = saved['assemblyFixedMates']
+    assert mate['angularLimits'] == [90, 90]
     assert mate['hingePivot'] == pytest.approx([1, 0, 0])
     assert mate['hingeAxis'] == pytest.approx([0, 0, 1])
     assert saved['exactModel'] == before['exactModel']

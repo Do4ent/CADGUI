@@ -36,6 +36,15 @@ Changing the drive never recaptures the current world pose. A follower on
 the spin axis rotates in place. The existing **Угловое** mate keeps the
 origin fixed and sets the relative heading.
 
+## Hinge limits
+
+Schema 46 permits an optional `angularLimits` pair on a hinge. Bounds are
+inclusive, ordered and within ±180°. The entered angle must lie inside the
+interval. The editor hides invalid previews and blocks confirmation without
+changing the current pose. Removing the pair restores the full angle range.
+The same interval validator applies to coaxial mates from schema 45.
+The limits constrain prescribed angles. They do not simulate contact.
+
 ## Shaft and bore selection
 
 When creating a hinge, enable **Ось по цилиндрической грани** and select a

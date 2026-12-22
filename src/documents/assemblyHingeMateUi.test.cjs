@@ -85,18 +85,21 @@ assert.match(zeroDirectionFields, /role="alert">Задайте ненулево�
 const leader = {id:'leader', sourceBodyId:'part', name:'Ведущее', position:[0,0,0], rotation:[0,0,0]};
 const follower = {...leader,id:'follower',name:'Ведомое',position:[10,0,0]};
 const instances = [leader,follower];
-const occurrenceMarkup = hingeAxis => renderToStaticMarkup(createElement(AssemblyInstancesPanel,{
+const occurrenceMarkup = (hingeAxis, angularLimits) => renderToStaticMarkup(createElement(AssemblyInstancesPanel,{
   instances, displayInstances:instances, groups:[], paths:new Map(), world:new Map(),
   bodies:[{id:'part',name:'Деталь'}], canCreateMate:true,
   mates:[{
     leaderId:leader.id, followerId:follower.id, translation:follower.position,
     quaternion:[0,0,0,1], hingeAngle:-90, hingeAxis,
+    ...(angularLimits?{angularLimits}:{}),
   }],
   onCreateMate:noop,onDetach:noop,onEditParameter:noop,onChange:noop,onGroupsChange:noop,
 }));
 const markup = occurrenceMarkup('Y');
 assert.match(markup, /Шарнир · ось Y · -90 ° · Ведущее/);
 assert.match(markup, />Изменить угол шарнира<\/button>/);
+assert.doesNotMatch(markup, /Диапазон поворота/);
+assert.match(occurrenceMarkup('Y',[-90.5,0]), /Диапазон поворота от -90,5° до 0°/);
 assert.match(occurrenceMarkup([-3,0.25,6]), /Шарнир · ось \(-3; 0,25; 6\) · -90 ° · Ведущее/);
 const previewMarkup = hingeAxis => renderToStaticMarkup(createElement(HingePreview,{
   mate:{

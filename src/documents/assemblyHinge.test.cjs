@@ -48,6 +48,7 @@ for (const [axis, angle, position, direction] of cases) {
 const defaultMate = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 90);
 assert.equal(defaultMate.hingeAxis, 'Z');
 assert.equal(Object.hasOwn(defaultMate, 'hingePivot'), false);
+assert.equal(Object.hasOwn(defaultMate, 'angularLimits'), false);
 const [validated] = validateAssemblyMates([defaultMate]);
 assert.deepEqual(validated, defaultMate);
 assert.notEqual(validated.translation, defaultMate.translation);
@@ -144,6 +145,59 @@ for (const nonHinge of [fixed, {...fixed, angle: 0}, {
   assert.throws(() => resolveAssemblyPoses(source, [malformed]), /шарнирное/);
 }
 
+const limits = [0, 110];
+const limitedHinge = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 90, 'Z', undefined, limits);
+const [validatedLimitedHinge] = validateAssemblyMates([limitedHinge]);
+assert.deepEqual(validatedLimitedHinge, limitedHinge);
+assert.notEqual(validatedLimitedHinge.angularLimits, limitedHinge.angularLimits);
+limits[0] = 90;
+assert.deepEqual(limitedHinge.angularLimits, [0, 110]);
+for (const angle of [0, 90, 110]) {
+  const limited = {...limitedHinge, hingeAngle: angle};
+  assert.deepEqual(validateAssemblyMates([limited])[0].angularLimits, [0, 110]);
+  samePose(resolveAssemblyPoses(source, [limited]).get('follower'),
+    resolveAssemblyPoses(source, [{...defaultMate, hingeAngle: angle}]).get('follower'));
+}
+const lockedHinge = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 90, 'Z', undefined, [90, 90]);
+assert.deepEqual(validateAssemblyMates([lockedHinge])[0].angularLimits, [90, 90]);
+samePose(resolveAssemblyPoses(source, [lockedHinge]).get('follower'),
+  resolveAssemblyPoses(source, [limitedHinge]).get('follower'));
+for (const angle of [-0.01, 110.01]) {
+  const malformed = {...limitedHinge, hingeAngle: angle};
+  assert.throws(() => validateAssemblyMates([malformed]), /шарнирное/);
+  assert.throws(() => resolveAssemblyPoses(source, [malformed]), /шарнирное/);
+  assert.throws(() => hingeAssemblyMateFromPoses(free, 'leader', 'follower', angle, 'Z', undefined, [0, 110]), /шарнирное/);
+}
+for (const malformedLimits of [
+  undefined, null, {}, new Float64Array([0, 110]), [0], [0, 110, 120], [, 110], ['0', 110],
+  [NaN, 110], [0, Infinity], [110, 0], [-181, 110], [0, 181],
+]) {
+  const malformed = {...limitedHinge, angularLimits: malformedLimits};
+  assert.throws(() => validateAssemblyMates([malformed]), /шарнирное/);
+  assert.throws(() => resolveAssemblyPoses(source, [malformed]), /шарнирное/);
+  if (malformedLimits !== undefined) {
+    assert.throws(() => hingeAssemblyMateFromPoses(free, 'leader', 'follower', 90, 'Z', undefined, malformedLimits), /шарнирное/);
+  }
+}
+const coaxial = {...fixed, coaxial: true, coaxialAxis: [0, 0, 1], axialOffset: 0};
+const spinningCoaxial = {...coaxial, coaxialPivot: [0, 0, 0], coaxialAngle: 90, angularLimits: [0, 110]};
+assert.deepEqual(validateAssemblyMates([spinningCoaxial])[0].angularLimits, [0, 110]);
+samePose(resolveAssemblyPoses(source, [spinningCoaxial]).get('follower'),
+  resolveAssemblyPoses(source, [limitedHinge]).get('follower'));
+for (const malformed of [
+  {...fixed, angularLimits: [0, 110]},
+  {...fixed, angle: 0, angularLimits: [0, 110]},
+  {...fixed, leaderFace: {}, followerFace: {}, angularLimits: [0, 110]},
+  {...fixed, direction: [1, 0, 0], distance: 15, angularLimits: [0, 110]},
+  {...coaxial, angularLimits: [0, 110]},
+  {...limitedHinge, axialLimits: [0, 10]},
+  {...limitedHinge, angle: 90},
+  {...spinningCoaxial, hingeAngle, hingeAxis},
+]) {
+  assert.throws(() => validateAssemblyMates([malformed]), /сопряжени/);
+  assert.throws(() => resolveAssemblyPoses(source, [malformed]), /сопряжени/);
+}
+
 const groups = [
   {...placement('leader-frame', [10, 20, 30], [0, 0, 90]), name: 'Leader frame'},
   {...placement('follower-frame', [30, 0, 0], [0, 0, -90]), name: 'Follower frame'},
@@ -172,4 +226,4 @@ for (const solved of [originDriven, driven, customDriven]) {
   samePose(detached.get('follower'), solved.get('follower'));
   samePose(detached.get('descendant'), solved.get('descendant'));
 }
-console.log('PASS driven hinges, principal and custom local axes, pivots, signed rotation, validation, hierarchy and detach');
+console.log('PASS driven hinges, principal and custom local axes, pivots, signed rotation, angular limits, validation, hierarchy and detach');
