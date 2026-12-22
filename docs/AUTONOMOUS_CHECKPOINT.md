@@ -587,6 +587,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Schema 46 stores optional inclusive angular limits for driven hinges. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 331 hosted browser tests passed. Merged as `ffb293be249c2a02647db874f37be4249ff38077` with the verified tree.
 
+- [Main CI after #157](https://github.com/Do4ent/CADGUI/actions/runs/51056530930) passed.
+
+## P1-07 · Driven slider
+
+- [PR #158](https://github.com/Do4ent/CADGUI/pull/158) at `3de61d57b4b1bd6cdcb728e58b34a6173be67973` against `ffb293b`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51112877389).
+- Reviewed core 3135519 and UI 87cd901 with 21436b4. Production build, 118 suites, seven Chromium assembly tests and ten Ansatz tests passed locally.
+- Schema 47 adds numeric slider travel, direction and optional inclusive limits. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51056530930). Continue P1-07 with a driven slider mate along a leader-local direction.
+Verify the CI result and exact base and head before merging #158. Then verify the merged tree.
