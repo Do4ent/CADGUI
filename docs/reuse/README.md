@@ -16,7 +16,7 @@ Baseline [aee1697](https://github.com/Do4ent/CADGUI/tree/aee1697), 13 December 2
 
 ## P1-07 | Workspaces
 
-Coaxial angular limits reuse the axial interval check with the existing signed angle validator. The allowed range is a single closed interval within ±180°. It does not wrap through the ±180° boundary.
+Hinge and coaxial angular limits reuse the axial interval check with the existing signed angle validator. The allowed range is a single closed interval within ±180°. It does not wrap through the ±180° boundary.
 
 Axial travel uses the existing numeric field validator for decimal input and the same finite offset bounds as coaxial motion. Both the document parser and the assembly solver reject inverted ranges or offsets outside the interval. No extra solver or UI package is required.
 

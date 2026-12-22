@@ -73,6 +73,23 @@ def test_cross_parent_driven_hinge(page, tmp_path, case, initial, final, detache
         dialog.get_by_label('Направление Z', exact=True).fill('4')
         expect(preview).to_contain_text('Z = -3,66 мм')
         assert_world_pose(page, follower, [10, 31, 3], 120)
+    if custom:
+        limits = dialog.get_by_label('Ограничить угол поворота', exact=True)
+        expect(limits).not_to_be_checked()
+        limits.check()
+        lower = dialog.get_by_label('Минимум (°)', exact=True)
+        upper = dialog.get_by_label('Максимум (°)', exact=True)
+        lower.fill('111')
+        upper.fill('110')
+        expect(confirm).to_be_disabled()
+        expect(preview).to_have_count(0)
+        lower.fill('0')
+        value.fill('110,1')
+        expect(confirm).to_be_disabled()
+        value.fill('110')
+        expect(confirm).to_be_enabled()
+        value.fill('90')
+        expect(preview).to_contain_text('Z = -3,66 мм')
     confirm.click()
     expect(dialog).not_to_be_visible()
     # Local +X is world +Y. A 90° drive around local Y points it down.
@@ -83,12 +100,22 @@ def test_cross_parent_driven_hinge(page, tmp_path, case, initial, final, detache
     }""", arg=[follower, initial[2]])
     assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(initial)
     expect(panel).to_contain_text('Шарнир · ось (0; 3; 4)' if custom else 'Шарнир · ось Y')
+    if custom:
+        expect(panel).to_contain_text('Диапазон поворота от 0° до 110°')
     edit = panel.get_by_role('button', name='Изменить угол шарнира', exact=True)
 
     def drive(angle):
         edit.click()
         editor = page.get_by_role('dialog', name='Угол шарнира', exact=True)
-        editor.get_by_label('Угол шарнира (°)', exact=True).fill(str(angle))
+        field = editor.get_by_label('Угол шарнира (°)', exact=True)
+        if custom:
+            expect(editor.get_by_label('Ограничить угол поворота', exact=True)).to_be_checked()
+            field.fill('-0,1')
+            expect(editor.get_by_role('button', name='ОК', exact=True)).to_be_disabled()
+            expect(editor.locator('[data-hinge-preview]')).to_have_count(0)
+            if angle:
+                editor.get_by_label('Минимум (°)', exact=True).fill('-90')
+        field.fill(str(angle))
         if shifted:
             x = editor.get_by_label('Точка оси X (мм)', exact=True)
             expect(x).to_have_value('2.5')
@@ -113,10 +140,14 @@ def test_cross_parent_driven_hinge(page, tmp_path, case, initial, final, detache
     assert_world_pose(page, follower, [19, 20, 3], 210)
     drive(-90)
     saved = save_document(page, tmp_path, 'hinge.json')
-    assert saved['schemaVersion'] == 45
+    assert saved['schemaVersion'] == 46
     assert saved['exactModel'] == source
     (mate,) = saved['assemblyFixedMates']
     assert (mate['leaderId'], mate['followerId']) == (leader, follower)
+    if custom:
+        assert mate['angularLimits'] == [-90, 110]
+    else:
+        assert 'angularLimits' not in mate
     assert mate['hingeAngle'] == -90 and mate['hingeAxis'] == ([0, -3, 4] if custom else 'Y')
     assert mate['translation'] == pytest.approx([10, 0, 0], abs=1e-8)
     assert mate.get('hingePivot', [0, 0, 0]) == ([4, -1, 1] if shifted else [0, 0, 0])
@@ -126,6 +157,21 @@ def test_cross_parent_driven_hinge(page, tmp_path, case, initial, final, detache
     expect(tabs).to_have_count(count + 1, timeout=120000)
     expect(marker).to_be_attached()
     assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(final)
+    if custom:
+        edit.click()
+        editor = page.get_by_role('dialog', name='Угол шарнира', exact=True)
+        editor.get_by_label('Угол шарнира (°)', exact=True).fill('-91')
+        apply = editor.get_by_role('button', name='ОК', exact=True)
+        expect(apply).to_be_disabled()
+        editor.get_by_label('Ограничить угол поворота', exact=True).uncheck()
+        apply.click()
+        expect(editor).not_to_be_visible()
+        unlocked = save_document(page, tmp_path, 'unlocked.json')['assemblyFixedMates'][0]
+        assert unlocked['hingeAngle'] == -91 and 'angularLimits' not in unlocked
+        page.evaluate('document.activeElement?.blur()')
+        page.keyboard.press('Control+z')
+        assert save_document(page, tmp_path, 'restored.json')['assemblyFixedMates'] == [mate]
+        assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(final)
     orientation = json.loads(marker.get_attribute('data-assembly-world-quaternion'))
     detach = panel.get_by_role('button', name='Отсоединить сопряжение', exact=True)
     detach.click()

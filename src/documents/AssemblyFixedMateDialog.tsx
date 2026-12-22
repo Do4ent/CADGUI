@@ -166,7 +166,8 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const axialOffset=kind==='coaxial'?parseMateParameter(kind,value):undefined;
  const coaxialAngle=kind==='coaxial'?parseCoaxialAngle(coaxialAngleInput):undefined;
  const axialLimits=kind==='coaxial'?parseCoaxialLimits(axialLimitsInput,axialOffset):null;
- const angularLimits=kind==='coaxial'?parseCoaxialAngularLimits(angularLimitsInput,coaxialAngle):null;
+ const rotationAngle=kind==='hinge'?target:coaxialAngle;
+ const angularLimits=kind==='hinge'||kind==='coaxial'?parseCoaxialAngularLimits(angularLimitsInput,rotationAngle):null;
  const leaderPose=world.get(leaderId);
  const followerPose=world.get(followerId);
  let coaxialPreview:CoaxialAssemblyMate|undefined;
@@ -206,7 +207,9 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  useLayoutEffect(()=>()=>onFaceHighlights([]),[onFaceHighlights]);
  const selectedFaces = leaderCatalog.faces?.some(face=>String(face.faceIndex)===leaderIndex) &&
   followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex);
- const canConfirm=!busy&&followerValid&&(kind==='coaxial'?!!coaxialPreview:kind==='planar'?selectedFaces:kind==='fixed'||target!==undefined&&(kind!=='hinge'||hingeAxis!==undefined&&pivot!==undefined));
+ const hingeValid=target!==undefined&&hingeAxis!==undefined&&pivot!==undefined&&angularLimits!==undefined;
+ const canConfirm=!busy&&followerValid&&(kind==='coaxial'?!!coaxialPreview:kind==='planar'?selectedFaces:
+  kind==='hinge'?hingeValid:kind==='fixed'||target!==undefined);
  const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':mateParameterDetails[kind].title;
  const close=()=>{pending.current?.abort();onClose();};
  const endPick=()=>{
@@ -274,7 +277,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    return;
   }
   const parameter:MateParameter|undefined=kind==='fixed'||faceMate||target===undefined?undefined:
-   kind==='hinge'?{kind,value:target,axis:hingeAxis,pivot}:{kind,value:target};
+   kind==='hinge'?{kind,value:target,axis:hingeAxis,pivot,angularLimits}:{kind,value:target};
   try{onAttach(leaderId,followerId,parameter);onClose();}catch(e){setError(String(e));}
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
@@ -336,7 +339,8 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   {kind==='hinge'&&!cylinderMode&&<HingeAxisFields input={axisInput} onChange={input=>{setAxisInput(input);setError('');}}/>}
   {kind==='hinge'&&!cylinderMode&&<HingePivotFields values={pivotValues} onChange={values=>{setPivotValues(values);setError('');}}/>}
   {kind!=='fixed'&&!faceMate&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
-  {kind==='hinge'&&leader&&follower&&target!==undefined&&hingeAxis&&pivot&&
+  {kind==='hinge'&&<CoaxialAngularLimitsFields input={angularLimitsInput} angle={target} onChange={input=>{setAngularLimitsInput(input);setError('');}}/>}
+  {kind==='hinge'&&hingeValid&&leader&&follower&&
    <HingePreview mate={hingeAssemblyMateFromPoses(world,leader.id,follower.id,target,hingeAxis,pivot)}/>}
   {kind==='fixed'&&leader&&follower&&<FixedOffset world={world} leader={leader.id} follower={follower.id}/>}
   {kind==='fixed'&&<p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>}

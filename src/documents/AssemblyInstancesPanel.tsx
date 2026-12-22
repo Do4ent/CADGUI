@@ -49,12 +49,21 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
  const coaxialAngleInput=editingParameter?.coaxialAngleInput;
  const targetCoaxialAngle=coaxialAngleInput===undefined?undefined:parseCoaxialAngle(coaxialAngleInput);
  const targetAxialLimits=editingParameter?.kind==='coaxial'?parseCoaxialLimits(editingParameter.axialLimitsInput,targetValue):null;
- const targetAngularLimits=editingParameter&&coaxialAngleInput!==undefined
-  ?parseCoaxialAngularLimits(editingParameter.angularLimitsInput,targetCoaxialAngle):null;
- const canEditParameter=targetValue!==undefined&&(editingParameter?.kind!=='hinge'||targetAxis!==undefined&&targetPivot!==undefined)
+ const editingHinge=editingParameter?.kind==='hinge';
+ const hasRotation=editingHinge||coaxialAngleInput!==undefined;
+ const targetRotationAngle=editingHinge?targetValue:targetCoaxialAngle;
+ const targetAngularLimits=editingParameter&&hasRotation
+  ?parseCoaxialAngularLimits(editingParameter.angularLimitsInput,targetRotationAngle):null;
+ const canEditParameter=targetValue!==undefined&&(!editingHinge||targetAxis!==undefined&&targetPivot!==undefined)
   &&(coaxialAngleInput===undefined||targetCoaxialAngle!==undefined)&&targetAxialLimits!==undefined&&targetAngularLimits!==undefined;
  const followers=new Map(mates.map(mate=>[mate.followerId,mate]));
  const editedMate=editingParameter?followers.get(editingParameter.id):undefined;
+ let hingePreview:HingeAssemblyMate|undefined;
+ if(editedMate&&isHinge(editedMate)&&canEditParameter&&targetValue!==undefined&&targetAxis&&targetPivot){
+  const {angularLimits:previousAngularLimits,...mate}=editedMate;
+  hingePreview={...mate,hingeAngle:targetValue,hingeAxis:targetAxis,hingePivot:targetPivot,
+   ...(targetAngularLimits?{angularLimits:targetAngularLimits}:{})};
+ }
  let coaxialPreview:CoaxialAssemblyMate|undefined;
  if(editedMate&&isDrivenCoaxial(editedMate)&&canEditParameter&&targetValue!==undefined){
   const {axialLimits:previousAxialLimits,angularLimits:previousAngularLimits,...mate}=editedMate;
@@ -98,7 +107,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   {bomOpen&&<AssemblyBomDialog instances={instances} groups={groups} bodies={bodies} onClose={()=>setBomOpen(false)}/>}
   <ul>{displayInstances.map(instance=>{
    const mate=followers.get(instance.id);
-   const parameter:MateParameter|undefined=mate&&(isHinge(mate) ? {kind:'hinge',value:mate.hingeAngle,axis:mate.hingeAxis,pivot:mate.hingePivot}
+   const parameter:MateParameter|undefined=mate&&(isHinge(mate) ? {kind:'hinge',value:mate.hingeAngle,axis:mate.hingeAxis,pivot:mate.hingePivot,angularLimits:mate.angularLimits}
      : 'angle' in mate ? {kind:'angular',value:mate.angle}
      : 'distance' in mate ? {kind:'distance',value:mate.distance}
      : isDrivenCoaxial(mate) ? {kind:'coaxial',value:mate.axialOffset,coaxialAngle:mate.coaxialPivot&&mate.coaxialAngle,
@@ -144,7 +153,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   {editingParameter&&<Dialog open title={coaxialAngleInput===undefined?mateParameterDetails[editingParameter.kind].editTitle:'Осевое смещение и угол поворота сопряжения'} confirmDisabled={!canEditParameter} onCancel={()=>{setEditingParameter(null);setError('');}} onConfirm={()=>{
    if(!canEditParameter||targetValue===undefined)return;
    const kind=editingParameter.kind;
-   const parameter:MateParameter=kind==='hinge'?{kind,value:targetValue,axis:targetAxis,pivot:targetPivot}
+   const parameter:MateParameter=kind==='hinge'?{kind,value:targetValue,axis:targetAxis,pivot:targetPivot,angularLimits:targetAngularLimits}
     :kind==='coaxial'?{kind,value:targetValue,axialLimits:targetAxialLimits,
      ...(targetCoaxialAngle===undefined?{}:{coaxialAngle:targetCoaxialAngle,angularLimits:targetAngularLimits})}
     :{kind,value:targetValue};
@@ -157,7 +166,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    {editingParameter.kind==='coaxial'&&<CoaxialLimitsFields input={editingParameter.axialLimitsInput} offset={targetValue} onChange={axialLimitsInput=>{
     setEditingParameter({...editingParameter,axialLimitsInput});setError('');
    }}/>}
-   {coaxialAngleInput!==undefined&&<CoaxialAngularLimitsFields input={editingParameter.angularLimitsInput} angle={targetCoaxialAngle} onChange={angularLimitsInput=>{
+   {hasRotation&&<CoaxialAngularLimitsFields input={editingParameter.angularLimitsInput} angle={targetRotationAngle} onChange={angularLimitsInput=>{
     setEditingParameter({...editingParameter,angularLimitsInput});setError('');
    }}/>}
    {editingParameter.kind==='hinge'&&<>
@@ -168,8 +177,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
      setEditingParameter({...editingParameter,pivotValues});setError('');
     }}/>
    </>}
-   {editedMate&&isHinge(editedMate)&&targetValue!==undefined&&targetAxis&&targetPivot&&
-    <HingePreview mate={{...editedMate,hingeAngle:targetValue,hingeAxis:targetAxis,hingePivot:targetPivot}}/>}
+   {hingePreview&&<HingePreview mate={hingePreview}/>}
    {editedMate&&isDrivenCoaxial(editedMate)&&<>
     <CoaxialDirection axis={editedMate.coaxialAxis}/>
     {coaxialPreview&&<CoaxialPreview mate={coaxialPreview}/>}

@@ -173,7 +173,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   if(parameter?.kind==='coaxial') throw Error('Для соосности выберите две цилиндрические грани');
   const createMate = parameter?.kind === 'angular' ? angularAssemblyMateFromPoses : distanceAssemblyMateFromPoses;
   const mate = !parameter ? fixedAssemblyMateFromPoses(world,leaderId,followerId)
-    : parameter.kind === 'hinge' ? hingeAssemblyMateFromPoses(world,leaderId,followerId,parameter.value,parameter.axis,parameter.pivot)
+    : parameter.kind === 'hinge' ? hingeAssemblyMateFromPoses(world,leaderId,followerId,parameter.value,parameter.axis,parameter.pivot,parameter.angularLimits??undefined)
     : createMate(world,leaderId,followerId,parameter.value);
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,[...assemblyFixedMates,mate]);
  };
@@ -250,13 +250,16 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
       }
     : parameter.kind === 'distance' && 'distance' in mate ? {...mate,distance:parameter.value} : undefined;
   if (!changed) throw Error('Неверный параметр сопряжения');
-  if(parameter.kind==='coaxial' && 'coaxial' in changed){
+  if('hingeAngle' in changed || 'coaxial' in changed){
    // Omission preserves the active stops. Only an explicit null removes them.
    if(parameter.angularLimits===null) delete changed.angularLimits;
    else if(parameter.angularLimits!==undefined) changed.angularLimits=structuredClone(parameter.angularLimits);
-   if(changed.angularLimits!==undefined && !validAngularLimits(changed.angularLimits,changed.coaxialAngle)){
+   const angle='hingeAngle' in changed ? changed.hingeAngle : changed.coaxialAngle;
+   if(changed.angularLimits!==undefined && !validAngularLimits(changed.angularLimits,angle)){
     throw Error('Недопустимые пределы угла поворота');
    }
+  }
+  if(parameter.kind==='coaxial' && 'coaxial' in changed){
    if(parameter.axialLimits===null) delete changed.axialLimits;
    else if(parameter.axialLimits!==undefined) changed.axialLimits=structuredClone(parameter.axialLimits);
    if(changed.axialLimits!==undefined && !validAxialLimits(changed.axialLimits,parameter.value)){
