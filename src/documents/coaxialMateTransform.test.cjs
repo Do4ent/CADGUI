@@ -212,3 +212,48 @@ test('rejects malformed or mixed coaxial spin records in storage and the runtime
     assert.throws(() => resolveAssemblyPoses(placements, [mate]), /Некорректное сопряжение соосности/);
   }
 });
+
+test('accepts inclusive angular limits and preserves the coaxial pose and detached limits', () => {
+  const spin = {
+    ...lockedMate, coaxialAxis: [0, 0, -1], axialOffset: 3, axialLimits: [-3, 3],
+    coaxialPivot: [4, -2, 5],
+  };
+  for (const [coaxialAngle, min, max] of [
+    [-180, -180, 180], [180, -180, 180], [-15, -15, 30], [-15, -30, -15], [0, 0, 0],
+  ]) {
+    const driven = {...spin, coaxialAngle};
+    const angularLimits = [min, max];
+    const mate = {...driven, angularLimits};
+    assert.deepEqual(resolveAssemblyPoses(placements, [mate]), resolveAssemblyPoses(placements, [driven]));
+    assert.deepEqual(validateAssemblyMates(JSON.parse(JSON.stringify([mate]))), [mate]);
+    const [validated] = validateAssemblyMates([mate]);
+    angularLimits[0] = max + 1;
+    assert.deepEqual(validated.angularLimits, [min, max]);
+  }
+});
+
+test('rejects invalid angular limits and limits without a coaxial spin drive', () => {
+  const driven = {...lockedMate, coaxialAxis: [0, 0, 1], axialOffset: 3};
+  const coaxialPivot = [4, -2, 5];
+  const coaxialAngle = -15;
+  const angularLimits = [-15, 0];
+  const spin = {...driven, coaxialPivot, coaxialAngle};
+  const {coaxial, ...fixedOnly} = lockedMate;
+  const invalidRecords = [
+    {...fixedOnly, angularLimits},
+    {...lockedMate, angularLimits},
+    {...driven, angularLimits},
+    {...driven, coaxialPivot, angularLimits},
+    {...driven, coaxialAngle, angularLimits},
+    ...[
+      undefined, null, {0: -15, 1: 0}, [], [-15], [-15, 0, 25], [, 0], [-15, ,],
+      ['-15', 0], [-15, '0'], [NaN, 0], [-15, Infinity], [-Infinity, 0],
+      [-MAX_MATE_ANGLE - 1, 0], [-15, MAX_MATE_ANGLE + 1],
+      [0, -30], [-10, 0], [-30, -20],
+    ].map(angularLimits => ({...spin, angularLimits})),
+  ];
+  for (const mate of invalidRecords) {
+    assert.throws(() => validateAssemblyMates([mate]), /Некорректное сопряжение/);
+    assert.throws(() => resolveAssemblyPoses(placements, [mate]), /Некорректное сопряжение соосности/);
+  }
+});

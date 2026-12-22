@@ -37,7 +37,7 @@ def test_end_cap_cut_follows_signed_extrusion_depth_and_survives_native_reopen(p
     expect(dialog).not_to_be_visible(timeout=120000)
 
     created = save_document(page, tmp_path, 'cap-cut-created.json')
-    assert created['schemaVersion'] == 44
+    assert created['schemaVersion'] == 45
     cut, = created['sketchModel']['cuts']
     assert cut['targetBodyId'] == extrusion['bodyId']
     assert cut['targetCap'] == {'featureId': extrusion['id'], 'role': 'end-cap'}
@@ -67,6 +67,6 @@ def test_end_cap_cut_follows_signed_extrusion_depth_and_survives_native_reopen(p
     expect(tabs).to_have_count(original_count + 1, timeout=120000)
     expect(tabs.last).to_have_attribute('aria-selected', 'true')
     reopened = save_document(page, tmp_path, 'cap-cut-reopened.json')
-    assert reopened['schemaVersion'] == 44
+    assert reopened['schemaVersion'] == 45
     assert reopened['sketchModel']['cuts'] == [cut]
     assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(700 - 2 * math.pi, rel=1e-7)

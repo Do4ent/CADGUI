@@ -16,6 +16,8 @@ Baseline [aee1697](https://github.com/Do4ent/CADGUI/tree/aee1697), 13 December 2
 
 ## P1-07 | Workspaces
 
+Coaxial angular limits reuse the axial interval check with the existing signed angle validator. The allowed range is a single closed interval within ±180°. It does not wrap through the ±180° boundary.
+
 Axial travel uses the existing numeric field validator for decimal input and the same finite offset bounds as coaxial motion. Both the document parser and the assembly solver reject inverted ranges or offsets outside the interval. No extra solver or UI package is required.
 
 For coaxial alignment, the same BREP face catalog supplies both cylinder frames. [Three.js Quaternion.setFromUnitVectors](https://threejs.org/docs/pages/Quaternion.html#setFromUnitVectors) rotates the follower to the nearer of the two equivalent axis directions. A projection of the follower midpoint onto the leader line sets the zero position. [Vector3.addScaledVector](https://threejs.org/docs/pages/Vector3.html#addScaledVector) applies signed travel in that frame. The existing Three.js hinge rotation turns the captured follower frame around the selected cylinder line before applying travel. The leader cylinder midpoint supplies the pivot. The direction comes from the original OCCT cylinder even if the solver chose the opposite direction for alignment. The acceptance fixture creates a shaft and cuts an actual bore from a second OCCT solid before mating occurrences in separate subassemblies.

@@ -56,7 +56,7 @@ def test_named_extrusion_side_draft_lifecycle(page, tmp_path):
 
     filename = 'draft.json'
     saved = save_document(page, tmp_path, filename)
-    assert saved['schemaVersion'] == 44
+    assert saved['schemaVersion'] == 45
     draft, = saved['sketchModel']['draftFeatures']
     assert draft['id']
     bodies = {body['id']: body for body in saved['exactModel']['bodies']}
