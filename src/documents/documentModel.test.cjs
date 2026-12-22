@@ -1108,6 +1108,38 @@ hook.modelUndo();
 hook=useEditorDocuments(()=>[]);
 checkRail(rail,forwardRailPose);
 console.log('PASS slider reversal persists as one undoable edit with preserved limits and zero pose');
+// Face reselection snapshots a direction, keeping the original zero transform.
+const {Vector3,Quaternion}=require('three');
+const leaderOrientation=new Quaternion(...poses(hook).get(occurrence.id).quaternion);
+const planeRail={...rail,sliderAxis:[-1,0,0]},shaftRail={...rail,sliderAxis:[0,0,1]};
+const applyDirection=expected=>{
+ const direction=[...expected.sliderAxis];
+ moveRail(rail.sliderOffset,direction);
+ direction.fill(0);
+ hook=useEditorDocuments(()=>[]);
+ const saved=plain(parseDocument(hook.exportDocument().json));
+ assert.deepEqual(saved.assemblyFixedMates,[expected]);
+ assert.deepEqual(saved.exactModel,railNative.exactModel);
+ assert.deepEqual(saved.assemblyInstances,railNative.assemblyInstances);
+ const displacement=new Vector3(...expected.sliderAxis).applyQuaternion(leaderOrientation);
+ const pose={
+  position:new Vector3(...hingeStart.position).addScaledVector(displacement,rail.sliderOffset).toArray(),
+  quaternion:hingeStart.quaternion,
+ };
+ samePose(poses(saved).get(follower.id),pose);
+ return pose;
+};
+const planeRailPose=applyDirection(planeRail);
+const shaftRailPose=applyDirection(shaftRail);
+hook.modelUndo();
+hook=useEditorDocuments(()=>[]);
+checkRail(planeRail,planeRailPose);
+hook.modelRedo();
+hook=useEditorDocuments(()=>[]);
+checkRail(shaftRail,shaftRailPose);
+for(let i=0;i<2;i++){hook.modelUndo();hook=useEditorDocuments(()=>[]);}
+checkRail(rail,forwardRailPose);
+console.log('PASS slider direction replacement keeps the zero transform, travel limits, instances and source geometry');
 moveRail(0);
 hook=useEditorDocuments(()=>[]);
 samePose(poses(hook).get(follower.id),hingeStart);

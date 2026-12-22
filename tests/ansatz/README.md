@@ -12,7 +12,7 @@ Schema 47 adds `sliderAxis`, `sliderOffset` and optional `axialLimits` to the ca
 
 The face option captures the oriented normal from the leader’s BREP. No follower plane is needed. The OCCT test in `src/documents/assemblyFaceReferences.test.cjs` extrudes a 3–4–5 triangle and checks travel of ±5 mm on its sloping face with the leader rotated 90° around Z. The expected positive world displacement is (−4, 3, 0) mm. Run `e2e/test_assembly_face_slider.py` for face selection, highlighting, wrong-occurrence rejection and reopening.
 
-The cylinder option takes the signed axis direction from the same analytic OCCT catalog used by the hinge. The axis midpoint is irrelevant to translation. A slider stores a copy of the direction at creation and does not track subsequent face edits. The OCCT regression rotates a leader 90° about Y so its local +Z axis points along world +X. It checks both travel limits and zero with an off-center cylinder. Run `e2e/test_assembly_cylinder_slider.py` for the creation workflow.
+The cylinder option takes the signed axis direction from the same analytic OCCT catalog used by the hinge. The axis midpoint is irrelevant to translation. A slider stores a copy of the direction when a face is selected and confirmed and does not track subsequent face edits. The OCCT regression rotates a leader 90° about Y so its local +Z axis points along world +X. It checks both travel limits and zero with an off-center cylinder. Run `e2e/test_assembly_cylinder_slider.py` for creation and reselection. Both face workflows use the same schema 47 direction vector. Reselection changes the axis of the existing mate and keeps its captured relative transform.
 
 ## Driven hinge in the editor
 

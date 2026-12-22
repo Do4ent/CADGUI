@@ -1,12 +1,14 @@
-import {useEffect, useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {ExactBody,Vec3} from '../kernel/types';
-import {reverseSliderAxis,type AssemblyMate,type AssemblyWorldPose,type CoaxialAssemblyMate,type HingeAssemblyMate,type MateParameter,type SliderAssemblyMate} from './assemblyMates';
+import {reverseSliderAxis,validHingeAxis,type AssemblyMate,type AssemblyWorldPose,type CoaxialAssemblyMate,type HingeAssemblyMate,type MateParameter,type SliderAssemblyMate} from './assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
 import {rebaseAssemblyPose,type AssemblyGroup} from './assemblyHierarchy';
-import {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter,SliderDirectionToggle,SliderPreview,type HingePivotValues} from './AssemblyFixedMateDialog';
+import {AssemblyFacePickOverlay,CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter,SliderDirectionToggle,SliderFaceFields,SliderPreview,useAssemblyViewportFacePick,useMateFaces,type FaceSelection,type HingePivotValues,type SliderAxisSource} from './AssemblyFixedMateDialog';
 import {AssemblyGroupsEditor,AssemblyParentField,AssemblyPoseFields} from './AssemblyGroupsEditor';
 import {AssemblyBomDialog} from './AssemblyBomDialog';
+import type {InspectPlanarFaces} from './assemblyFaceReferences';
+import {matchesFacePickSource,type AssemblyFaceHighlight,type AssemblyViewportFacePick} from './assemblyViewportFacePick';
 
 function isHinge(mate: AssemblyMate): mate is HingeAssemblyMate {
  return 'hingeAngle' in mate && 'hingeAxis' in mate;
@@ -28,7 +30,11 @@ type Props = {
  world: ReadonlyMap<string,AssemblyWorldPose>;
  mates: readonly AssemblyMate[];
  bodies: readonly ExactBody[];
+ inspectPlanarFaces: InspectPlanarFaces;
+ onViewportPick: (request:AssemblyViewportFacePick|null) => void;
+ onFaceHighlights: (selection:readonly AssemblyFaceHighlight[]) => void;
  canCreateMate: boolean;
+ creationPickActive: boolean;
  onCreateMate: () => void;
  onDetach: (followerId: string) => void;
  onEditParameter: (followerId: string,parameter: MateParameter) => void;
@@ -36,7 +42,7 @@ type Props = {
  onGroupsChange: (next: AssemblyGroup[]) => void;
 };
 
-export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,world,mates,bodies,canCreateMate,onCreateMate,onDetach,onEditParameter,onChange,onGroupsChange}:Props) {
+export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,world,mates,bodies,inspectPlanarFaces,onViewportPick,onFaceHighlights,creationPickActive,canCreateMate,onCreateMate,onDetach,onEditParameter,onChange,onGroupsChange}:Props) {
  const [draft,setDraft]=useState<{id:string;sourceBodyId:string;name:string;parentId:string;values:string[]}|null>(null);
  const [removing,setRemoving]=useState<AssemblyInstance|null>(null);
  const [bomOpen,setBomOpen]=useState(false);
@@ -46,14 +52,59 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   id:string; kind:MateParameter['kind']; value:string; coaxialAngleInput?:string;
   axialLimitsInput:ReturnType<typeof coaxialLimitsInput>; angularLimitsInput:ReturnType<typeof coaxialLimitsInput>;
   axisInput:ReturnType<typeof hingeAxisInput>; pivotValues:HingePivotValues; sliderReversed:boolean;
+  sliderAxisSource:SliderAxisSource; sliderFace?:FaceSelection;
  }|null>(null);
+ const {pickSide,pickError,pickRequest,cancelPickButton,beginPick,endPick}=useAssemblyViewportFacePick(onViewportPick);
+ const editInvoker=useRef<HTMLButtonElement|null>(null);
+ const panelControls=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  if(panelControls.current)panelControls.current.inert=creationPickActive||!!pickSide;
+ },[creationPickActive,pickSide]);
+ const followers=new Map(mates.map(mate=>[mate.followerId,mate]));
+ const editedMate=editingParameter?followers.get(editingParameter.id):undefined;
+ const sliderLeader=editedMate&&isSlider(editedMate)?instances.find(instance=>instance.id===editedMate.leaderId):undefined;
+ const sliderBody=bodies.find(body=>body.id===sliderLeader?.sourceBodyId);
+ const sliderSource=editingParameter?.sliderAxisSource??'manual';
+ const sliderCatalog=useMateFaces(sliderSource==='manual'?undefined:sliderBody?.brep,inspectPlanarFaces);
+ const sliderSelection=editingParameter?.sliderFace;
+ const sliderIndex=sliderSelection&&sliderBody&&sliderSelection.sourceBodyId===sliderBody.id&&sliderSelection.brep===sliderBody.brep
+  ?sliderSelection.index:'';
+ const sliderPlane=sliderSource==='plane'?sliderCatalog.faces?.find(face=>String(face.faceIndex)===sliderIndex):undefined;
+ const sliderCylinder=sliderSource==='cylinder'?sliderCatalog.cylinders?.find(face=>String(face.faceIndex)===sliderIndex):undefined;
+ const sliderFaceDirection=sliderPlane?.normal??sliderCylinder?.direction;
+ const sliderFaceIndex=sliderPlane?.faceIndex??sliderCylinder?.faceIndex;
+ useLayoutEffect(()=>{
+  const request=pickRequest.current;
+  if(request&&(!sliderLeader||!sliderBody||!matchesFacePickSource(request,sliderLeader.id,sliderBody)||request.surface!==sliderSource)){
+   endPick();
+   if(editingParameter)setError('Исходная геометрия изменилась. Выберите грань заново.');
+  }
+ },[editingParameter,sliderLeader,sliderBody,sliderSource,pickRequest,endPick]);
+ useLayoutEffect(()=>{
+  if(!sliderLeader||!sliderBody||sliderFaceIndex===undefined||sliderSource==='manual')return;
+  onFaceHighlights([{occurrenceId:sliderLeader.id,sourceBodyId:sliderBody.id,brep:sliderBody.brep,
+   role:'leader',surface:sliderSource,faceIndex:sliderFaceIndex}]);
+  return ()=>onFaceHighlights([]);
+ },[sliderLeader,sliderBody,sliderFaceIndex,sliderSource,onFaceHighlights]);
+ const selectSliderFace=(sliderFace:FaceSelection|undefined)=>{
+  setEditingParameter(current=>current?.kind==='slider'?{...current,sliderFace}:current);
+  setError('');
+ };
+ const pickSliderFace=(button:HTMLButtonElement)=>{
+  if(sliderSource==='manual'||!sliderLeader||!sliderBody)return;
+  const available=sliderSource==='plane'?sliderCatalog.faces:sliderCatalog.cylinders;
+  if(!available?.length)return;
+  beginPick('leader',button,sliderLeader,sliderBody,sliderSource,available,selectSliderFace);
+ };
  const targetValue=editingParameter?parseMateParameter(editingParameter.kind,editingParameter.value):undefined;
  const editingHinge=editingParameter?.kind==='hinge';
  const editingSlider=editingParameter?.kind==='slider';
  const editingAxis=editingHinge||editingSlider;
  const editingAxialLimits=editingParameter?.kind==='coaxial'||editingSlider;
  const targetPivot=editingHinge?parseHingePivot(editingParameter.pivotValues):undefined;
- const baseAxis=editingAxis?parseHingeAxis(editingParameter.axisInput):undefined;
+ const baseAxis=editingSlider&&sliderSource!=='manual'
+  ?validHingeAxis(sliderFaceDirection)?sliderFaceDirection:undefined
+  :editingAxis?parseHingeAxis(editingParameter.axisInput):undefined;
  const targetAxis=editingSlider&&editingParameter.sliderReversed&&baseAxis!==undefined?reverseSliderAxis(baseAxis):baseAxis;
  const coaxialAngleInput=editingParameter?.coaxialAngleInput;
  const targetCoaxialAngle=coaxialAngleInput===undefined?undefined:parseCoaxialAngle(coaxialAngleInput);
@@ -64,8 +115,6 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   ?parseCoaxialAngularLimits(editingParameter.angularLimitsInput,targetRotationAngle):null;
  const canEditParameter=targetValue!==undefined&&(!editingAxis||targetAxis!==undefined)&&(!editingHinge||targetPivot!==undefined)
   &&(coaxialAngleInput===undefined||targetCoaxialAngle!==undefined)&&targetAxialLimits!==undefined&&targetAngularLimits!==undefined;
- const followers=new Map(mates.map(mate=>[mate.followerId,mate]));
- const editedMate=editingParameter?followers.get(editingParameter.id):undefined;
  let hingePreview:HingeAssemblyMate|undefined;
  if(editedMate&&isHinge(editedMate)&&canEditParameter&&targetValue!==undefined&&targetAxis&&targetPivot){
   const {angularLimits:previousAngularLimits,...mate}=editedMate;
@@ -112,7 +161,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    setDraft({...draft,parentId,values});setError('');
   }catch(e){setError(String(e));}
  };
- return <><AssemblyGroupsEditor groups={groups} instances={instances} paths={paths} world={world} onChange={onGroupsChange}/><section aria-label="Вхождения деталей">
+ return <><div ref={panelControls}><AssemblyGroupsEditor groups={groups} instances={instances} paths={paths} world={world} onChange={onGroupsChange}/><section aria-label="Вхождения деталей">
   <h3>Вхождения деталей</h3>
   <button type="button" disabled={!bodies.length||instances.length>=100} onClick={()=>open()}>Добавить вхождение</button>
   <button type="button" disabled={!canCreateMate} onClick={onCreateMate}>Создать сопряжение</button>
@@ -140,13 +189,14 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
      {parameter?.axialLimits&&<p>Осевой ход от {String(parameter.axialLimits[0]).replace('.', ',')} до {String(parameter.axialLimits[1]).replace('.', ',')} мм</p>}
      {parameter?.coaxialAngle!==undefined&&<p>Угол поворота {String(parameter.coaxialAngle).replace('.', ',')}°</p>}
      {parameter?.angularLimits&&<p>Диапазон поворота от {String(parameter.angularLimits[0]).replace('.', ',')}° до {String(parameter.angularLimits[1]).replace('.', ',')}°</p>}
-     {details&&parameter&&<button type="button" onClick={()=>{
+     {details&&parameter&&<button type="button" onClick={event=>{
+      editInvoker.current=event.currentTarget;
       const [x,y,z]=parameter.pivot??[0,0,0];
       setError('');
       setEditingParameter({id:instance.id,kind:parameter.kind,value:String(parameter.value),
        coaxialAngleInput:parameter.coaxialAngle===undefined?undefined:String(parameter.coaxialAngle),
        axialLimitsInput:coaxialLimitsInput(parameter.axialLimits),angularLimitsInput:coaxialLimitsInput(parameter.angularLimits),
-       axisInput:hingeAxisInput(parameter.axis),pivotValues:[String(x),String(y),String(z)],sliderReversed:false});
+       axisInput:hingeAxisInput(parameter.axis),pivotValues:[String(x),String(y),String(z)],sliderReversed:false,sliderAxisSource:'manual'});
      }}>{parameter.coaxialAngle===undefined?details.editLabel:'Изменить смещение и угол'}</button>}
      <button type="button" onClick={()=>{setError('');setDetaching(instance);}}>Отсоединить сопряжение</button></>}
     <button type="button" onClick={()=>setRemoving(instance)}>Удалить вхождение</button>
@@ -164,8 +214,8 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    {!current()&&<p role="status">Введите имя и конечные значения в пределах ±1 000 000 мм и ±360°.</p>}
    {error&&<p role="alert">{error}</p>}
   </Dialog>}
-  {editingParameter&&<Dialog open title={coaxialAngleInput===undefined?mateParameterDetails[editingParameter.kind].editTitle:'Осевое смещение и угол поворота сопряжения'} confirmDisabled={!canEditParameter} onCancel={()=>{setEditingParameter(null);setError('');}} onConfirm={()=>{
-   if(!canEditParameter||targetValue===undefined)return;
+  {editingParameter&&<Dialog open={!pickSide} returnFocus={editInvoker} title={coaxialAngleInput===undefined?mateParameterDetails[editingParameter.kind].editTitle:'Осевое смещение и угол поворота сопряжения'} confirmDisabled={!canEditParameter} onCancel={()=>{setEditingParameter(null);setError('');}} onConfirm={()=>{
+   if(pickSide||!canEditParameter||targetValue===undefined)return;
    const kind=editingParameter.kind;
    const parameter:MateParameter=kind==='hinge'?{kind,value:targetValue,axis:targetAxis,pivot:targetPivot,angularLimits:targetAngularLimits}
     :kind==='slider'?{kind,value:targetValue,axis:targetAxis,axialLimits:targetAxialLimits}
@@ -184,7 +234,16 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    {hasRotation&&<CoaxialAngularLimitsFields input={editingParameter.angularLimitsInput} angle={targetRotationAngle} onChange={angularLimitsInput=>{
     setEditingParameter({...editingParameter,angularLimitsInput});setError('');
    }}/>}
-   {editingAxis&&<HingeAxisFields label={editingSlider?'Ось ползуна':undefined} input={editingParameter.axisInput} onChange={axisInput=>{
+   {editingSlider&&<SliderFaceFields source={sliderSource} index={sliderIndex} catalog={sliderCatalog}
+    onSource={sliderAxisSource=>{
+     setEditingParameter({...editingParameter,sliderAxisSource,sliderFace:undefined,sliderReversed:false});setError('');
+    }}
+    onSelect={index=>selectSliderFace(index&&sliderBody?{sourceBodyId:sliderBody.id,brep:sliderBody.brep,index}:undefined)}
+    onPick={pickSliderFace}/>}
+   {sliderFaceDirection!==undefined&&(targetAxis===undefined?<p role="alert">
+    {sliderSource==='plane'?'У выбранной грани некорректная нормаль.':'У выбранной грани некорректное направление оси.'}
+   </p>:<p>Направление оси {formatHingeAxis(targetAxis)}</p>)}
+   {editingAxis&&sliderSource==='manual'&&<HingeAxisFields label={editingSlider?'Ось ползуна':undefined} input={editingParameter.axisInput} onChange={axisInput=>{
     setEditingParameter({...editingParameter,axisInput});setError('');
    }}/>}
    {editingSlider&&<SliderDirectionToggle reversed={editingParameter.sliderReversed} disabled={baseAxis===undefined}
@@ -206,5 +265,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   {removing&&<Dialog open title="Удаление вхождения" confirmLabel="Удалить" onCancel={()=>setRemoving(null)} onConfirm={()=>{
    try{onChange(instances.filter(instance=>instance.id!==removing.id));setRemoving(null);}catch(e){setError(String(e));}
   }}><p>Удалить вхождение «{removing.name}»?</p></Dialog>}
- </section></>;
+ </section></div>
+ {pickSide&&<AssemblyFacePickOverlay name={sliderLeader?.name} error={pickError} cancelButton={cancelPickButton} onCancel={endPick}/>}
+ </>;
 }
