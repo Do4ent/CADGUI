@@ -594,7 +594,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #158](https://github.com/Do4ent/CADGUI/pull/158) at `3de61d57b4b1bd6cdcb728e58b34a6173be67973` against `ffb293b`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51112877389).
 - Reviewed core 3135519 and UI 87cd901 with 21436b4. Production build, 118 suites, seven Chromium assembly tests and ten Ansatz tests passed locally.
 - Schema 47 adds numeric slider travel, direction and optional inclusive limits. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 333 hosted browser tests passed. Merged as `8a2737091cc9a1be05665c449e31a5646410f35f` with the verified tree.
 
 ## Resume
 
-Verify the CI result and exact base and head before merging #158. Then verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51119156393). Continue P1-07 with a slider direction from the normal of a selected planar face on the leader.
