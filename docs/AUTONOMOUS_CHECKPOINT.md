@@ -603,7 +603,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Reviewed e71c3ad, 64293f5 and 4bc8c27. Centered the viewport fixture. Build, 118 suites and five Chromium scenarios passed locally.
 - List and viewport capture an oriented plane normal in schema 47. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 334 hosted browser tests passed. Merged as `587a31746712aafab49e32929a402ed3b6e0ac89` with the verified tree.
+- [Main CI after #159](https://github.com/Do4ent/CADGUI/actions/runs/51137321184) passed.
+
+## P1-07 · Slider direction by cylinder axis
+
+- [PR #160](https://github.com/Do4ent/CADGUI/pull/160) at `e10485de0b39140e95ce4164a9b129820c9033fd` against `587a317`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51142682007).
+- Reviewed 4f84c09 and e7667ef. Build, 118 suites and seven Chromium scenarios passed locally.
+- List and viewport capture an analytic cylinder direction in schema 47 without coaxial alignment. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51137321184). Continue P1-07 with slider direction from a cylindrical leader face.
+Verify the exact PR head, base and full CI before merging #160. Verify the merged tree.
