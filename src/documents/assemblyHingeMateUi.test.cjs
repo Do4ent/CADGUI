@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 require.extensions['.css'] = () => {};
 
-const {CoaxialAngleField,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
+const {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
 const {AssemblyInstancesPanel} = require('./AssemblyInstancesPanel.tsx');
 const noop = () => {};
 
@@ -215,3 +215,40 @@ assert.doesNotMatch(drivenCoaxialMarkup, /Осевой ход/);
 assert.match(coaxialOccurrenceMarkup({...drivenCoaxial,axialLimits:[-20.5,-10]}), /Осевой ход от -20,5 до -10 мм/);
 assert.match(coaxialOccurrenceMarkup({...spinningCoaxial,axialLimits:[-20.5,-10]}), /Осевой ход от -20,5 до -10 мм/);
 console.log('PASS optional coaxial travel validation and occurrence rows');
+
+const angularLimitsMarkup = (input, angle) =>
+  renderToStaticMarkup(createElement(CoaxialAngularLimitsFields,{input,angle,onChange:noop}));
+assert.match(angularLimitsMarkup(disabledLimits,0), /Ограничить угол поворота/);
+assert.doesNotMatch(angularLimitsMarkup(disabledLimits,0), /checked|Минимум|Максимум/);
+assert.equal(parseCoaxialAngularLimits(disabledLimits,0), null);
+assert.equal(parseCoaxialAngularLimits({...disabledLimits,enabled:true},0), undefined);
+
+const angularStops = {...coaxialLimitsInput([-45.5,90]),min:'-45,5'};
+assert.deepEqual(parseCoaxialAngularLimits(angularStops,90), [-45.5,90]);
+assert.deepEqual(parseCoaxialAngularLimits(angularStops,-45.5), [-45.5,90]);
+assert.deepEqual(parseCoaxialAngularLimits(coaxialLimitsInput([-180,-180]),-180), [-180,-180]);
+assert.deepEqual(parseCoaxialAngularLimits(coaxialLimitsInput([-180,180]),180), [-180,180]);
+assert.equal(parseCoaxialAngularLimits(angularStops,undefined), undefined);
+assert.match(angularLimitsMarkup(angularStops,90), /checked/);
+assert.match(angularLimitsMarkup(angularStops,90), /Минимум \(°\)/);
+assert.match(angularLimitsMarkup(angularStops,90), /Максимум \(°\)/);
+assert.doesNotMatch(angularLimitsMarkup(angularStops,90), /role="alert"/);
+
+assert.equal(parseCoaxialAngularLimits(angularStops,95), undefined);
+assert.match(angularLimitsMarkup(angularStops,95), /Угол поворота должен быть в пределах диапазона поворота/);
+assert.deepEqual(parseCoaxialAngularLimits({...angularStops,max:'95'},95), [-45.5,95]);
+assert.equal(parseCoaxialAngularLimits({...angularStops,enabled:false},95), null);
+assert.equal(parseCoaxialAngularLimits({...angularStops,max:'-50'},0), undefined);
+assert.match(angularLimitsMarkup({...angularStops,max:'-50'},0), /Минимум не может превышать максимум/);
+for (const invalid of ['', '1x', 'Infinity', '180,1', '-180,1']) {
+  const invalidStops = {...angularStops,max:invalid};
+  assert.equal(parseCoaxialAngularLimits(invalidStops,0), undefined);
+  assert.match(angularLimitsMarkup(invalidStops,0), /aria-invalid="true"/);
+}
+
+assert.doesNotMatch(drivenCoaxialMarkup, /Диапазон поворота/);
+assert.doesNotMatch(spinningCoaxialMarkup, /Диапазон поворота/);
+const coaxialWithBothLimits = coaxialOccurrenceMarkup({...spinningCoaxial,axialLimits:[-20.5,-10],angularLimits:[-45.5,90]});
+assert.match(coaxialWithBothLimits, /Осевой ход от -20,5 до -10 мм/);
+assert.match(coaxialWithBothLimits, /Диапазон поворота от -45,5° до 90°/);
+console.log('PASS optional coaxial angular limit validation and occurrence rows');

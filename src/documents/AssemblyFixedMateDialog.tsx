@@ -5,7 +5,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
-import {drivenLocalPose,hingeAssemblyMateFromPoses,type CoaxialAssemblyMate,type HingeAssemblyMate,type HingeAxis,validHingeAxis,validHingePivot,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,MAX_AXIAL_OFFSET,validAxialLimits,type AxialLimits,type AssemblyMate,type MateParameter} from './assemblyMates';
+import {drivenLocalPose,hingeAssemblyMateFromPoses,type CoaxialAssemblyMate,type HingeAssemblyMate,type HingeAxis,validHingeAxis,validHingePivot,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,MAX_AXIAL_OFFSET,validAxialLimits,type AxialLimits,validAngularLimits,type AngularLimits,type AssemblyMate,type MateParameter} from './assemblyMates';
 import {coaxialMateTransform} from './coaxialMateTransform';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterField} from '../components/dialog/ParameterField';
@@ -78,7 +78,7 @@ type Props = {
  paths: ReadonlyMap<string, readonly string[]>;
  bodies: readonly ExactBody[];
  inspectPlanarFaces: InspectPlanarFaces;
- onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial',axialOffset?:number,coaxialAngle?:number,axialLimits?:AxialLimits)=>Promise<void>;
+ onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial',axialOffset?:number,coaxialAngle?:number,axialLimits?:AxialLimits,angularLimits?:AngularLimits)=>Promise<void>;
  onAttach: (leaderId: string, followerId: string, parameter?: MateParameter) => void;
  onClose: () => void;
  onViewportPick: (request:AssemblyViewportFacePick|null) => void;
@@ -111,6 +111,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [value,setValue]=useState('');
  const [coaxialAngleInput,setCoaxialAngleInput]=useState('0');
  const [axialLimitsInput,setAxialLimitsInput]=useState(()=>coaxialLimitsInput());
+ const [angularLimitsInput,setAngularLimitsInput]=useState(()=>coaxialLimitsInput());
  const [fromCylinder,setFromCylinder]=useState(false);
  const hingeFromCylinder=kind==='hinge'&&fromCylinder;
  const cylinderMode=kind==='coaxial'||hingeFromCylinder;
@@ -165,15 +166,17 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const axialOffset=kind==='coaxial'?parseMateParameter(kind,value):undefined;
  const coaxialAngle=kind==='coaxial'?parseCoaxialAngle(coaxialAngleInput):undefined;
  const axialLimits=kind==='coaxial'?parseCoaxialLimits(axialLimitsInput,axialOffset):null;
+ const angularLimits=kind==='coaxial'?parseCoaxialAngularLimits(angularLimitsInput,coaxialAngle):null;
  const leaderPose=world.get(leaderId);
  const followerPose=world.get(followerId);
  let coaxialPreview:CoaxialAssemblyMate|undefined;
  let coaxialError='';
- if(kind==='coaxial'&&leaderPose&&followerPose&&cylinder&&followerCylinder&&axialOffset!==undefined&&coaxialAngle!==undefined&&axialLimits!==undefined){
+ if(kind==='coaxial'&&leaderPose&&followerPose&&cylinder&&followerCylinder&&axialOffset!==undefined&&coaxialAngle!==undefined&&axialLimits!==undefined&&angularLimits!==undefined){
   try{
    if(!validHingePivot(cylinder.origin))throw new Error('Координаты точки оси ведущего цилиндра должны быть в пределах ±1 000 000 мм.');
    const transform=coaxialMateTransform(leaderPose,followerPose,cylinder,followerCylinder);
-   coaxialPreview={...transform,leaderId,followerId,coaxial:true,coaxialAxis:[...cylinder.direction],axialOffset,coaxialPivot:[...cylinder.origin],coaxialAngle,...(axialLimits?{axialLimits}:{})};
+   coaxialPreview={...transform,leaderId,followerId,coaxial:true,coaxialAxis:[...cylinder.direction],axialOffset,coaxialPivot:[...cylinder.origin],coaxialAngle,
+    ...(axialLimits?{axialLimits}:{}),...(angularLimits?{angularLimits}:{})};
   }catch(e){coaxialError=String(e);}
  }
  const pivot=hingeFromCylinder?cylinder?.origin:parseHingePivot(pivotValues);
@@ -264,7 +267,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   if(faceMate){
    const controller=new AbortController();
    pending.current=controller;setBusy(true);setError('');
-   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,kind,axialOffset,coaxialAngle,axialLimits??undefined)
+   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,kind,axialOffset,coaxialAngle,axialLimits??undefined,angularLimits??undefined)
     .then(()=>{if(!controller.signal.aborted)onClose();})
     .catch(error=>{if(!controller.signal.aborted)setError(String(error));})
     .finally(()=>{if(!controller.signal.aborted){pending.current=null;setBusy(false);}});
@@ -276,7 +279,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'){setKind(next);setFromCylinder(false);setValue(next==='coaxial'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'){setKind(next);setFromCylinder(false);setValue(next==='coaxial'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
@@ -324,6 +327,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
     <MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>
     <CoaxialAngleField value={coaxialAngleInput} onChange={value=>{setCoaxialAngleInput(value);setError('');}}/>
     <CoaxialLimitsFields input={axialLimitsInput} offset={axialOffset} onChange={input=>{setAxialLimitsInput(input);setError('');}}/>
+    <CoaxialAngularLimitsFields input={angularLimitsInput} angle={coaxialAngle} onChange={input=>{setAngularLimitsInput(input);setError('');}}/>
    </fieldset>
    {cylinder&&<CoaxialDirection axis={cylinder.direction}/>}
    {coaxialPreview&&<CoaxialPreview mate={coaxialPreview}/>}
@@ -434,7 +438,7 @@ export function CoaxialAngleField({value,onChange}:{value:string; onChange:(valu
 
 type CoaxialLimitsInput = {enabled:boolean; min:string; max:string};
 
-export function coaxialLimitsInput(limits?:AxialLimits|null): CoaxialLimitsInput {
+export function coaxialLimitsInput(limits?:readonly [number,number]|null): CoaxialLimitsInput {
  return {enabled:!!limits,min:limits?String(limits[0]):'',max:limits?String(limits[1]):''};
 }
 
@@ -447,23 +451,45 @@ export function parseCoaxialLimits({enabled,min,max}:CoaxialLimitsInput,offset:n
 export function CoaxialLimitsFields({input,offset,onChange}:{
  input:CoaxialLimitsInput; offset:number|undefined; onChange:(input:CoaxialLimitsInput)=>void;
 }) {
+ return <CoaxialRangeFields kind="coaxial" input={input} value={offset} onChange={onChange}/>;
+}
+
+export function parseCoaxialAngularLimits({enabled,min,max}:CoaxialLimitsInput,angle:number|undefined): AngularLimits|null|undefined {
+ if(!enabled)return null;
+ const limits=[parseCoaxialAngle(min),parseCoaxialAngle(max)];
+ return validAngularLimits(limits,angle)?limits:undefined;
+}
+
+export function CoaxialAngularLimitsFields({input,angle,onChange}:{
+ input:CoaxialLimitsInput; angle:number|undefined; onChange:(input:CoaxialLimitsInput)=>void;
+}) {
+ return <CoaxialRangeFields kind="angular" input={input} value={angle} onChange={onChange}/>;
+}
+
+function CoaxialRangeFields({kind,input,value,onChange}:{
+ kind:'coaxial'|'angular'; input:CoaxialLimitsInput; value:number|undefined; onChange:(input:CoaxialLimitsInput)=>void;
+}) {
  const {enabled,min,max}=input;
- const minimum=parseMateParameter('coaxial',min);
- const maximum=parseMateParameter('coaxial',max);
+ const {icon,unit}=mateParameterDetails[kind];
+ const angular=kind==='angular';
+ const minimum=parseMateParameter(kind,min);
+ const maximum=parseMateParameter(kind,max);
  const rangeError=minimum!==undefined&&maximum!==undefined
   ? minimum>maximum ? 'Минимум не может превышать максимум.'
-   : offset!==undefined&&(offset<minimum||offset>maximum) ? 'Осевое смещение должно быть в пределах осевого хода.' : undefined
+   : value!==undefined&&(value<minimum||value>maximum)
+    ? (angular?'Угол поворота должен быть в пределах диапазона поворота.':'Осевое смещение должно быть в пределах осевого хода.')
+    : undefined
   : undefined;
  return <>
-  <label style={{display:'flex',alignItems:'center',gap:6}}><span aria-hidden="true"><TechnicalIcon kind="length" size={18}/></span>
+  <label style={{display:'flex',alignItems:'center',gap:6}}><span aria-hidden="true"><TechnicalIcon kind={icon} size={18}/></span>
    <input type="checkbox" style={{margin:0,padding:0}} checked={enabled} onChange={event=>onChange({...input,enabled:event.target.checked})}/>
-   Ограничить осевой ход
+   {angular?'Ограничить угол поворота':'Ограничить осевой ход'}
   </label>
   {enabled&&<>
-   <ParameterField label="Минимум (мм)" icon="length" value={min}
-    error={validateNumber(min.replace(',', '.'),mateParameterDetails.coaxial)} onChange={min=>onChange({...input,min})}/>
-   <ParameterField label="Максимум (мм)" icon="length" value={max}
-    error={validateNumber(max.replace(',', '.'),mateParameterDetails.coaxial)} onChange={max=>onChange({...input,max})}/>
+   <ParameterField label={`Минимум (${unit})`} icon={icon} value={min}
+    error={validateNumber(min.replace(',', '.'),mateParameterDetails[kind])} onChange={min=>onChange({...input,min})}/>
+   <ParameterField label={`Максимум (${unit})`} icon={icon} value={max}
+    error={validateNumber(max.replace(',', '.'),mateParameterDetails[kind])} onChange={max=>onChange({...input,max})}/>
    {rangeError&&<p role="alert">{rangeError}</p>}
   </>}
  </>;

@@ -31,6 +31,7 @@ export interface HingeAssemblyMate extends FixedAssemblyMate {
   hingePivot?: Triple;
 }
 export type AxialLimits = readonly [number, number];
+export type AngularLimits = readonly [number, number];
 // The aligned zero pose and optional drives along and around the original leader cylinder axis.
 export interface CoaxialAssemblyMate extends FixedAssemblyMate {
   coaxial: true;
@@ -39,6 +40,7 @@ export interface CoaxialAssemblyMate extends FixedAssemblyMate {
   axialLimits?: AxialLimits;
   coaxialPivot?: Triple;
   coaxialAngle?: number;
+  angularLimits?: AngularLimits;
 }
 export interface PlanarAssemblyMate extends FixedAssemblyMate {
   leaderFace: AssemblyPlanarFaceReference;
@@ -53,20 +55,29 @@ export type MateParameter = {
   coaxialAngle?: number;
   // Omit to preserve existing limits on edit, or pass null to remove them.
   axialLimits?: AxialLimits | null;
+  angularLimits?: AngularLimits | null;
 };
 export const MAX_AXIAL_OFFSET = 1e6;
 export const validAxialOffset = (offset: unknown): offset is number =>
   typeof offset === 'number' && Number.isFinite(offset) && Math.abs(offset) <= MAX_AXIAL_OFFSET;
-export function validAxialLimits(limits: unknown, offset: unknown): limits is AxialLimits {
+function validDriveLimits(
+  limits: unknown, value: unknown, validValue: (input: unknown) => input is number,
+): limits is readonly [number, number] {
   if (!Array.isArray(limits) || limits.length !== 2 || !Object.hasOwn(limits, 0) || !Object.hasOwn(limits, 1)) {
     return false;
   }
   const min = limits[0];
   const max = limits[1];
-  return validAxialOffset(min) && validAxialOffset(max) && validAxialOffset(offset) && min <= offset && offset <= max;
+  return validValue(min) && validValue(max) && validValue(value) && min <= value && value <= max;
+}
+export function validAxialLimits(limits: unknown, offset: unknown): limits is AxialLimits {
+  return validDriveLimits(limits, offset, validAxialOffset);
 }
 export const MAX_MATE_ANGLE = 180;
 export const validMateAngle = (angle: unknown): angle is number => typeof angle === 'number' && Number.isFinite(angle) && Math.abs(angle) <= MAX_MATE_ANGLE;
+export function validAngularLimits(limits: unknown, angle: unknown): limits is AngularLimits {
+  return validDriveLimits(limits, angle, validMateAngle);
+}
 export const MAX_MATE_DISTANCE = Math.hypot(2e6, 2e6, 2e6);
 export const validMateDistance = (distance: number) =>
   Number.isFinite(distance) && distance >= 0 && distance <= MAX_MATE_DISTANCE;
@@ -169,14 +180,16 @@ export function resolveAssemblyPoses(
     const hasAxialDrive = 'coaxialAxis' in mate || 'axialOffset' in mate;
     const hasAxialLimits = 'axialLimits' in mate;
     const hasSpin = 'coaxialPivot' in mate || 'coaxialAngle' in mate;
-    if ('coaxial' in mate || hasAxialDrive || hasAxialLimits || hasSpin) {
+    const hasAngularLimits = 'angularLimits' in mate;
+    if ('coaxial' in mate || hasAxialDrive || hasAxialLimits || hasSpin || hasAngularLimits) {
       if (!('coaxial' in mate) || mate.coaxial !== true || 'distance' in mate || 'direction' in mate ||
           'angle' in mate || 'leaderFace' in mate || 'followerFace' in mate || 'hingeAngle' in mate ||
           'hingeAxis' in mate || 'hingePivot' in mate ||
           (hasAxialDrive && (!validCoaxialAxis(mate.coaxialAxis) || !validAxialOffset(mate.axialOffset))) ||
           (hasAxialLimits && (!hasAxialDrive || !validAxialLimits(mate.axialLimits, mate.axialOffset))) ||
           (hasSpin && (!hasAxialDrive || !validHingePivot(mate.coaxialPivot) ||
-            !validMateAngle(mate.coaxialAngle)))) {
+            !validMateAngle(mate.coaxialAngle))) ||
+          (hasAngularLimits && (!hasSpin || !validAngularLimits(mate.angularLimits, mate.coaxialAngle)))) {
         throw new Error('Некорректное сопряжение соосности');
       }
     }
@@ -328,6 +341,8 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     if (isCoaxial && hasAxialLimits) keys.push('axialLimits');
     const hasSpin = Object.hasOwn(raw, 'coaxialPivot') || Object.hasOwn(raw, 'coaxialAngle');
     if (isCoaxial && hasSpin) keys.push('coaxialPivot', 'coaxialAngle');
+    const hasAngularLimits = Object.hasOwn(raw, 'angularLimits');
+    if (isCoaxial && hasAngularLimits) keys.push('angularLimits');
     if ((isCoaxial && raw.coaxial !== true) ||
         (Number(isCoaxial) + Number(isDistance) + Number(isAngular) + Number(isHinge) + Number(isPlanar) > 1) || Object.keys(raw).length !== keys.length || !keys.every(key => Object.hasOwn(raw, key)) ||
         typeof raw.leaderId !== 'string' || typeof raw.followerId !== 'string' || !finite(raw.quaternion, 4)) {
@@ -335,7 +350,8 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     }
     if ((hasAxialDrive && (!isCoaxial || !validCoaxialAxis(raw.coaxialAxis) || !validAxialOffset(raw.axialOffset))) ||
         (hasAxialLimits && (!hasAxialDrive || !validAxialLimits(raw.axialLimits, raw.axialOffset))) ||
-        (hasSpin && (!hasAxialDrive || !validHingePivot(raw.coaxialPivot) || !validMateAngle(raw.coaxialAngle)))) {
+        (hasSpin && (!hasAxialDrive || !validHingePivot(raw.coaxialPivot) || !validMateAngle(raw.coaxialAngle))) ||
+        (hasAngularLimits && (!hasSpin || !validAngularLimits(raw.angularLimits, raw.coaxialAngle)))) {
       throw Error('Некорректное сопряжение соосности');
     }
     if (isDistance) {
@@ -363,6 +379,7 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
       ...(hasAxialDrive ? {coaxialAxis: [...raw.coaxialAxis]} : {}),
       ...(hasAxialLimits ? {axialLimits: [raw.axialLimits[0], raw.axialLimits[1]]} : {}),
       ...(hasSpin ? {coaxialPivot: [...raw.coaxialPivot]} : {}),
+      ...(hasAngularLimits ? {angularLimits: [raw.angularLimits[0], raw.angularLimits[1]]} : {}),
     };
   });
 }
