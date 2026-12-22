@@ -42,7 +42,13 @@ def test_face_normal_slider_pick_move_and_reopen(page, tmp_path):
     select_follower = dialog.get_by_label('Ведомое вхождение', exact=True)
     select_leader.select_option(leader)
     select_follower.select_option(follower)
-    dialog.get_by_label('Осевое смещение (мм)', exact=True).fill('-2')
+    offset = dialog.get_by_label('Осевое смещение (мм)', exact=True)
+    offset.fill('-2')
+    dialog.get_by_label('Ограничить осевой ход', exact=True).check()
+    minimum = dialog.get_by_label('Минимум (мм)', exact=True)
+    maximum = dialog.get_by_label('Максимум (мм)', exact=True)
+    minimum.fill('-2')
+    maximum.fill('1')
     axis = dialog.get_by_label('Ось ползуна', exact=True)
     axis.select_option('custom')
     custom_y = dialog.get_by_label('Направление Y', exact=True)
@@ -54,11 +60,13 @@ def test_face_normal_slider_pick_move_and_reopen(page, tmp_path):
     pick = dialog.get_by_role('button', name='Выбрать ведущую грань в 3D', exact=True)
     confirm = dialog.get_by_role('button', name='ОК', exact=True)
     preview = dialog.locator('[data-slider-preview]')
+    reverse = dialog.get_by_role('button', name='Обратить направление', exact=True)
     highlight = page.locator('[data-assembly-face-highlight="leader"]').first
     expect(face.locator('option[value="0"]')).to_have_count(1, timeout=120000)
     expect(dialog.get_by_label('Ведомая грань', exact=True)).to_have_count(0)
     expect(confirm).to_be_disabled()
     expect(preview).to_have_count(0)
+    expect(reverse).to_be_disabled()
 
     # Face 0 has a -X outward normal. Negative travel along it moves the
     # follower in +X in the leader frame, which is +Y in the viewport.
@@ -67,10 +75,19 @@ def test_face_normal_slider_pick_move_and_reopen(page, tmp_path):
     expect(highlight).to_have_attribute('data-face-index', '0')
     expect(preview).to_contain_text('X = 2 мм')
     expect(confirm).to_be_enabled()
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'true')
+    expect(preview).to_contain_text('X = -2 мм')
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+    expect(preview).to_contain_text('X = 2 мм')
+    reverse.click()
 
     select_leader.select_option(follower)
     select_follower.select_option(leader)
     expect(face).to_have_value('')
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+    expect(reverse).to_be_disabled()
     expect(highlight).to_have_count(0)
     expect(confirm).to_be_disabled()
     select_leader.select_option(leader)
@@ -95,24 +112,30 @@ def test_face_normal_slider_pick_move_and_reopen(page, tmp_path):
     expect(preview).to_contain_text('Z = -2 мм')
 
     face.select_option('0')
+    reverse.click()
+    expect(preview).to_contain_text('X = -2 мм')
+    expect(offset).to_have_value('-2')
+    expect(minimum).to_have_value('-2')
+    expect(maximum).to_have_value('1')
     assert_world_pose(page, follower, [3, 0, 0], 30)
     confirm.click()
     expect(dialog).not_to_be_visible()
     expect(highlight).to_have_count(0)
-    assert_world_pose(page, follower, [3, 2, 0], 30)
+    assert_world_pose(page, follower, [3, -2, 0], 30)
 
     filename = 'face-slider.json'
     saved = save_document(page, tmp_path, filename)
     assert saved['exactModel'] == before['exactModel']
     (mate,) = saved['assemblyFixedMates']
     assert (mate['leaderId'], mate['followerId']) == (leader, follower)
-    assert mate['sliderAxis'] == pytest.approx([-1, 0, 0])
+    assert mate['sliderAxis'] == pytest.approx([1, 0, 0])
     assert mate['sliderOffset'] == -2
+    assert mate['axialLimits'] == [-2, 1]
     assert mate['translation'] == pytest.approx([0, -6, 0], abs=1e-8)
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     count = tabs.count()
     page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / filename))
     expect(tabs).to_have_count(count + 1, timeout=120000)
-    assert_world_pose(page, follower, [3, 2, 0], 30)
+    assert_world_pose(page, follower, [3, -2, 0], 30)
     reopened = save_document(page, tmp_path, 'face-slider-reopened.json')
     assert reopened['assemblyFixedMates'] == [mate]

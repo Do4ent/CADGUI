@@ -106,6 +106,14 @@ export function validHingeAxis(axis: unknown): axis is HingeAxis {
   const magnitude = axisComponentMagnitude([axis[0], axis[1], axis[2]]);
   return magnitude > 0 && magnitude <= MAX_HINGE_AXIS_COMPONENT;
 }
+/** Reverse a slider direction without mutating shared axes or rescaling custom input. */
+export function reverseSliderAxis(axis: HingeAxis): HingeAxis {
+  if (!validHingeAxis(axis)) throw new Error('Некорректное направление ползуна');
+  const direction = typeof axis === 'string' ? hingeAxes[axis].clone() : new Vector3(...axis);
+  const {x, y, z} = direction.negate();
+  return [x || 0, y || 0, z || 0];
+}
+
 const unitAxis = (axis: HingeAxis) => {
   if (typeof axis === 'string') return hingeAxes[axis];
   const [x, y, z] = axis;

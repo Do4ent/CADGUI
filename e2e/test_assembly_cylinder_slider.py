@@ -21,7 +21,13 @@ def test_cylinder_slider_capture_move_and_reopen(page, tmp_path, selection):
     dialog = page.get_by_role('dialog', name='Ползун', exact=True)
     dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
     dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
-    dialog.get_by_label('Осевое смещение (мм)', exact=True).fill('-3')
+    offset = dialog.get_by_label('Осевое смещение (мм)', exact=True)
+    offset.fill('-3')
+    dialog.get_by_label('Ограничить осевой ход', exact=True).check()
+    minimum = dialog.get_by_label('Минимум (мм)', exact=True)
+    maximum = dialog.get_by_label('Максимум (мм)', exact=True)
+    minimum.fill('-3')
+    maximum.fill('2')
     axis = dialog.get_by_label('Ось ползуна', exact=True)
     axis.select_option('custom')
     custom_y = dialog.get_by_label('Направление Y', exact=True)
@@ -33,6 +39,7 @@ def test_cylinder_slider_capture_move_and_reopen(page, tmp_path, selection):
     pick = dialog.get_by_role('button', name='Выбрать цилиндрическую грань в 3D', exact=True)
     confirm = dialog.get_by_role('button', name='ОК', exact=True)
     preview = dialog.locator('[data-slider-preview]')
+    reverse = dialog.get_by_role('button', name='Обратить направление', exact=True)
     highlight = page.locator('[data-assembly-face-highlight="leader"]').first
 
     cylinder_mode.check()
@@ -40,12 +47,17 @@ def test_cylinder_slider_capture_move_and_reopen(page, tmp_path, selection):
     expect(dialog.get_by_label('Цилиндрическая грань ведомого', exact=True)).to_have_count(0)
     expect(confirm).to_be_disabled()
     expect(preview).to_have_count(0)
+    expect(reverse).to_be_disabled()
     faces.select_option('0')
     expect(highlight).to_have_attribute('data-occurrence-id', leader)
     expect(highlight).to_have_attribute('data-face-index', '0')
 
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'true')
     planar_mode.check()
     expect(cylinder_mode).not_to_be_checked()
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+    expect(reverse).to_be_disabled()
     planar_faces = dialog.get_by_label('Ведущая грань', exact=True)
     expect(planar_faces).to_have_value('')
     expect(highlight).to_have_count(0)
@@ -81,13 +93,25 @@ def test_cylinder_slider_capture_move_and_reopen(page, tmp_path, selection):
     expect(page.locator('[data-assembly-face-highlight="follower"]')).to_have_count(0)
     expect(preview).to_contain_text('X = 8 мм')
     expect(preview).to_contain_text('Z = -3 мм')
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'true')
+    expect(preview).to_contain_text('Z = 3 мм')
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+    expect(preview).to_contain_text('Z = -3 мм')
+    reverse.click()
+    expect(preview).to_contain_text('X = 8 мм')
+    expect(preview).to_contain_text('Z = 3 мм')
+    expect(offset).to_have_value('-3')
+    expect(minimum).to_have_value('-3')
+    expect(maximum).to_have_value('2')
     assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx([4, 0, 0])
     confirm.click()
     expect(dialog).not_to_be_visible()
     expect(highlight).to_have_count(0)
 
-    # The leader's local +Z points along world -Y after its 90° X rotation.
-    travel_pose = [4, 3, 0]
+    # The reversed local -Z axis points along world +Y after the leader's 90° X rotation.
+    travel_pose = [4, -3, 0]
     assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(travel_pose)
     assert json.loads(marker.get_attribute('data-assembly-world-quaternion')) == pytest.approx(initial_orientation)
     filename = 'cylinder-slider.json'
@@ -96,11 +120,14 @@ def test_cylinder_slider_capture_move_and_reopen(page, tmp_path, selection):
     assert saved['exactModel'] == before['exactModel']
     (mate,) = saved['assemblyFixedMates']
     assert (mate['leaderId'], mate['followerId']) == (leader, follower)
-    assert mate['sliderAxis'] == pytest.approx([0, 0, 1])
+    assert mate['sliderAxis'] == pytest.approx([0, 0, -1])
     assert mate['sliderOffset'] == -3
+    assert mate['axialLimits'] == [-3, 2]
     assert mate['translation'] == pytest.approx([8, 0, 0], abs=1e-8)
     assert mate['quaternion'] == pytest.approx([0, 0, 0, 1])
-    assert set(mate) == {'leaderId', 'followerId', 'translation', 'quaternion', 'sliderAxis', 'sliderOffset'}
+    assert set(mate) == {
+        'leaderId', 'followerId', 'translation', 'quaternion', 'sliderAxis', 'sliderOffset', 'axialLimits'
+    }
 
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     count = tabs.count()
