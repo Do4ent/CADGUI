@@ -102,7 +102,7 @@ def test_named_pocket_edge_modifier_checks_size_and_survives_reopen(
     original_bodies = {body['id']: body for body in before['exactModel']['bodies']}
     result_bodies = {body['id']: body for body in modified['exactModel']['bodies']}
     result_id, = result_bodies.keys() - original_bodies.keys()
-    assert modified['schemaVersion'] == 46
+    assert modified['schemaVersion'] == 47
     assert {
         key: value for key, value in modified['sketchModel'].items() if key != 'edgeModifiers'
     } == before['sketchModel']

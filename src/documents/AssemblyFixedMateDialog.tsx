@@ -5,7 +5,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
-import {drivenLocalPose,hingeAssemblyMateFromPoses,type CoaxialAssemblyMate,type HingeAssemblyMate,type HingeAxis,validHingeAxis,validHingePivot,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,MAX_AXIAL_OFFSET,validAxialLimits,type AxialLimits,validAngularLimits,type AngularLimits,type AssemblyMate,type MateParameter} from './assemblyMates';
+import {drivenLocalPose,hingeAssemblyMateFromPoses,type CoaxialAssemblyMate,type HingeAssemblyMate,sliderAssemblyMateFromPoses,type SliderAssemblyMate,type HingeAxis,validHingeAxis,validHingePivot,MAX_HINGE_AXIS_COMPONENT,fixedAssemblyMateFromPoses,type AssemblyWorldPose,MAX_HINGE_PIVOT_COORDINATE,MAX_MATE_ANGLE,MAX_MATE_DISTANCE,MAX_AXIAL_OFFSET,validAxialLimits,type AxialLimits,validAngularLimits,type AngularLimits,type AssemblyMate,type MateParameter} from './assemblyMates';
 import {coaxialMateTransform} from './coaxialMateTransform';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterField} from '../components/dialog/ParameterField';
@@ -51,6 +51,16 @@ export function CoaxialPreview({mate}:{mate:CoaxialAssemblyMate}) {
  const {offset} = drivenLocalPose(mate);
  return <div role="status" data-coaxial-preview="" style={{border:'1px solid currentColor',padding:8}}>
   <strong>Начало координат ведомого в системе ведущего</strong>
+  <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+   {offset.toArray().map((v,i)=><span key={i}>{'XYZ'[i]} = {format(v)} мм</span>)}
+  </div>
+ </div>;
+}
+
+export function SliderPreview({mate}:{mate:SliderAssemblyMate}) {
+ const {offset} = drivenLocalPose(mate);
+ return <div role="status" data-slider-preview="" style={{border:'1px solid currentColor',padding:8}}>
+  <strong>Положение ведомого в системе ведущего после смещения вдоль оси {formatHingeAxis(mate.sliderAxis)}</strong>
   <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
    {offset.toArray().map((v,i)=><span key={i}>{'XYZ'[i]} = {format(v)} мм</span>)}
   </div>
@@ -117,6 +127,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const cylinderMode=kind==='coaxial'||hingeFromCylinder;
  const faceMate=kind==='planar'||kind==='coaxial';
  const [axisInput,setAxisInput]=useState(()=>hingeAxisInput());
+ const [sliderAxisInput,setSliderAxisInput]=useState(()=>hingeAxisInput('X'));
  const [pivotValues,setPivotValues]=useState<HingePivotValues>(['0','0','0']);
  const [error,setError]=useState('');
  const [leaderFace,setLeaderFace]=useState<FaceSelection>();
@@ -165,7 +176,8 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const followerCylinder=followerCatalog.cylinders?.find(face=>String(face.faceIndex)===followerIndex);
  const axialOffset=kind==='coaxial'?parseMateParameter(kind,value):undefined;
  const coaxialAngle=kind==='coaxial'?parseCoaxialAngle(coaxialAngleInput):undefined;
- const axialLimits=kind==='coaxial'?parseCoaxialLimits(axialLimitsInput,axialOffset):null;
+ const axialLimits=kind==='coaxial'||kind==='slider'
+  ?parseCoaxialLimits(axialLimitsInput,kind==='slider'?target:axialOffset):null;
  const rotationAngle=kind==='hinge'?target:coaxialAngle;
  const angularLimits=kind==='hinge'||kind==='coaxial'?parseCoaxialAngularLimits(angularLimitsInput,rotationAngle):null;
  const leaderPose=world.get(leaderId);
@@ -207,9 +219,13 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  useLayoutEffect(()=>()=>onFaceHighlights([]),[onFaceHighlights]);
  const selectedFaces = leaderCatalog.faces?.some(face=>String(face.faceIndex)===leaderIndex) &&
   followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex);
+ const sliderAxis=kind==='slider'?parseHingeAxis(sliderAxisInput):undefined;
+ const sliderPreview=kind==='slider'&&followerValid&&leaderPose&&followerPose
+  &&target!==undefined&&sliderAxis!==undefined&&axialLimits!==undefined
+  ?sliderAssemblyMateFromPoses(world,leaderId,followerId,target,sliderAxis,axialLimits??undefined):undefined;
  const hingeValid=target!==undefined&&hingeAxis!==undefined&&pivot!==undefined&&angularLimits!==undefined;
  const canConfirm=!busy&&followerValid&&(kind==='coaxial'?!!coaxialPreview:kind==='planar'?selectedFaces:
-  kind==='hinge'?hingeValid:kind==='fixed'||target!==undefined);
+  kind==='hinge'?hingeValid:kind==='slider'?!!sliderPreview:kind==='fixed'||target!==undefined);
  const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':mateParameterDetails[kind].title;
  const close=()=>{pending.current?.abort();onClose();};
  const endPick=()=>{
@@ -277,17 +293,19 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    return;
   }
   const parameter:MateParameter|undefined=kind==='fixed'||faceMate||target===undefined?undefined:
-   kind==='hinge'?{kind,value:target,axis:hingeAxis,pivot,angularLimits}:{kind,value:target};
+   kind==='hinge'?{kind,value:target,axis:hingeAxis,pivot,angularLimits}:
+   kind==='slider'?{kind,value:target,axis:sliderAxis,axialLimits}:{kind,value:target};
   try{onAttach(leaderId,followerId,parameter);onClose();}catch(e){setError(String(e));}
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'){setKind(next);setFromCylinder(false);setValue(next==='coaxial'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'||next==='slider'){setKind(next);setFromCylinder(false);setValue(next==='coaxial'||next==='slider'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
    <option value="angular">Угловое</option>
    <option value="hinge">Шарнир</option>
+   <option value="slider">Ползун</option>
    <option value="planar">Совмещение плоских граней</option>
    <option value="coaxial">Соосность</option>
   </select></label>
@@ -338,7 +356,10 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   </>}
   {kind==='hinge'&&!cylinderMode&&<HingeAxisFields input={axisInput} onChange={input=>{setAxisInput(input);setError('');}}/>}
   {kind==='hinge'&&!cylinderMode&&<HingePivotFields values={pivotValues} onChange={values=>{setPivotValues(values);setError('');}}/>}
+  {kind==='slider'&&<HingeAxisFields label="Ось ползуна" input={sliderAxisInput} onChange={input=>{setSliderAxisInput(input);setError('');}}/>}
   {kind!=='fixed'&&!faceMate&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
+  {kind==='slider'&&<CoaxialLimitsFields input={axialLimitsInput} offset={target} onChange={input=>{setAxialLimitsInput(input);setError('');}}/>}
+  {sliderPreview&&<SliderPreview mate={sliderPreview}/>}
   {kind==='hinge'&&<CoaxialAngularLimitsFields input={angularLimitsInput} angle={target} onChange={input=>{setAngularLimitsInput(input);setError('');}}/>}
   {kind==='hinge'&&hingeValid&&leader&&follower&&
    <HingePreview mate={hingeAssemblyMateFromPoses(world,leader.id,follower.id,target,hingeAxis,pivot)}/>}
@@ -348,6 +369,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   {kind==='planar'&&<p>Плоскости совмещаются, а внешние нормали направляются навстречу друг другу.</p>}
   {kind==='coaxial'&&<p>Нулевое смещение сохраняет осевое положение середины ведомого цилиндра при совмещении осей. Положительное смещение направлено вдоль оси ведущего цилиндра. При 0° сохраняется ориентация после совмещения осей.</p>}
   {kind==='distance'&&<p>Расстояние измеряется между началами координат вхождений. Сопряжение сохраняет направление и относительный поворот. Для совпадающих начал используется ось +X ведущего вхождения.</p>}
+  {kind==='slider'&&<p>Текущее положение ведомого соответствует смещению 0 мм. Направление оси задано в системе ведущего вхождения.</p>}
   {kind==='hinge'&&<p>Текущее положение ведомого соответствует углу 0°. Точка и направление оси шарнира заданы в системе ведущего вхождения.</p>}
   {error&&<p role="alert">{error}</p>}
  </Dialog>
@@ -416,6 +438,7 @@ export const mateParameterDetails = {
  distance: {title:'Сопряжение по расстоянию', editTitle:'Расстояние сопряжения', editLabel:'Изменить расстояние', label:'Расстояние (мм)', icon:'length', unit:'мм', min:0, max:MAX_MATE_DISTANCE},
  angular: {title:'Угловое сопряжение', editTitle:'Угол сопряжения', editLabel:'Изменить угол', label:'Угол (°)', icon:'angle', unit:'°', min:-MAX_MATE_ANGLE, max:MAX_MATE_ANGLE},
  hinge: {title:'Шарнир', editTitle:'Угол шарнира', editLabel:'Изменить угол шарнира', label:'Угол шарнира (°)', icon:'angle', unit:'°', min:-MAX_MATE_ANGLE, max:MAX_MATE_ANGLE},
+ slider: {title:'Ползун', editTitle:'Смещение ползуна', editLabel:'Изменить смещение ползуна', label:'Осевое смещение (мм)', icon:'length', unit:'мм', min:-MAX_AXIAL_OFFSET, max:MAX_AXIAL_OFFSET},
  coaxial: {title:'Соосность', editTitle:'Осевое смещение сопряжения', editLabel:'Изменить осевое смещение', label:'Осевое смещение (мм)', icon:'length', unit:'мм', min:-MAX_AXIAL_OFFSET, max:MAX_AXIAL_OFFSET},
 } as const;
 
@@ -427,7 +450,7 @@ export function parseMateParameter(kind: MateParameter['kind'], value: string): 
 export function MateParameterField({kind,value,onChange}:{kind:MateParameter['kind']; value:string; onChange:(value:string)=>void}) {
  const details = mateParameterDetails[kind];
  return <ParameterField label={details.label} icon={details.icon} value={value} onChange={onChange}
-  error={value||kind==='coaxial' ? validateNumber(value.replace(',', '.'),details) : undefined}/>;
+  error={value||kind==='coaxial'||kind==='slider' ? validateNumber(value.replace(',', '.'),details) : undefined}/>;
 }
 
 export function parseCoaxialAngle(value: string): number | undefined {
@@ -521,11 +544,11 @@ export function parseHingeAxis({mode,values}:HingeAxisInput): HingeAxis|undefine
  return validHingeAxis(direction)?direction:undefined;
 }
 
-export function HingeAxisFields({input,onChange}:{input:HingeAxisInput;onChange:(input:HingeAxisInput)=>void}) {
+export function HingeAxisFields({input,onChange,label='Ось шарнира'}:{input:HingeAxisInput;onChange:(input:HingeAxisInput)=>void;label?:string}) {
  const {mode,values}=input;
  const zeroDirection=mode==='custom'&&!values.some(hingeAxisComponentError)&&parseHingeAxis(input)===undefined;
  return <>
-  <label><span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>Ось шарнира <select aria-label="Ось шарнира" value={mode} onChange={event=>{
+  <label><span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>{label} <select aria-label={label} value={mode} onChange={event=>{
    const mode=event.target.value;
    if(mode==='X'||mode==='Y'||mode==='Z'||mode==='custom')onChange({...input,mode});
   }}>

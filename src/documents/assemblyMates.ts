@@ -33,6 +33,11 @@ export interface HingeAssemblyMate extends FixedAssemblyMate {
 }
 export type AxialLimits = readonly [number, number];
 export type AngularLimits = readonly [number, number];
+export interface SliderAssemblyMate extends FixedAssemblyMate {
+  sliderAxis: HingeAxis;
+  sliderOffset: number;
+  axialLimits?: AxialLimits;
+}
 // The aligned zero pose and optional drives along and around the original leader cylinder axis.
 export interface CoaxialAssemblyMate extends FixedAssemblyMate {
   coaxial: true;
@@ -47,9 +52,9 @@ export interface PlanarAssemblyMate extends FixedAssemblyMate {
   leaderFace: AssemblyPlanarFaceReference;
   followerFace: AssemblyPlanarFaceReference;
 }
-export type AssemblyMate = FixedAssemblyMate | DistanceAssemblyMate | AngularAssemblyMate | HingeAssemblyMate | PlanarAssemblyMate | CoaxialAssemblyMate;
+export type AssemblyMate = FixedAssemblyMate | DistanceAssemblyMate | AngularAssemblyMate | HingeAssemblyMate | PlanarAssemblyMate | CoaxialAssemblyMate | SliderAssemblyMate;
 export type MateParameter = {
-  kind: 'distance' | 'angular' | 'hinge' | 'coaxial';
+  kind: 'distance' | 'angular' | 'hinge' | 'coaxial' | 'slider';
   value: number;
   axis?: HingeAxis;
   pivot?: Triple;
@@ -101,14 +106,15 @@ export function validHingeAxis(axis: unknown): axis is HingeAxis {
   const magnitude = axisComponentMagnitude([axis[0], axis[1], axis[2]]);
   return magnitude > 0 && magnitude <= MAX_HINGE_AXIS_COMPONENT;
 }
-const axisRotation = (axis: HingeAxis, degrees: number) => {
-  if (typeof axis === 'string') return new Quaternion().setFromAxisAngle(hingeAxes[axis], degrees * radians);
+const unitAxis = (axis: HingeAxis) => {
+  if (typeof axis === 'string') return hingeAxes[axis];
   const [x, y, z] = axis;
   // Scale first so subnormal components retain their direction during normalization.
   const magnitude = axisComponentMagnitude(axis);
-  const unit = new Vector3(x / magnitude, y / magnitude, z / magnitude).normalize();
-  return new Quaternion().setFromAxisAngle(unit, degrees * radians);
+  return new Vector3(x / magnitude, y / magnitude, z / magnitude).normalize();
 };
+const axisRotation = (axis: HingeAxis, degrees: number) =>
+  new Quaternion().setFromAxisAngle(unitAxis(axis), degrees * radians);
 const heading = (orientation: Quaternion) => {
   const axis = new Vector3(1, 0, 0).applyQuaternion(orientation);
   return Math.hypot(axis.x, axis.y) < 1e-9 ? undefined : Math.atan2(axis.y, axis.x) / radians;
@@ -147,6 +153,7 @@ export function drivenLocalPose(mate: AssemblyMate) {
     }
     relative.premultiply(drive);
   }
+  if ('sliderOffset' in mate && mate.sliderOffset !== 0) offset.addScaledVector(unitAxis(mate.sliderAxis), mate.sliderOffset);
   if ('angle' in mate) relative.premultiply(axisRotation('Z', mate.angle));
   return {offset, relative};
 }
@@ -183,7 +190,16 @@ export function resolveAssemblyPoses(
     const hasSpin = 'coaxialPivot' in mate || 'coaxialAngle' in mate;
     const hasAngularLimits = 'angularLimits' in mate;
     const hasHinge = 'hingeAngle' in mate || 'hingeAxis' in mate || 'hingePivot' in mate;
-    if ('coaxial' in mate || hasAxialDrive || hasAxialLimits || hasSpin || (hasAngularLimits && !hasHinge)) {
+    const hasSlider = 'sliderAxis' in mate || 'sliderOffset' in mate;
+    if (hasSlider) {
+      if (!('sliderAxis' in mate) || !('sliderOffset' in mate) ||
+          'coaxial' in mate || 'distance' in mate || 'direction' in mate || 'angle' in mate ||
+          'leaderFace' in mate || 'followerFace' in mate || hasHinge || hasAxialDrive || hasSpin ||
+          hasAngularLimits || !validHingeAxis(mate.sliderAxis) || !validAxialOffset(mate.sliderOffset) ||
+          (hasAxialLimits && !validAxialLimits(mate.axialLimits, mate.sliderOffset))) {
+        throw new Error('Некорректное поступательное сопряжение');
+      }
+    } else if ('coaxial' in mate || hasAxialDrive || hasAxialLimits || hasSpin || (hasAngularLimits && !hasHinge)) {
       if (!('coaxial' in mate) || mate.coaxial !== true || 'distance' in mate || 'direction' in mate ||
           'angle' in mate || 'leaderFace' in mate || 'followerFace' in mate || hasHinge ||
           (hasAxialDrive && (!validCoaxialAxis(mate.coaxialAxis) || !validAxialOffset(mate.axialOffset))) ||
@@ -294,6 +310,23 @@ export function hingeAssemblyMateFromPoses(
   return mate;
 }
 
+/** Capture the current relative pose as zero for travel along a leader-local axis. */
+export function sliderAssemblyMateFromPoses(
+  world: ReadonlyMap<string, AssemblyWorldPose>, leaderId: string, followerId: string,
+  offset: number, axis: HingeAxis = 'X', axialLimits?: AxialLimits,
+): SliderAssemblyMate {
+  if (!validHingeAxis(axis) || !validAxialOffset(offset) ||
+      (axialLimits !== undefined && !validAxialLimits(axialLimits, offset))) {
+    throw new Error('Некорректное поступательное сопряжение');
+  }
+  const mate: SliderAssemblyMate = {
+    ...fixedAssemblyMateFromPoses(world, leaderId, followerId), sliderOffset: offset,
+    sliderAxis: typeof axis === 'string' ? axis : [...axis],
+  };
+  if (axialLimits !== undefined) mate.axialLimits = [...axialLimits];
+  return mate;
+}
+
 export function createFixedAssemblyMate(
   placements: readonly AssemblyPlacement[],
   mates: readonly AssemblyMate[],
@@ -330,11 +363,13 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     const isDistance = Object.hasOwn(raw, 'distance');
     const isAngular = Object.hasOwn(raw, 'angle');
     const isHinge = Object.hasOwn(raw, 'hingeAngle') || Object.hasOwn(raw, 'hingeAxis');
+    const isSlider = Object.hasOwn(raw, 'sliderAxis') || Object.hasOwn(raw, 'sliderOffset');
     const hasPivot = Object.hasOwn(raw, 'hingePivot');
     const keys = ['leaderId', 'followerId', 'quaternion', ...(isDistance ? ['direction', 'distance'] : ['translation'])];
     if (isAngular) keys.push('angle');
     if (isHinge) keys.push('hingeAngle', 'hingeAxis');
     if (isHinge && hasPivot) keys.push('hingePivot');
+    if (isSlider) keys.push('sliderAxis', 'sliderOffset');
     const isPlanar = Object.hasOwn(raw, 'leaderFace') || Object.hasOwn(raw, 'followerFace');
     if (isPlanar) keys.push('leaderFace','followerFace');
     const isCoaxial = Object.hasOwn(raw,'coaxial');
@@ -342,18 +377,19 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     const hasAxialDrive = Object.hasOwn(raw, 'coaxialAxis') || Object.hasOwn(raw, 'axialOffset');
     if (isCoaxial && hasAxialDrive) keys.push('coaxialAxis', 'axialOffset');
     const hasAxialLimits = Object.hasOwn(raw, 'axialLimits');
-    if (isCoaxial && hasAxialLimits) keys.push('axialLimits');
+    if ((isCoaxial || isSlider) && hasAxialLimits) keys.push('axialLimits');
     const hasSpin = Object.hasOwn(raw, 'coaxialPivot') || Object.hasOwn(raw, 'coaxialAngle');
     if (isCoaxial && hasSpin) keys.push('coaxialPivot', 'coaxialAngle');
     const hasAngularLimits = Object.hasOwn(raw, 'angularLimits');
     if ((isCoaxial || isHinge) && hasAngularLimits) keys.push('angularLimits');
     if ((isCoaxial && raw.coaxial !== true) ||
-        (Number(isCoaxial) + Number(isDistance) + Number(isAngular) + Number(isHinge) + Number(isPlanar) > 1) || Object.keys(raw).length !== keys.length || !keys.every(key => Object.hasOwn(raw, key)) ||
+        Number(isCoaxial) + Number(isDistance) + Number(isAngular) + Number(isHinge) + Number(isPlanar) + Number(isSlider) > 1 ||
+        Object.keys(raw).length !== keys.length || !keys.every(key => Object.hasOwn(raw, key)) ||
         typeof raw.leaderId !== 'string' || typeof raw.followerId !== 'string' || !finite(raw.quaternion, 4)) {
       throw Error('Некорректное сопряжение');
     }
     if ((hasAxialDrive && (!isCoaxial || !validCoaxialAxis(raw.coaxialAxis) || !validAxialOffset(raw.axialOffset))) ||
-        (hasAxialLimits && (!hasAxialDrive || !validAxialLimits(raw.axialLimits, raw.axialOffset))) ||
+        (isCoaxial && hasAxialLimits && (!hasAxialDrive || !validAxialLimits(raw.axialLimits, raw.axialOffset))) ||
         (hasSpin && (!hasAxialDrive || !validHingePivot(raw.coaxialPivot) || !validMateAngle(raw.coaxialAngle))) ||
         (isCoaxial && hasAngularLimits && (!hasSpin || !validAngularLimits(raw.angularLimits, raw.coaxialAngle)))) {
       throw Error('Некорректное сопряжение соосности');
@@ -368,6 +404,10 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
         (hasAngularLimits && !validAngularLimits(raw.angularLimits, raw.hingeAngle)))) {
       throw Error('Некорректное шарнирное сопряжение');
     }
+    if (isSlider && (!validHingeAxis(raw.sliderAxis) || !validAxialOffset(raw.sliderOffset) ||
+        (hasAxialLimits && !validAxialLimits(raw.axialLimits, raw.sliderOffset)))) {
+      throw Error('Некорректное поступательное сопряжение');
+    }
     if (!finite(raw.translation, 3)) throw Error('Некорректное фиксированное сопряжение');
     if (isPlanar) {
       const leaderFace = validateAssemblyPlanarFaceReference(raw.leaderFace);
@@ -380,6 +420,7 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     return {
       ...raw, translation: [...raw.translation], quaternion: [...raw.quaternion],
       ...(isHinge && Array.isArray(raw.hingeAxis) ? {hingeAxis: [...raw.hingeAxis]} : {}),
+      ...(isSlider && Array.isArray(raw.sliderAxis) ? {sliderAxis: [...raw.sliderAxis]} : {}),
       ...(hasPivot ? {hingePivot: [...raw.hingePivot]} : {}),
       ...(hasAxialDrive ? {coaxialAxis: [...raw.coaxialAxis]} : {}),
       ...(hasAxialLimits ? {axialLimits: [raw.axialLimits[0], raw.axialLimits[1]]} : {}),

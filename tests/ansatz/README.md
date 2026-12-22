@@ -4,6 +4,10 @@ The product continues to resolve placements in dependency order. Its fixed mate 
 
 [Ansatz](https://github.com/LAU-MARS/Ansatz) is a test dependency. The MIT-licensed npm package `ansatz-wasm` 0.5.0 includes a WASM binary, Node glue and typed assembly constraints. A test-only Vite plugin replaces the Node file read with a browser fetch and converts the exports to ES modules. A changed loader signature fails the build. The worker installs its listener before loading the module. The main thread terminates the worker after 30 seconds or on completion. No trial pose is returned for a conflict.
 
+## Driven slider in the editor
+
+Schema 47 adds `sliderAxis`, `sliderOffset` and optional `axialLimits` to the captured relative pose. The editor adds the signed offset times the unit axis to the zero translation in the leader frame. The relative rotation stays fixed. For a zero translation of (2, −2, 0) mm, direction (0, 3, 4) and travel of −5 mm, the expected result is (2, −5, −4) mm. The prismatic fixture compares this pose with Ansatz. Run `e2e/test_assembly_slider.py` against the preview to check editing and persistence across rotated parent assemblies.
+
 ## Driven hinge in the editor
 
 Schema 38 stores `hingeAxis` and `hingeAngle` alongside the zero translation

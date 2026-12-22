@@ -5,7 +5,7 @@ import {assertAssemblyPlanarFaceSource,captureAssemblyPlanarFaceReference,resolv
 import {verifyImportedPlanarMates} from '../documents/assemblyPlanarMateImport';
 import {coaxialMateTransform} from '../documents/coaxialMateTransform';
 import {planarMateTransform} from '../documents/planarMateTransform';
-import {validAngularLimits,type AngularLimits,validAxialLimits,type AxialLimits,validMateAngle,validAxialOffset,hingeAssemblyMateFromPoses,angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
+import {sliderAssemblyMateFromPoses,validAngularLimits,type AngularLimits,validAxialLimits,type AxialLimits,validMateAngle,validAxialOffset,hingeAssemblyMateFromPoses,angularAssemblyMateFromPoses,distanceAssemblyMateFromPoses,fixedAssemblyMateFromPoses,validateAssemblyMates,type AssemblyMate,type MateParameter} from '../documents/assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from '../documents/assemblyInstances';
 import {detachAssemblyInstance,pruneAssemblyMates,resolveAssemblyHierarchy,validateAssemblyGroups,type AssemblyGroup} from '../documents/assemblyHierarchy';
 import {WorkspacePersistence} from './workspacePersistence';
@@ -173,6 +173,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   if(parameter?.kind==='coaxial') throw Error('Для соосности выберите две цилиндрические грани');
   const createMate = parameter?.kind === 'angular' ? angularAssemblyMateFromPoses : distanceAssemblyMateFromPoses;
   const mate = !parameter ? fixedAssemblyMateFromPoses(world,leaderId,followerId)
+    : parameter.kind === 'slider' ? sliderAssemblyMateFromPoses(world,leaderId,followerId,parameter.value,parameter.axis,parameter.axialLimits??undefined)
     : parameter.kind === 'hinge' ? hingeAssemblyMateFromPoses(world,leaderId,followerId,parameter.value,parameter.axis,parameter.pivot,parameter.angularLimits??undefined)
     : createMate(world,leaderId,followerId,parameter.value);
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,[...assemblyFixedMates,mate]);
@@ -243,6 +244,10 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
       && (parameter.coaxialAngle===undefined || (mate.coaxialPivot && validMateAngle(parameter.coaxialAngle)))
       ? {...mate,axialOffset:parameter.value,
          ...(parameter.coaxialAngle===undefined ? {} : {coaxialAngle:parameter.coaxialAngle})}
+    : parameter.kind === 'slider' && 'sliderAxis' in mate && validAxialOffset(parameter.value) ? {
+       ...mate,sliderOffset:parameter.value,
+       ...(parameter.axis===undefined ? {} : {sliderAxis:structuredClone(parameter.axis)}),
+      }
     : parameter.kind === 'hinge' && 'hingeAngle' in mate ? {
        ...mate,hingeAngle:parameter.value,
        ...(parameter.axis === undefined ? {} : {hingeAxis:structuredClone(parameter.axis)}),
@@ -259,7 +264,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
     throw Error('Недопустимые пределы угла поворота');
    }
   }
-  if(parameter.kind==='coaxial' && 'coaxial' in changed){
+  if('sliderAxis' in changed || 'coaxial' in changed){
    if(parameter.axialLimits===null) delete changed.axialLimits;
    else if(parameter.axialLimits!==undefined) changed.axialLimits=structuredClone(parameter.axialLimits);
    if(changed.axialLimits!==undefined && !validAxialLimits(changed.axialLimits,parameter.value)){

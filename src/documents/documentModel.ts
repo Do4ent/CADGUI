@@ -10,7 +10,7 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 46;
+export const DOCUMENT_SCHEMA_VERSION = 47;
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -136,6 +136,9 @@ export function validateDocument(value: unknown): CadDocument {
   }
   if (value.schemaVersion < 43 && assemblyFixedMates?.some(mate => 'coaxialPivot' in mate || 'coaxialAngle' in mate)) {
     throw Error('Поворот вокруг общей оси требует схему 43');
+  }
+  if (value.schemaVersion < 47 && assemblyFixedMates?.some(mate => 'sliderAxis' in mate)) {
+    throw Error('Ползун требует схему 47');
   }
   if (value.schemaVersion < 44 && assemblyFixedMates?.some(mate => 'axialLimits' in mate)) {
     throw Error('Ограничение осевого хода требует схему 44');

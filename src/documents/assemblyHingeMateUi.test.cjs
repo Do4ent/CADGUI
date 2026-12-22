@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 require.extensions['.css'] = () => {};
 
-const {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
+const {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter,SliderPreview} = require('./AssemblyFixedMateDialog.tsx');
 const {AssemblyInstancesPanel} = require('./AssemblyInstancesPanel.tsx');
 const noop = () => {};
 
@@ -133,19 +133,19 @@ const legacyCoaxial = {
   quaternion:[0,0,0,1], coaxial:true,
 };
 const drivenCoaxial = {...legacyCoaxial,coaxialAxis:[0,-1,0],axialOffset:-12.5};
-const coaxialOccurrenceMarkup = mate => renderToStaticMarkup(createElement(AssemblyInstancesPanel,{
+const mateOccurrenceMarkup = mate => renderToStaticMarkup(createElement(AssemblyInstancesPanel,{
   instances, displayInstances:instances, groups:[], paths:new Map(), world:new Map(),
   bodies:[{id:'part',name:'Деталь'}], canCreateMate:true, mates:[mate],
   onCreateMate:noop,onDetach:noop,onEditParameter:noop,onChange:noop,onGroupsChange:noop,
 }));
-const legacyCoaxialMarkup = coaxialOccurrenceMarkup(legacyCoaxial);
+const legacyCoaxialMarkup = mateOccurrenceMarkup(legacyCoaxial);
 assert.match(legacyCoaxialMarkup, /Соосность · Ведущее/);
 assert.doesNotMatch(legacyCoaxialMarkup, /Изменить осевое смещение/);
-const drivenCoaxialMarkup = coaxialOccurrenceMarkup(drivenCoaxial);
+const drivenCoaxialMarkup = mateOccurrenceMarkup(drivenCoaxial);
 assert.match(drivenCoaxialMarkup, /Соосность · Ведущее/);
 assert.match(drivenCoaxialMarkup, /Осевое смещение -12,5 мм/);
 assert.match(drivenCoaxialMarkup, />Изменить осевое смещение<\/button>/);
-assert.match(coaxialOccurrenceMarkup({...drivenCoaxial,axialOffset:0}), /Осевое смещение 0 мм/);
+assert.match(mateOccurrenceMarkup({...drivenCoaxial,axialOffset:0}), /Осевое смещение 0 мм/);
 const coaxialDirection = renderToStaticMarkup(createElement(CoaxialDirection,{axis:drivenCoaxial.coaxialAxis}));
 assert.match(coaxialDirection, /Направление оси ведущего \(0; -1; 0\)/);
 const coaxialPreview = renderToStaticMarkup(createElement(CoaxialPreview,{mate:drivenCoaxial}));
@@ -170,11 +170,11 @@ for (const input of ['', ' ', '180,01', '-180.01', 'Infinity', '-1,2x']) {
 const spinningCoaxial = {...drivenCoaxial,coaxialPivot:[2,0,0],coaxialAngle:90};
 assert.doesNotMatch(legacyCoaxialMarkup, /Угол поворота|Изменить смещение и угол/);
 assert.doesNotMatch(drivenCoaxialMarkup, /Угол поворота|Изменить смещение и угол/);
-const spinningCoaxialMarkup = coaxialOccurrenceMarkup(spinningCoaxial);
+const spinningCoaxialMarkup = mateOccurrenceMarkup(spinningCoaxial);
 assert.match(spinningCoaxialMarkup, /Осевое смещение -12,5 мм/);
 assert.match(spinningCoaxialMarkup, /Угол поворота 90°/);
 assert.match(spinningCoaxialMarkup, />Изменить смещение и угол<\/button>/);
-assert.match(coaxialOccurrenceMarkup({...spinningCoaxial,coaxialAngle:0}), /Угол поворота 0°/);
+assert.match(mateOccurrenceMarkup({...spinningCoaxial,coaxialAngle:0}), /Угол поворота 0°/);
 const spinningCoaxialPreview = renderToStaticMarkup(createElement(CoaxialPreview,{mate:spinningCoaxial}));
 assert.match(spinningCoaxialPreview, />X = 2 мм</);
 assert.match(spinningCoaxialPreview, />Y = 12,5 мм</);
@@ -215,8 +215,8 @@ for (const invalid of ['', '1x', 'Infinity', '1000000,1', '-1000000,1']) {
   assert.match(limitsMarkup(invalidLimits,-10), /aria-invalid="true"/);
 }
 assert.doesNotMatch(drivenCoaxialMarkup, /Осевой ход/);
-assert.match(coaxialOccurrenceMarkup({...drivenCoaxial,axialLimits:[-20.5,-10]}), /Осевой ход от -20,5 до -10 мм/);
-assert.match(coaxialOccurrenceMarkup({...spinningCoaxial,axialLimits:[-20.5,-10]}), /Осевой ход от -20,5 до -10 мм/);
+assert.match(mateOccurrenceMarkup({...drivenCoaxial,axialLimits:[-20.5,-10]}), /Осевой ход от -20,5 до -10 мм/);
+assert.match(mateOccurrenceMarkup({...spinningCoaxial,axialLimits:[-20.5,-10]}), /Осевой ход от -20,5 до -10 мм/);
 console.log('PASS optional coaxial travel validation and occurrence rows');
 
 const angularLimitsMarkup = (input, angle) =>
@@ -251,7 +251,35 @@ for (const invalid of ['', '1x', 'Infinity', '180,1', '-180,1']) {
 
 assert.doesNotMatch(drivenCoaxialMarkup, /Диапазон поворота/);
 assert.doesNotMatch(spinningCoaxialMarkup, /Диапазон поворота/);
-const coaxialWithBothLimits = coaxialOccurrenceMarkup({...spinningCoaxial,axialLimits:[-20.5,-10],angularLimits:[-45.5,90]});
+const coaxialWithBothLimits = mateOccurrenceMarkup({...spinningCoaxial,axialLimits:[-20.5,-10],angularLimits:[-45.5,90]});
 assert.match(coaxialWithBothLimits, /Осевой ход от -20,5 до -10 мм/);
 assert.match(coaxialWithBothLimits, /Диапазон поворота от -45,5° до 90°/);
 console.log('PASS optional coaxial angular limit validation and occurrence rows');
+
+assert.equal(parseMateParameter('slider', '-12,5'), -12.5);
+assert.equal(parseMateParameter('slider', '+1000000'), 1000000);
+for (const input of ['', '1000000.1', '-1000000.1', 'Infinity', '-2,5x']) {
+  assert.equal(parseMateParameter('slider', input), undefined);
+  const field = renderToStaticMarkup(createElement(MateParameterField,{kind:'slider',value:input,onChange:noop}));
+  assert.match(field, /Осевое смещение \(мм\)/);
+  assert.match(field, /aria-invalid="true"/);
+}
+const sliderAxisFields = renderToStaticMarkup(createElement(HingeAxisFields,{
+  label:'Ось ползуна',input:hingeAxisInput('X'),onChange:noop,
+}));
+assert.match(sliderAxisFields, /aria-label="Ось ползуна"/);
+assert.match(sliderAxisFields, /<option value="X" selected="">X/);
+const sliderMate = {
+  leaderId:leader.id, followerId:follower.id, translation:follower.position,
+  quaternion:[0,0,0,1], sliderAxis:[0,-2,0], sliderOffset:-12.5, axialLimits:[-20.5,-10],
+};
+const sliderOccurrence = mateOccurrenceMarkup(sliderMate);
+assert.match(sliderOccurrence, /Ползун · ось \(0; -2; 0\) · -12.5 мм · Ведущее/);
+assert.match(sliderOccurrence, /Осевой ход от -20,5 до -10 мм/);
+assert.match(sliderOccurrence, />Изменить смещение ползуна<\/button>/);
+const sliderPreview = renderToStaticMarkup(createElement(SliderPreview,{mate:sliderMate}));
+assert.match(sliderPreview, /data-slider-preview/);
+assert.match(sliderPreview, />X = 10 мм</);
+assert.match(sliderPreview, />Y = 12,5 мм</);
+assert.match(sliderPreview, />Z = 0 мм</);
+console.log('PASS signed slider offset validation, axis, preview and occurrence row');
