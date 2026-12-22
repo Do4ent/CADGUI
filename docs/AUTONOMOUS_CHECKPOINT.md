@@ -571,6 +571,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Schema 44 stores optional inclusive axial limits. Older mates with captured axes can opt in. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 331 hosted browser tests passed. Merged as `b0ce4bd43c9285b237c4c25a3431c6aabd604236` with the verified tree.
 
+## P1-07 · Coaxial angular limits
+
+- [Main CI after #155](https://github.com/Do4ent/CADGUI/actions/runs/50989358488) passed.
+- [PR #156](https://github.com/Do4ent/CADGUI/pull/156) at `870ecf7ab0279383868c2628e09e70fae0da5629` on `feat/stops-stage` against `b0ce4bd`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51015118603).
+- Reviewed f7b1066 and ae30a1b. Production build, 117 local suites and seven Chromium assembly cases passed.
+- Schema 45 stores optional inclusive angular limits independently from axial limits. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/50989358488). Continue P1-07 with configurable angular limits on coaxial mates.
+Check #156 CI and exact base and head before merging. Verify the merged tree.
