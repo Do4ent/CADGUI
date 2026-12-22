@@ -1,7 +1,7 @@
 import type {AssemblyFaceHighlight,AssemblyViewportFacePick} from './assemblyViewportFacePick';
 import type {ExactBody,PlanarFaceInspection} from '../kernel/types';
 import type {InspectPlanarFaces} from './assemblyFaceReferences';
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
@@ -107,9 +107,11 @@ type Props = {
  onFaceHighlights: (selection:readonly AssemblyFaceHighlight[]) => void;
 };
 
-type FaceSelection = {sourceBodyId:string; brep:string; index:string};
+export type SliderAxisSource = 'manual'|'plane'|'cylinder';
 
-function useMateFaces(brep:string|undefined,inspect:InspectPlanarFaces) {
+export type FaceSelection = {sourceBodyId:string; brep:string; index:string};
+
+export function useMateFaces(brep:string|undefined,inspect:InspectPlanarFaces) {
  const [inspection,setInspection] = useState<PlanarFaceInspection>();
  const [failure,setFailure] = useState<{brep:string;message:string}>();
  useEffect(()=>{
@@ -126,6 +128,73 @@ function useMateFaces(brep:string|undefined,inspect:InspectPlanarFaces) {
  return {faces:activeInspection?.faces,cylinders:activeInspection?.cylinders,error,loading:!!brep&&!activeInspection&&!error};
 }
 
+export function useAssemblyViewportFacePick(onViewportPick:Props['onViewportPick']){
+ const [pickSide,setPickSide]=useState<'leader'|'follower'>();
+ const [pickError,setPickError]=useState('');
+ const pickRequest=useRef<AssemblyViewportFacePick|null>(null);
+ const pickInvoker=useRef<HTMLButtonElement|null>(null);
+ const cancelPickButton=useRef<HTMLButtonElement>(null);
+ useLayoutEffect(()=>()=>{if(pickRequest.current){pickRequest.current=null;onViewportPick(null);}},[onViewportPick]);
+ useEffect(()=>{
+  if(pickSide){cancelPickButton.current?.focus();return;}
+  if(pickInvoker.current){
+   const button=pickInvoker.current;
+   pickInvoker.current=null;
+   const frame=requestAnimationFrame(()=>button.focus());
+   return ()=>cancelAnimationFrame(frame);
+  }
+ },[pickSide]);
+ const endPick=useCallback(()=>{
+  pickRequest.current=null;
+  onViewportPick(null);
+  setPickSide(undefined);
+ },[onViewportPick]);
+ useEffect(()=>{
+  if(!pickSide)return;
+  const cancelWithEscape=(event:KeyboardEvent)=>{
+   if(event.key!=='Escape')return;
+   event.preventDefault();
+   event.stopImmediatePropagation();
+   endPick();
+  };
+  window.addEventListener('keydown',cancelWithEscape,true);
+  return ()=>window.removeEventListener('keydown',cancelWithEscape,true);
+ },[pickSide,endPick]);
+ const beginPick=(side:'leader'|'follower',button:HTMLButtonElement,occurrence:AssemblyInstance,body:ExactBody,
+  surface:'plane'|'cylinder',available:readonly {faceIndex:number}[],onSelect:(selection:FaceSelection)=>void)=>{
+  pickInvoker.current=button;
+  setPickError('');
+  setPickSide(side);
+  const request:AssemblyViewportFacePick={
+   occurrenceId:occurrence.id,sourceBodyId:body.id,brep:body.brep,
+   surface,
+   report:message=>{if(pickRequest.current===request)setPickError(message);},
+   accept:faceIndex=>{
+    if(pickRequest.current!==request)return;
+    if(!available.some(face=>face.faceIndex===faceIndex)){
+     setPickError('Грань недоступна в точном каталоге.');return;
+    }
+    onSelect({sourceBodyId:body.id,brep:body.brep,index:String(faceIndex)});
+    endPick();
+   },
+  };
+  pickRequest.current=request;
+  onViewportPick(request);
+ };
+ return {pickSide,pickError,pickRequest,cancelPickButton,beginPick,endPick};
+}
+
+export function AssemblyFacePickOverlay({name,error,cancelButton,onCancel}:{
+ name?:string; error:string; cancelButton:RefObject<HTMLButtonElement>; onCancel:()=>void;
+}){
+ return <aside className="bc-dialog assembly-face-pick" aria-label="Выбор грани в 3D">
+  <div role="status">Выбор грани в 3D · {name}
+   {error&&<div>{error}</div>}
+  </div>
+  <button type="button" ref={cancelButton} onClick={onCancel}>Отмена выбора грани</button>
+ </aside>;
+}
+
 export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,inspectPlanarFaces,onAttachFaceMate,onAttach,onClose,onViewportPick,onFaceHighlights}:Props){
  const [leaderId,setLeaderId]=useState('');
  const [followerId,setFollowerId]=useState('');
@@ -134,7 +203,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [coaxialAngleInput,setCoaxialAngleInput]=useState('0');
  const [axialLimitsInput,setAxialLimitsInput]=useState(()=>coaxialLimitsInput());
  const [angularLimitsInput,setAngularLimitsInput]=useState(()=>coaxialLimitsInput());
- const [axisSource,setAxisSource]=useState<'manual'|'plane'|'cylinder'>('manual');
+ const [axisSource,setAxisSource]=useState<SliderAxisSource>('manual');
  const fromCylinder=axisSource==='cylinder';
  const hingeFromCylinder=kind==='hinge'&&fromCylinder;
  const sliderFromCylinder=kind==='slider'&&fromCylinder;
@@ -150,25 +219,11 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [leaderFace,setLeaderFace]=useState<FaceSelection>();
  const [followerFace,setFollowerFace]=useState<FaceSelection>();
  const [busy,setBusy]=useState(false);
- const [pickSide,setPickSide]=useState<'leader'|'follower'>();
- const [pickError,setPickError]=useState('');
- const pickRequest=useRef<AssemblyViewportFacePick|null>(null);
+ const {pickSide,pickError,pickRequest,cancelPickButton,beginPick:beginViewportPick,endPick}=useAssemblyViewportFacePick(onViewportPick);
  const returnFocus=useRef<HTMLElement|null>(null);
- const pickInvoker=useRef<HTMLButtonElement|null>(null);
- const cancelPickButton=useRef<HTMLButtonElement>(null);
  useLayoutEffect(()=>{
   if(document.activeElement instanceof HTMLElement)returnFocus.current=document.activeElement;
  },[]);
- useEffect(()=>()=>{pickRequest.current=null;onViewportPick(null);},[onViewportPick]);
- useEffect(()=>{
-  if(pickSide){cancelPickButton.current?.focus();return;}
-  if(pickInvoker.current){
-   const button=pickInvoker.current;
-   pickInvoker.current=null;
-   const frame=requestAnimationFrame(()=>button.focus());
-   return ()=>cancelAnimationFrame(frame);
-  }
- },[pickSide]);
  const pending=useRef<AbortController|null>(null);
  useEffect(()=>()=>pending.current?.abort(),[]);
  const groupNames = new Map(groups.map(group => [group.id, group.name]));
@@ -247,22 +302,6 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   kind==='hinge'?hingeValid:kind==='slider'?!!sliderPreview:kind==='fixed'||target!==undefined);
  const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':mateParameterDetails[kind].title;
  const close=()=>{pending.current?.abort();onClose();};
- const endPick=()=>{
-  pickRequest.current=null;
-  onViewportPick(null);
-  setPickSide(undefined);
- };
- useEffect(()=>{
-  if(!pickSide)return;
-  const cancelWithEscape=(event:KeyboardEvent)=>{
-   if(event.key!=='Escape')return;
-   event.preventDefault();
-   event.stopImmediatePropagation();
-   endPick();
-  };
-  window.addEventListener('keydown',cancelWithEscape,true);
-  return ()=>window.removeEventListener('keydown',cancelWithEscape,true);
- },[pickSide,onViewportPick]);
  useLayoutEffect(()=>{
   const request=pickRequest.current;
   if(!request||!pickSide)return;
@@ -272,33 +311,17 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    endPick();
    setError('Исходная геометрия изменилась. Выберите грань заново.');
   }
- },[pickSide,leader,follower,leaderBody,followerBody,onViewportPick]);
+ },[pickSide,leader,follower,leaderBody,followerBody,endPick]);
  const beginPick=(side:'leader'|'follower',button:HTMLButtonElement)=>{
   const occurrence=side==='leader'?leader:follower;
   const body=side==='leader'?leaderBody:followerBody;
   const catalog=side==='leader'?leaderCatalog:followerCatalog;
   const available=cylinderMode?catalog.cylinders:catalog.faces;
   if(!occurrence||!body||!available?.length||busy)return;
-  pickInvoker.current=button;
-  setPickError('');
-  setPickSide(side);
-  const request:AssemblyViewportFacePick={
-   occurrenceId:occurrence.id,sourceBodyId:body.id,brep:body.brep,
-   surface:cylinderMode?'cylinder':'plane',
-   report:message=>{if(pickRequest.current===request)setPickError(message);},
-   accept:faceIndex=>{
-    if(pickRequest.current!==request)return;
-    if(!available.some(face=>face.faceIndex===faceIndex)){
-     setPickError('Грань недоступна в точном каталоге.');return;
-    }
-    const selection={sourceBodyId:body.id,brep:body.brep,index:String(faceIndex)};
-    if(side==='leader')setLeaderFace(selection);else setFollowerFace(selection);
-    setError('');
-    endPick();
-   },
-  };
-  pickRequest.current=request;
-  onViewportPick(request);
+  beginViewportPick(side,button,occurrence,body,cylinderMode?'cylinder':'plane',available,selection=>{
+   if(side==='leader')setLeaderFace(selection);else setFollowerFace(selection);
+   setError('');
+  });
  };
  return <><Dialog open={!pickSide} returnFocus={returnFocus} title={title} confirmDisabled={!canConfirm} onCancel={close} onConfirm={()=>{
   if(!canConfirm||pending.current)return;
@@ -340,22 +363,23 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    <option value="">Выберите вхождение</option>
    {followers.map(instance=><option key={instance.id} value={instance.id}>{displayPath(instance)}</option>)}
   </select></label>
-  {kind==='slider'&&<label><input type="checkbox" checked={sliderFromPlanarNormal} onChange={event=>{
-   setAxisSource(event.target.checked?'plane':'manual');setSliderReversed(false);setLeaderFace(undefined);setError('');
-  }}/>Ось по нормали к грани</label>}
-  {(kind==='hinge'||kind==='slider')&&<label><input type="checkbox" checked={fromCylinder} onChange={event=>{
-   setAxisSource(event.target.checked?'cylinder':'manual');setSliderReversed(false);setLeaderFace(undefined);setError('');
+  {kind==='slider'&&<SliderFaceFields source={axisSource} index={leaderIndex} catalog={leaderCatalog} disabled={busy}
+   onSource={source=>{setAxisSource(source);setSliderReversed(false);setLeaderFace(undefined);setError('');}}
+   onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
+   onPick={button=>beginPick('leader',button)}/>}
+  {kind==='hinge'&&<label><input type="checkbox" checked={fromCylinder} onChange={event=>{
+   setAxisSource(event.target.checked?'cylinder':'manual');setLeaderFace(undefined);setError('');
   }}/>Ось по цилиндрической грани</label>}
-  {useLeaderPlane&&<PlanarFaceField label="Ведущая грань" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
+  {kind==='planar'&&<PlanarFaceField label="Ведущая грань" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
    onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
    onPick={button=>beginPick('leader',button)} pickLabel="Выбрать ведущую грань в 3D"/>}
   {kind==='planar'&&<PlanarFaceField label="Ведомая грань" value={followerIndex} catalog={followerCatalog} disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})} onPick={button=>beginPick('follower',button)} pickLabel="Выбрать ведомую грань в 3D"/>}
   {cylinderMode&&<>
-   <CylinderFaceField label="Цилиндрическая грань ведущего" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
+   {kind!=='slider'&&<CylinderFaceField label="Цилиндрическая грань ведущего" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
     onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
     onPick={button=>beginPick('leader',button)}
     pickLabel={kind==='coaxial'?'Выбрать цилиндрическую грань ведущего в 3D':'Выбрать цилиндрическую грань в 3D'}
-    emptyMessage={kind==='coaxial'?'У ведущего вхождения нет цилиндрических граней.':'Цилиндрических граней нет. Задайте ось вручную.'}/>
+    emptyMessage={kind==='coaxial'?'У ведущего вхождения нет цилиндрических граней.':'Цилиндрических граней нет. Задайте ось вручную.'}/>}
    {hingeFromCylinder&&<>
     {cylinder&&<p>Точка оси (мм) {formatHingeAxis(cylinder.origin)} · Направление {formatHingeAxis(cylinder.direction)}</p>}
     <p>Сохраняются точка и направление оси. При изменении грани ось не обновляется.</p>
@@ -408,15 +432,33 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   {kind==='hinge'&&<p>Текущее положение ведомого соответствует углу 0°. Точка и направление оси шарнира заданы в системе ведущего вхождения.</p>}
   {error&&<p role="alert">{error}</p>}
  </Dialog>
- {pickSide&&<aside className="bc-dialog assembly-face-pick" aria-label="Выбор грани в 3D">
-  <div role="status">Выбор грани в 3D · {pickSide==='leader'?leader?.name:follower?.name}
-   {pickError&&<div>{pickError}</div>}
-  </div>
-  <button type="button" ref={cancelPickButton} onClick={endPick}>Отмена выбора грани</button>
- </aside>}
+ {pickSide&&<AssemblyFacePickOverlay name={pickSide==='leader'?leader?.name:follower?.name} error={pickError}
+  cancelButton={cancelPickButton} onCancel={endPick}/>}
  </>;
 }
 
+
+export function SliderFaceFields({source,index,catalog,disabled=false,onSource,onSelect,onPick}:{
+ source:SliderAxisSource;
+ index:string;
+ catalog:ReturnType<typeof useMateFaces>;
+ disabled?:boolean;
+ onSource:(source:SliderAxisSource)=>void;
+ onSelect:(index:string)=>void;
+ onPick:(button:HTMLButtonElement)=>void;
+}){
+ return <>
+  <label><input type="checkbox" checked={source==='plane'} disabled={disabled}
+   onChange={event=>onSource(event.target.checked?'plane':'manual')}/>Ось по нормали к грани</label>
+  <label><input type="checkbox" checked={source==='cylinder'} disabled={disabled}
+   onChange={event=>onSource(event.target.checked?'cylinder':'manual')}/>Ось по цилиндрической грани</label>
+  {source==='plane'&&<PlanarFaceField label="Ведущая грань" value={index} catalog={catalog} disabled={disabled}
+   onSelect={onSelect} onPick={onPick} pickLabel="Выбрать ведущую грань в 3D"/>}
+  {source==='cylinder'&&<CylinderFaceField label="Цилиндрическая грань ведущего" value={index} catalog={catalog} disabled={disabled}
+   onSelect={onSelect} onPick={onPick} pickLabel="Выбрать цилиндрическую грань в 3D"
+   emptyMessage="Цилиндрических граней нет. Задайте ось вручную."/>}
+ </>;
+}
 
 function PlanarFaceField({label,value,catalog,disabled,onSelect,onPick,pickLabel}:{
  label:string;
