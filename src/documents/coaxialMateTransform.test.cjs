@@ -97,6 +97,44 @@ test('round-trips legacy and driven coaxial mates with a detached axis array', (
   assert.deepEqual(validated[1].coaxialAxis, [0, 0, -1]);
 });
 
+test('accepts inclusive travel limits and keeps the driven pose and stored limits detached', () => {
+  const driven = {
+    ...lockedMate, coaxialAxis: [0, 0, -1], axialOffset: 7, coaxialPivot: [4, -2, 5], coaxialAngle: -20,
+  };
+  const solved = resolveAssemblyPoses(placements, [driven]).get('follower');
+  for (const axialLimits of [[-MAX_AXIAL_OFFSET, MAX_AXIAL_OFFSET], [-5, 7], [7, 11], [7, 7]]) {
+    const mate = {...driven, axialLimits};
+    assert.deepEqual(resolveAssemblyPoses(placements, [mate]).get('follower'), solved);
+    assert.deepEqual(validateAssemblyMates(JSON.parse(JSON.stringify([mate]))), [mate]);
+    const [validated] = validateAssemblyMates([mate]);
+    assert.notStrictEqual(validated.axialLimits, axialLimits);
+    const expected = [...axialLimits];
+    axialLimits[0] = 999;
+    assert.deepEqual(validated.axialLimits, expected);
+  }
+});
+
+test('rejects invalid limits and limits without a coaxial axial drive', () => {
+  const driven = {...lockedMate, coaxialAxis: [0, 0, 1], axialOffset: 3};
+  const {coaxial, ...fixedOnly} = lockedMate;
+  const invalidRecords = [
+    {...fixedOnly, axialLimits: [0, 3]},
+    {...lockedMate, axialLimits: [0, 3]},
+    {...lockedMate, coaxialAxis: [0, 0, 1], axialLimits: [0, 3]},
+    {...lockedMate, axialOffset: 3, axialLimits: [0, 3]},
+    ...[
+      undefined, null, {0: 0, 1: 3}, [], [0], [0, 3, 4], [, 3], [0, ,],
+      ['0', 3], [0, '3'], [NaN, 3], [0, Infinity], [-Infinity, 3],
+      [-MAX_AXIAL_OFFSET - 1, 3], [0, MAX_AXIAL_OFFSET + 1],
+      [5, 0], [4, 8], [-2, 2],
+    ].map(axialLimits => ({...driven, axialLimits})),
+  ];
+  for (const mate of invalidRecords) {
+    assert.throws(() => validateAssemblyMates([mate]), /Некорректное сопряжение/);
+    assert.throws(() => resolveAssemblyPoses(placements, [mate]), /Некорректное сопряжение соосности/);
+  }
+});
+
 test('rejects malformed or mixed coaxial drive records in storage and the runtime solver', () => {
   const driven = {...lockedMate, coaxialAxis: [0, 0, 1], axialOffset: 3};
   const {coaxial, ...fixedOnly} = lockedMate;

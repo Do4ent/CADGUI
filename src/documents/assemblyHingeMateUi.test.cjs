@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 require.extensions['.css'] = () => {};
 
-const {CoaxialAngleField,CoaxialDirection,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
+const {CoaxialAngleField,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter} = require('./AssemblyFixedMateDialog.tsx');
 const {AssemblyInstancesPanel} = require('./AssemblyInstancesPanel.tsx');
 const noop = () => {};
 
@@ -177,3 +177,41 @@ assert.match(spinningCoaxialPreview, />X = 2 мм</);
 assert.match(spinningCoaxialPreview, />Y = 12,5 мм</);
 assert.match(spinningCoaxialPreview, />Z = 8 мм</);
 console.log('PASS signed coaxial spin validation, preview and occurrence row');
+
+
+const disabledLimits = coaxialLimitsInput();
+const limitsMarkup = (input, offset) => renderToStaticMarkup(createElement(CoaxialLimitsFields,{input,offset,onChange:noop}));
+assert.match(limitsMarkup(disabledLimits,0), /Ограничить осевой ход/);
+assert.doesNotMatch(limitsMarkup(disabledLimits,0), /checked|Минимум|Максимум/);
+assert.equal(parseCoaxialLimits(disabledLimits,0), null);
+assert.equal(parseCoaxialLimits({...disabledLimits,enabled:true},0), undefined);
+
+const existingLimits = coaxialLimitsInput([-20.5,-10]);
+assert.deepEqual(existingLimits, {enabled:true,min:'-20.5',max:'-10'});
+assert.deepEqual(parseCoaxialLimits({...existingLimits,min:'-20,5'},-10), [-20.5,-10]);
+assert.deepEqual(parseCoaxialLimits(coaxialLimitsInput([-10,-10]),-10), [-10,-10]);
+assert.deepEqual(parseCoaxialLimits(coaxialLimitsInput([-1e6,1e6]),-1e6), [-1e6,1e6]);
+assert.equal(parseCoaxialLimits(existingLimits,undefined), undefined);
+const activeLimitsMarkup = limitsMarkup(existingLimits,-10);
+assert.match(activeLimitsMarkup, /checked/);
+assert.match(activeLimitsMarkup, /Минимум \(мм\)/);
+assert.match(activeLimitsMarkup, /Максимум \(мм\)/);
+assert.doesNotMatch(activeLimitsMarkup, /role="alert"/);
+
+assert.equal(parseCoaxialLimits(existingLimits,25), undefined);
+assert.match(limitsMarkup(existingLimits,25), /Осевое смещение должно быть в пределах осевого хода/);
+assert.deepEqual(parseCoaxialLimits({...existingLimits,max:'25'},25), [-20.5,25]);
+assert.equal(parseCoaxialLimits({...existingLimits,enabled:false},25), null);
+
+const invertedLimits = {...existingLimits,max:'-21'};
+assert.equal(parseCoaxialLimits(invertedLimits,-20.5), undefined);
+assert.match(limitsMarkup(invertedLimits,-20.5), /Минимум не может превышать максимум/);
+for (const invalid of ['', '1x', 'Infinity', '1000000,1', '-1000000,1']) {
+  const invalidLimits = {...existingLimits,max:invalid};
+  assert.equal(parseCoaxialLimits(invalidLimits,-10), undefined);
+  assert.match(limitsMarkup(invalidLimits,-10), /aria-invalid="true"/);
+}
+assert.doesNotMatch(drivenCoaxialMarkup, /Осевой ход/);
+assert.match(coaxialOccurrenceMarkup({...drivenCoaxial,axialLimits:[-20.5,-10]}), /Осевой ход от -20,5 до -10 мм/);
+assert.match(coaxialOccurrenceMarkup({...spinningCoaxial,axialLimits:[-20.5,-10]}), /Осевой ход от -20,5 до -10 мм/);
+console.log('PASS optional coaxial travel validation and occurrence rows');
