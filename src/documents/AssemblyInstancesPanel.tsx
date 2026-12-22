@@ -1,10 +1,10 @@
 import {useEffect, useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {ExactBody,Vec3} from '../kernel/types';
-import type {AssemblyMate,AssemblyWorldPose,CoaxialAssemblyMate,HingeAssemblyMate,MateParameter,SliderAssemblyMate} from './assemblyMates';
+import {reverseSliderAxis,type AssemblyMate,type AssemblyWorldPose,type CoaxialAssemblyMate,type HingeAssemblyMate,type MateParameter,type SliderAssemblyMate} from './assemblyMates';
 import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
 import {rebaseAssemblyPose,type AssemblyGroup} from './assemblyHierarchy';
-import {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter,SliderPreview,type HingePivotValues} from './AssemblyFixedMateDialog';
+import {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter,SliderDirectionToggle,SliderPreview,type HingePivotValues} from './AssemblyFixedMateDialog';
 import {AssemblyGroupsEditor,AssemblyParentField,AssemblyPoseFields} from './AssemblyGroupsEditor';
 import {AssemblyBomDialog} from './AssemblyBomDialog';
 
@@ -45,7 +45,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
  const [editingParameter,setEditingParameter]=useState<{
   id:string; kind:MateParameter['kind']; value:string; coaxialAngleInput?:string;
   axialLimitsInput:ReturnType<typeof coaxialLimitsInput>; angularLimitsInput:ReturnType<typeof coaxialLimitsInput>;
-  axisInput:ReturnType<typeof hingeAxisInput>; pivotValues:HingePivotValues;
+  axisInput:ReturnType<typeof hingeAxisInput>; pivotValues:HingePivotValues; sliderReversed:boolean;
  }|null>(null);
  const targetValue=editingParameter?parseMateParameter(editingParameter.kind,editingParameter.value):undefined;
  const editingHinge=editingParameter?.kind==='hinge';
@@ -53,7 +53,8 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
  const editingAxis=editingHinge||editingSlider;
  const editingAxialLimits=editingParameter?.kind==='coaxial'||editingSlider;
  const targetPivot=editingHinge?parseHingePivot(editingParameter.pivotValues):undefined;
- const targetAxis=editingAxis?parseHingeAxis(editingParameter.axisInput):undefined;
+ const baseAxis=editingAxis?parseHingeAxis(editingParameter.axisInput):undefined;
+ const targetAxis=editingSlider&&editingParameter.sliderReversed&&baseAxis!==undefined?reverseSliderAxis(baseAxis):baseAxis;
  const coaxialAngleInput=editingParameter?.coaxialAngleInput;
  const targetCoaxialAngle=coaxialAngleInput===undefined?undefined:parseCoaxialAngle(coaxialAngleInput);
  const targetAxialLimits=editingAxialLimits?parseCoaxialLimits(editingParameter.axialLimitsInput,targetValue):null;
@@ -145,7 +146,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
       setEditingParameter({id:instance.id,kind:parameter.kind,value:String(parameter.value),
        coaxialAngleInput:parameter.coaxialAngle===undefined?undefined:String(parameter.coaxialAngle),
        axialLimitsInput:coaxialLimitsInput(parameter.axialLimits),angularLimitsInput:coaxialLimitsInput(parameter.angularLimits),
-       axisInput:hingeAxisInput(parameter.axis),pivotValues:[String(x),String(y),String(z)]});
+       axisInput:hingeAxisInput(parameter.axis),pivotValues:[String(x),String(y),String(z)],sliderReversed:false});
      }}>{parameter.coaxialAngle===undefined?details.editLabel:'Изменить смещение и угол'}</button>}
      <button type="button" onClick={()=>{setError('');setDetaching(instance);}}>Отсоединить сопряжение</button></>}
     <button type="button" onClick={()=>setRemoving(instance)}>Удалить вхождение</button>
@@ -186,6 +187,8 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    {editingAxis&&<HingeAxisFields label={editingSlider?'Ось ползуна':undefined} input={editingParameter.axisInput} onChange={axisInput=>{
     setEditingParameter({...editingParameter,axisInput});setError('');
    }}/>}
+   {editingSlider&&<SliderDirectionToggle reversed={editingParameter.sliderReversed} disabled={baseAxis===undefined}
+    onToggle={()=>{setEditingParameter({...editingParameter,sliderReversed:!editingParameter.sliderReversed});setError('');}}/>}
    {editingHinge&&<HingePivotFields values={editingParameter.pivotValues} onChange={pivotValues=>{
      setEditingParameter({...editingParameter,pivotValues});setError('');
    }}/>}

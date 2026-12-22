@@ -67,6 +67,18 @@ export function SliderPreview({mate}:{mate:SliderAssemblyMate}) {
  </div>;
 }
 
+export function SliderDirectionToggle({reversed,disabled,onToggle}:{
+ reversed:boolean; disabled:boolean; onToggle:()=>void;
+}) {
+ return <button type="button" aria-pressed={reversed} disabled={disabled}
+  title="Изменить направление оси, сохранив смещение и пределы хода"
+  style={{display:'inline-flex',alignItems:'center',gap:6,boxShadow:reversed?'inset 0 0 0 2px currentColor':undefined}}
+  onClick={onToggle}>
+  <span aria-hidden="true" style={{display:'flex',transform:reversed?'rotate(180deg)':undefined}}><TechnicalIcon kind="direction" size={18}/></span>
+  Обратить направление
+ </button>;
+}
+
 function FixedOffset({world,leader,follower}: {
  world: ReadonlyMap<string, AssemblyWorldPose>; leader: string; follower: string;
 }) {
@@ -378,13 +390,8 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    <p>{sliderReversed?'Направление оси сохраняется против нормали грани на момент создания сопряжения.':
     'Направление оси сохраняется по нормали грани на момент создания сопряжения.'}</p>
   </>}
-  {kind==='slider'&&<button type="button" aria-pressed={sliderReversed} disabled={busy||sliderBaseAxis===undefined}
-   title="Изменить направление оси, сохранив смещение и пределы хода"
-   style={{display:'inline-flex',alignItems:'center',gap:6,boxShadow:sliderReversed?'inset 0 0 0 2px currentColor':undefined}}
-   onClick={()=>{setSliderReversed(reversed=>!reversed);setError('');}}>
-   <span aria-hidden="true" style={{display:'flex',transform:sliderReversed?'rotate(180deg)':undefined}}><TechnicalIcon kind="direction" size={18}/></span>
-   Обратить направление
-  </button>}
+  {kind==='slider'&&<SliderDirectionToggle reversed={sliderReversed} disabled={busy||sliderBaseAxis===undefined}
+   onToggle={()=>{setSliderReversed(reversed=>!reversed);setError('');}}/>}
   {kind!=='fixed'&&!faceMate&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
   {kind==='slider'&&<CoaxialLimitsFields input={axialLimitsInput} offset={target} onChange={input=>{setAxialLimitsInput(input);setError('');}}/>}
   {sliderPreview&&<SliderPreview mate={sliderPreview}/>}
