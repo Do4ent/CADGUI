@@ -624,7 +624,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #162](https://github.com/Do4ent/CADGUI/pull/162) at `4819a534e136b924469dbfb22d8075b2d7d47323` against `cff2ff2`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51159870651).
 - Reviewed c5be06f and 76458ca. Build, 118 suites and nine Chromium scenarios passed locally.
 - Slider direction edits support preview, cancel, undo, redo and reopening. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- [Main CI after #161](https://github.com/Do4ent/CADGUI/actions/runs/51156927757) passed. All 336 PR browser tests passed. Merged as `ebc3d606892360b549299434d49e34375e2e8f03` with the verified tree.
 
 ## Resume
 
-Verify [main after #161](https://github.com/Do4ent/CADGUI/actions/runs/51156927757), the exact PR head, base and full CI before merging #162. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51164835355). Continue P1-07 with leader face reselection while editing an existing slider.
