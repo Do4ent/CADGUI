@@ -633,7 +633,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Reviewed b8f6f4f and 542d0a5. Integrated command guards and corrected the cylinder probe after refitting. Build, 118 suites and nine Chromium scenarios passed locally.
 - Slider edits accept a replacement planar or cylindrical leader face by list or viewport. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 336 hosted browser tests passed. Merged as `f4d030af6b0333dc151a1e6f5c445f8426cc1633` with the verified tree.
+- [Main CI after #163](https://github.com/Do4ent/CADGUI/actions/runs/51181957603) passed.
+
+## P1-07 · Hinge cylinder reselection
+
+- [PR #164](https://github.com/Do4ent/CADGUI/pull/164) at `175bcb3efe6cc933565b7584d2be9cab0c69c461` against `f4d030a`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51223318261).
+- Reviewed 6f0ea9c and 6ef1565. Build, 118 suites and eleven Chromium scenarios passed locally.
+- Hinge edits replace the direction and pivot together from a cylindrical leader face. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51181957603). Continue P1-07 with cylindrical leader face reselection while editing an existing hinge.
+Verify the exact PR head, base and full CI before merging #164. Verify the merged tree.
