@@ -640,7 +640,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #164](https://github.com/Do4ent/CADGUI/pull/164) at `175bcb3efe6cc933565b7584d2be9cab0c69c461` against `f4d030a`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/51223318261).
 - Reviewed 6f0ea9c and 6ef1565. Build, 118 suites and eleven Chromium scenarios passed locally.
 - Hinge edits replace the direction and pivot together from a cylindrical leader face. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- All 337 hosted browser tests passed. Merged as `4f34762ad8f5fc865cf0de3df042e9899bf048d5` with the verified tree.
 
 ## Resume
 
-Verify the exact PR head, base and full CI before merging #164. Verify the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51228938269). Continue P1-07 with hinge axis reversal during creation and editing.
