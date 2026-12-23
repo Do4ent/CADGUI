@@ -57,13 +57,17 @@ The limits constrain prescribed angles. They do not simulate contact.
 
 ## Shaft and bore selection
 
-When creating a hinge, enable **Ось по цилиндрической грани** and select a
+When creating a hinge or editing it with **Изменить угол шарнира**, enable **Ось по цилиндрической грани** and select a
 leader face from the list or in 3D. The preview uses the direction of the
 analytic cylinder and a point on its axis at the midpoint of the trimmed V
 range. Positive angles follow the displayed direction. Use a negative angle
 to reverse motion. A click on a cap or another occurrence leaves the picker
 active. Escape returns to the dialog. Confirmation copies the point and
-direction into schema 40. Later edits use the numeric controls.
+direction into the existing hinge fields. An edit starts with the stored numeric
+values. Turn off cylinder selection before confirming to restore manual input.
+Confirming a new face keeps the original zero pose. Undo and redo restore both
+the point and the direction in one step. Changes to the source face require
+explicit reselection.
 
 ## Reproduce
 

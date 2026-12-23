@@ -69,3 +69,152 @@ def test_cylinder_hinge_pick(page, tmp_path):
     assert saved['exactModel'] == before['exactModel']
     marker = instance_marker(page, follower)
     assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx([-3, 0, 7])
+
+
+def test_reselect_existing_hinge_axis_from_leader_cylinder(page, tmp_path):
+    canvas, before, leader, follower = rotated_cylinder_pair(page, tmp_path)
+    page.get_by_label('Тип сопряжения', exact=True).select_option('hinge')
+    creation = page.get_by_role('dialog', name='Шарнир', exact=True)
+    creation.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
+    creation.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
+    creation.get_by_label('Ось шарнира', exact=True).select_option('X')
+    creation.get_by_label('Точка оси X (мм)', exact=True).fill('2')
+    creation.get_by_label('Угол шарнира (°)', exact=True).fill('90')
+    creation.get_by_label('Ограничить угол поворота', exact=True).check()
+    creation.get_by_label('Минимум (°)', exact=True).fill('-30')
+    creation.get_by_label('Максимум (°)', exact=True).fill('90')
+    creation.get_by_role('button', name='ОК', exact=True).click()
+    expect(creation).not_to_be_visible()
+    (original,) = save_document(page, tmp_path, 'manual-hinge.json')['assemblyFixedMates']
+    assert original['hingeAxis'] == 'X'
+    assert original['hingePivot'] == [2, 0, 0]
+    assert original['hingeAngle'] == 90 and original['angularLimits'] == [-30, 90]
+
+    marker = instance_marker(page, follower)
+
+    def assert_follower_pose(position, quaternion):
+        expect(marker).to_be_attached(timeout=120000)
+        page.wait_for_function(
+            """([id, xyz, rotation]) => {
+                const node = document.querySelector(
+                    '[data-assembly-instance="' + CSS.escape(id) + '"]'
+                );
+                if (!node) return false;
+                const actual = JSON.parse(node.dataset.assemblyWorldPosition);
+                const q = JSON.parse(node.dataset.assemblyWorldQuaternion);
+                const dot = q.reduce((sum, component, i) => sum + component * rotation[i], 0);
+                return actual.every((value, i) => Math.abs(value - xyz[i]) < 1e-7)
+                    && Math.abs(Math.abs(dot) - 1) < 1e-7;
+            }""",
+            arg=[follower, position, quaternion],
+        )
+
+    # The manual X axis keeps the follower origin fixed. The cylinder axis
+    # turns the leader-local offset to [1, 7, 0] before the leader rotates it.
+    manual_pose = ([4, 0, 0], [1, 0, 0, 0])
+    cylinder_pose = ([-3, 0, 7], [.5, -.5, .5, .5])
+    assert_follower_pose(*manual_pose)
+
+    edit = page.get_by_role('button', name='Изменить угол шарнира', exact=True)
+    editor = page.get_by_role('dialog', name='Угол шарнира', exact=True)
+    cylinder = editor.get_by_label('Ось по цилиндрической грани', exact=True)
+    faces = editor.get_by_label('Цилиндрическая грань ведущего', exact=True)
+    pick = editor.get_by_role('button', name='Выбрать цилиндрическую грань в 3D', exact=True)
+    confirm = editor.get_by_role('button', name='ОК', exact=True)
+    preview = editor.locator('[data-hinge-preview]')
+    highlight = page.locator('[data-assembly-face-highlight="leader"]').first
+    edit.click()
+    expect(cylinder).not_to_be_checked()
+    expect(preview).to_contain_text('X = 8 мм')
+    cylinder.check()
+    expect(confirm).to_be_disabled()
+    expect(preview).to_have_count(0)
+    expect(faces.locator('option[value="0"]')).to_contain_text('Ø4 мм', timeout=120000)
+    faces.select_option('0')
+    expect(highlight).to_have_attribute('data-occurrence-id', leader)
+    expect(highlight).to_have_attribute('data-face-index', '0')
+    expect(preview).to_contain_text('Y = 7 мм')
+
+    cylinder.uncheck()
+    expect(editor.get_by_label('Ось шарнира', exact=True)).to_have_value('X')
+    expect(editor.get_by_label('Точка оси X (мм)', exact=True)).to_have_value('2')
+    expect(preview).to_contain_text('X = 8 мм')
+    expect(highlight).to_have_count(0)
+    cylinder.check()
+    expect(faces).to_have_value('')
+    expect(confirm).to_be_disabled()
+    faces.select_option('0')
+    expect(preview).to_contain_text('Y = 7 мм')
+    assert_follower_pose(*manual_pose)
+    editor.get_by_role('button', name='Отмена', exact=True).click()
+    expect(editor).not_to_be_visible()
+    expect(highlight).to_have_count(0)
+    assert_follower_pose(*manual_pose)
+    cancelled = save_document(page, tmp_path, 'cancelled-hinge-edit.json')
+    assert cancelled['assemblyFixedMates'] == [original]
+
+    edit.click()
+    expect(cylinder).not_to_be_checked()
+    cylinder.check()
+    pick.click()
+    expect(editor).not_to_be_visible()
+    cancel_pick = page.get_by_role('button', name='Отмена выбора грани', exact=True)
+    expect(cancel_pick).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(editor).to_be_visible()
+    expect(pick).to_be_focused()
+    expect(faces).to_have_value('')
+    expect(confirm).to_be_disabled()
+
+    pick.click()
+    expect(editor).not_to_be_visible()
+    click_face(page, canvas, [.25, .3, .2, .35], editor)
+    expect(faces).to_have_value('0')
+    expect(highlight).to_have_attribute('data-occurrence-id', leader)
+    expect(highlight).to_have_attribute('data-face-index', '0')
+    expect(preview).to_contain_text('Y = 7 мм')
+    expect(preview).to_contain_text('X = 1 мм')
+    angle = editor.get_by_label('Угол шарнира (°)', exact=True)
+    expect(angle).to_have_value('90')
+    expect(editor.get_by_label('Ограничить угол поворота', exact=True)).to_be_checked()
+    expect(editor.get_by_label('Минимум (°)', exact=True)).to_have_value('-30')
+    expect(editor.get_by_label('Максимум (°)', exact=True)).to_have_value('90')
+    angle.fill('91')
+    expect(confirm).to_be_disabled()
+    expect(preview).to_have_count(0)
+    angle.fill('90')
+    expect(confirm).to_be_enabled()
+    assert_follower_pose(*manual_pose)
+    confirm.click()
+    expect(editor).not_to_be_visible()
+    expect(highlight).to_have_count(0)
+    assert_follower_pose(*cylinder_pose)
+
+    name = 'reselected-hinge.json'
+    edited = save_document(page, tmp_path, name)
+    assert edited['schemaVersion'] == before['schemaVersion']
+    assert edited['exactModel'] == before['exactModel']
+    assert edited['assemblyFixedMates'] == [{
+        **original,
+        'hingeAxis': pytest.approx([0, 0, 1]),
+        'hingePivot': pytest.approx([1, 0, 0]),
+    }]
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    assert_follower_pose(*manual_pose)
+    assert save_document(page, tmp_path, 'undo-hinge-edit.json')['assemblyFixedMates'] == [original]
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+y')
+    assert_follower_pose(*cylinder_pose)
+    assert save_document(page, tmp_path, 'redo-hinge-edit.json')['assemblyFixedMates'] == edited[
+        'assemblyFixedMates'
+    ]
+
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / name))
+    expect(tabs).to_have_count(count + 1, timeout=120000)
+    assert_follower_pose(*cylinder_pose)
+    reopened = save_document(page, tmp_path, 'reopened-hinge-edit.json')
+    assert reopened['assemblyFixedMates'] == edited['assemblyFixedMates']

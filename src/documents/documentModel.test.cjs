@@ -1174,6 +1174,49 @@ const moveLid=(value,angularLimits)=>hook.setAssemblyMateParameter(follower.id,{
 assert.throws(()=>moveLid(110.1),/пределы угла/);
 assert.throws(()=>moveLid(0,[1,0]),/пределы угла/);
 assert.deepEqual(plain(parseDocument(hook.exportDocument().json)),lidNative);
+// Reselecting a cylinder replaces both parts of the hinge line in a single edit.
+const lidRecord=lidNative.assemblyFixedMates[0];
+const lidFace={direction:[0,1,0],origin:[2,-3,7]};
+const replaceLidAxis=(axis,pivot)=>hook.setAssemblyMateParameter(follower.id,{
+ kind:'hinge',value:lidRecord.hingeAngle,axis,pivot,
+});
+assert.throws(()=>replaceLidAxis(lidFace.direction,[1e6+1,0,0]));
+assert.throws(()=>replaceLidAxis([0,0,0],lidFace.origin));
+assert.deepEqual(plain(parseDocument(hook.exportDocument().json)),lidNative);
+replaceLidAxis(lidFace.direction,lidFace.origin);
+lidFace.direction.fill(0);
+lidFace.origin.fill(0);
+hook=useEditorDocuments(()=>[]);
+const updatedLid={...lidRecord,hingeAxis:[0,1,0],hingePivot:[2,-3,7]};
+const checkLidAxis=()=>{
+ const saved=plain(parseDocument(hook.exportDocument().json));
+ assert.deepEqual(saved.assemblyFixedMates,[updatedLid]);
+ assert.deepEqual(saved.exactModel,lidNative.exactModel);
+ assert.deepEqual(saved.assemblyInstances,lidNative.assemblyInstances);
+ // Independently rotate the zero pose around the replacement line in world space.
+ const leader=poses(saved).get(occurrence.id);
+ const orientation=new Quaternion(...leader.quaternion);
+ const point=new Vector3(...updatedLid.hingePivot).applyQuaternion(orientation).add(new Vector3(...leader.position));
+ const axis=new Vector3(...updatedLid.hingeAxis).applyQuaternion(orientation);
+ const rotation=new Quaternion().setFromAxisAngle(axis,110*Math.PI/180);
+ samePose(poses(saved).get(follower.id),{
+  position:new Vector3(...hingeStart.position).sub(point).applyQuaternion(rotation).add(point).toArray(),
+  quaternion:rotation.multiply(new Quaternion(...hingeStart.quaternion)).toArray(),
+ });
+};
+checkLidAxis();
+hook.modelUndo();
+hook=useEditorDocuments(()=>[]);
+assert.deepEqual(plain(parseDocument(hook.exportDocument().json)).assemblyFixedMates,[lidRecord]);
+hook.modelRedo();
+hook=useEditorDocuments(()=>[]);
+checkLidAxis();
+moveLid(0);
+hook=useEditorDocuments(()=>[]);
+samePose(poses(hook).get(follower.id),hingeStart);
+for(let i=0;i<2;i++){hook.modelUndo();hook=useEditorDocuments(()=>[]);}
+assert.deepEqual(plain(hook.assemblyFixedMates),[lidRecord]);
+console.log('PASS atomic hinge axis and pivot replacement, angle limits, zero pose, Undo and Redo');
 moveLid(0);
 hook=useEditorDocuments(()=>[]);
 samePose(poses(hook).get(follower.id),hingeStart);

@@ -1,5 +1,5 @@
 import type {AssemblyFaceHighlight,AssemblyViewportFacePick} from './assemblyViewportFacePick';
-import type {ExactBody,PlanarFaceInspection} from '../kernel/types';
+import type {CylinderFaceDescriptor,ExactBody,PlanarFaceInspection} from '../kernel/types';
 import type {InspectPlanarFaces} from './assemblyFaceReferences';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
@@ -265,8 +265,8 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
     ...(axialLimits?{axialLimits}:{}),...(angularLimits?{angularLimits}:{})};
   }catch(e){coaxialError=String(e);}
  }
- const pivot=hingeFromCylinder?cylinder?.origin:parseHingePivot(pivotValues);
- const hingeAxis=hingeFromCylinder?cylinder?.direction:parseHingeAxis(axisInput);
+ const pivot=hingeFromCylinder?(validHingePivot(cylinder?.origin)?cylinder.origin:undefined):parseHingePivot(pivotValues);
+ const hingeAxis=hingeFromCylinder?(validHingeAxis(cylinder?.direction)?cylinder.direction:undefined):parseHingeAxis(axisInput);
  useLayoutEffect(()=>{
   if(leaderFace&&(leaderFace.sourceBodyId!==leaderBody?.id||leaderFace.brep!==leaderBody.brep))setLeaderFace(undefined);
   if(followerFace&&(followerFace.sourceBodyId!==followerBody?.id||followerFace.brep!==followerBody.brep))setFollowerFace(undefined);
@@ -367,23 +367,21 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    onSource={source=>{setAxisSource(source);setSliderReversed(false);setLeaderFace(undefined);setError('');}}
    onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
    onPick={button=>beginPick('leader',button)}/>}
-  {kind==='hinge'&&<label><input type="checkbox" checked={fromCylinder} onChange={event=>{
-   setAxisSource(event.target.checked?'cylinder':'manual');setLeaderFace(undefined);setError('');
-  }}/>Ось по цилиндрической грани</label>}
+  {kind==='hinge'&&<HingeCylinderFields enabled={hingeFromCylinder} index={leaderIndex} catalog={leaderCatalog}
+   cylinder={cylinder} disabled={busy} onToggle={enabled=>{
+    setAxisSource(enabled?'cylinder':'manual');setLeaderFace(undefined);setError('');
+   }}
+   onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
+   onPick={button=>beginPick('leader',button)}/>}
   {kind==='planar'&&<PlanarFaceField label="Ведущая грань" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
    onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
    onPick={button=>beginPick('leader',button)} pickLabel="Выбрать ведущую грань в 3D"/>}
   {kind==='planar'&&<PlanarFaceField label="Ведомая грань" value={followerIndex} catalog={followerCatalog} disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})} onPick={button=>beginPick('follower',button)} pickLabel="Выбрать ведомую грань в 3D"/>}
   {cylinderMode&&<>
-   {kind!=='slider'&&<CylinderFaceField label="Цилиндрическая грань ведущего" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
+   {kind==='coaxial'&&<CylinderFaceField label="Цилиндрическая грань ведущего" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
     onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
-    onPick={button=>beginPick('leader',button)}
-    pickLabel={kind==='coaxial'?'Выбрать цилиндрическую грань ведущего в 3D':'Выбрать цилиндрическую грань в 3D'}
-    emptyMessage={kind==='coaxial'?'У ведущего вхождения нет цилиндрических граней.':'Цилиндрических граней нет. Задайте ось вручную.'}/>}
-   {hingeFromCylinder&&<>
-    {cylinder&&<p>Точка оси (мм) {formatHingeAxis(cylinder.origin)} · Направление {formatHingeAxis(cylinder.direction)}</p>}
-    <p>Сохраняются точка и направление оси. При изменении грани ось не обновляется.</p>
-   </>}
+    onPick={button=>beginPick('leader',button)} pickLabel="Выбрать цилиндрическую грань ведущего в 3D"
+    emptyMessage="У ведущего вхождения нет цилиндрических граней."/>}
    {sliderFromCylinder&&<>
     {cylinder&&(sliderAxis===undefined?<p role="alert">У выбранной грани некорректное направление оси.</p>:
      <p>Направление оси {formatHingeAxis(sliderAxis)}</p>)}
@@ -437,6 +435,31 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  </>;
 }
 
+
+export function HingeCylinderFields({enabled,index,catalog,cylinder,disabled=false,onToggle,onSelect,onPick}:{
+ enabled:boolean;
+ index:string;
+ catalog:ReturnType<typeof useMateFaces>;
+ cylinder?:CylinderFaceDescriptor;
+ disabled?:boolean;
+ onToggle:(enabled:boolean)=>void;
+ onSelect:(index:string)=>void;
+ onPick:(button:HTMLButtonElement)=>void;
+}){
+ return <>
+  <label><input type="checkbox" checked={enabled} disabled={disabled}
+   onChange={event=>onToggle(event.target.checked)}/>Ось по цилиндрической грани</label>
+  {enabled&&<>
+   <CylinderFaceField label="Цилиндрическая грань ведущего" value={index} catalog={catalog} disabled={disabled}
+    onSelect={onSelect} onPick={onPick} pickLabel="Выбрать цилиндрическую грань в 3D"
+    emptyMessage="Цилиндрических граней нет. Задайте ось вручную."/>
+   {cylinder&&(validHingeAxis(cylinder.direction)&&validHingePivot(cylinder.origin)?
+    <p>Точка оси (мм) {formatHingeAxis(cylinder.origin)} · Направление {formatHingeAxis(cylinder.direction)}</p>:
+    <p role="alert">У выбранной грани некорректная точка или направление оси.</p>)}
+   <p>Сохраняются точка и направление оси. При изменении грани ось не обновляется.</p>
+  </>}
+ </>;
+}
 
 export function SliderFaceFields({source,index,catalog,disabled=false,onSource,onSelect,onPick}:{
  source:SliderAxisSource;
