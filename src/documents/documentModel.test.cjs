@@ -1081,9 +1081,9 @@ assert.throws(()=>moveRail(0,'Z',[2,1]));
 assert.throws(()=>hook.setAssemblyMateParameter(follower.id,{kind:'coaxial',value:1}));
 assert.deepEqual(plain(parseDocument(hook.exportDocument().json)),railNative);
 // Reversing an existing slider is one history entry, even with asymmetric limits.
-const {reverseSliderAxis}=load(path.join(__dirname,'assemblyMates.ts'));
+const {reverseMateAxis}=load(path.join(__dirname,'assemblyMates.ts'));
 const forwardRailPose=poses(hook).get(follower.id);
-const reverseAxis=reverseSliderAxis(rail.sliderAxis);
+const reverseAxis=reverseMateAxis(rail.sliderAxis);
 moveRail(rail.sliderOffset,reverseAxis,rail.axialLimits);
 reverseAxis[1]=0;
 hook=useEditorDocuments(()=>[]);

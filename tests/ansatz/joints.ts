@@ -1,4 +1,4 @@
-import {sliderAssemblyMateFromPoses, hingeAssemblyMateFromPoses, resolveAssemblyPoses, type AssemblyPlacement} from '../../src/documents/assemblyMates';
+import {reverseMateAxis, sliderAssemblyMateFromPoses, hingeAssemblyMateFromPoses, resolveAssemblyPoses, type AssemblyPlacement} from '../../src/documents/assemblyMates';
 import type {AnsatzModel, Constraint, Entity, SolveEnvelope, Vec3} from 'ansatz-wasm/types/ansatz';
 
 function vector(x = 0, y = 0, z = 0): Vec3 {
@@ -81,9 +81,9 @@ export function runJoints(solve: (model: unknown) => SolveEnvelope) {
     ]
   });
 
-  const oblique = report('oblique hinge through shifted pivot', {
+  const obliqueDrive = (angle: number) => report('oblique hinge through shifted pivot', {
     entities: [rigid(1, 0, 0, 0), rigid(2, 2, -2, 0)],
-    constraints: [fixed, revolute(2, 1, 2, vector(3,-2,1), vector(1,0,1), 0.5, vector(0,0.6,0.8))],
+    constraints: [fixed, revolute(2, 1, 2, vector(3,-2,1), vector(1,0,1), angle, vector(0,0.6,0.8))],
   });
 
   const direction = vector(0,0.6,0.8);
@@ -94,7 +94,7 @@ export function runJoints(solve: (model: unknown) => SolveEnvelope) {
       b_axis:{origin:vector(),direction},a_ref:vector(1),b_ref:vector(1),roll:0,drive:-5,
     }}],
   });
-  const results = {slider, oblique, free, driven, repeated, zero, shifted, loop, conflict};
+  const results = {slider, oblique: obliqueDrive(0.5), reversed: obliqueDrive(-0.5), free, driven, repeated, zero, shifted, loop, conflict};
   return Object.fromEntries(Object.entries(results).map(([name, {outcome, diagnostics, entities}]) => [
     name,
     {
@@ -128,8 +128,12 @@ export function nativeHinge() {
   const obliqueMate = hingeAssemblyMateFromPoses(resolveAssemblyPoses(shiftedPlacements, []),
     'ground','arm', 0.5 * 180 / Math.PI, [0,3,4], [3,-2,1]);
   const oblique = resolveAssemblyPoses(shiftedPlacements, [obliqueMate]).get('arm')!;
+  // Compare a positive angle around the reversed axis with a negative solver drive.
+  const reversed = resolveAssemblyPoses(shiftedPlacements, [{
+    ...obliqueMate, hingeAxis: reverseMateAxis(obliqueMate.hingeAxis), angularLimits: [0, 90],
+  }]).get('arm')!;
   const rail=sliderAssemblyMateFromPoses(resolveAssemblyPoses(shiftedPlacements, []),
     'ground','arm',-5,[0,3,4],[-5,10]);
   const slider=resolveAssemblyPoses(shiftedPlacements,[rail]).get('arm')!;
-  return {slider, oblique, driven:pose(0.4), repeated:pose(0.4), zero:pose(0), shifted};
+  return {slider, oblique, reversed, driven:pose(0.4), repeated:pose(0.4), zero:pose(0), shifted};
 }

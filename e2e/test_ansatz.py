@@ -100,6 +100,15 @@ def test_oblique_hinge_axis(comparison):
         [0, 0.6 * math.sin(0.25), 0.8 * math.sin(0.25), math.cos(0.25)], abs=1e-7)
 
 
+def test_reversed_oblique_hinge_axis(comparison):
+    reference = solved(comparison, 'reversed', 0)[2]
+    assert reference['rotation'] == pytest.approx([0, -0.3, -0.4], abs=1e-7)
+    native = comparison['nativeHinge']['reversed']
+    assert native['position'] == pytest.approx(translation(reference), abs=1e-7)
+    assert native['quaternion'] == pytest.approx(
+        [0, -0.6 * math.sin(0.25), -0.8 * math.sin(0.25), math.cos(0.25)], abs=1e-7)
+
+
 def test_oblique_prismatic_joint(comparison):
     reference = solved(comparison, 'slider', 0)[2]
     assert translation(reference) == pytest.approx([2, -5, -4], abs=1e-7)
