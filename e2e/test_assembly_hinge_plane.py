@@ -5,6 +5,7 @@ from playwright.sync_api import expect
 
 from test_assembly_instances import add_occurrence
 from test_assembly_mates import assert_world_pose
+from test_assembly_viewport_face_pick import click_face
 from test_drawing import save_document
 from test_kernel import create_box, prepare, rows
 from test_regression import browser, page
@@ -108,3 +109,147 @@ def test_create_hinge_from_planar_face_through_typed_pivot(page, tmp_path):
     expect(panel.get_by_role('button', name='Изменить угол шарнира', exact=True)).to_have_count(0)
     page.keyboard.press('Control+y')
     assert_world_pose(page, follower, [9, 1, 0], 30)
+
+
+def test_create_hinge_with_planar_face_center(page, tmp_path):
+    prepare(page)
+    page.get_by_title('Новый документ', exact=True).click()
+    create_box(page, size=(3, 3, 3), origin=(-1.5, -1.5, -1.5))
+    source = save_document(page, tmp_path, 'center-source.json')['exactModel']
+    rows(page).locator('input[type="checkbox"]').uncheck()
+    page.get_by_role('button', name='Сборка', exact=True).click()
+    page.locator('.multi-view-tools').get_by_role('button', name='4', exact=True).click()
+    page.locator('.view-wrap').first.get_by_title('Развернуть / восстановить', exact=True).click()
+    view = page.locator('.view-wrap')
+    expect(view).to_have_count(1)
+    expect(view.locator('.filetab')).to_contain_text('Спереди')
+    canvas = view.locator('.viewport canvas').first
+    expect(canvas).to_be_visible()
+
+    body = source['bodies'][0]['id']
+    add_occurrence(page, body, 'Ведущий', [-3, 0, 0], [0, 0, 90])
+    add_occurrence(page, body, 'Ведомый', [3, 0, 0], [0, 0, 30])
+    before = save_document(page, tmp_path, 'center-before.json')
+    leader, follower = (item['id'] for item in before['assemblyInstances'])
+    assert_world_pose(page, leader, [-3, 0, 0], 90)
+    assert_world_pose(page, follower, [3, 0, 0], 30)
+
+    panel = page.get_by_role('region', name='Вхождения деталей', exact=True)
+    panel.get_by_role('button', name='Создать сопряжение', exact=True).click()
+    page.get_by_label('Тип сопряжения', exact=True).select_option('hinge')
+    dialog = page.get_by_role('dialog', name='Шарнир', exact=True)
+    dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
+    dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
+    dialog.get_by_label('Угол шарнира (°)', exact=True).fill('90')
+    plane = dialog.get_by_label('Ось по нормали к грани', exact=True)
+    cylinder = dialog.get_by_label('Ось по цилиндрической грани', exact=True)
+    face = dialog.get_by_label('Ведущая грань', exact=True)
+    center_label = 'Точка оси в центре грани'
+    center = dialog.get_by_role('checkbox', name=center_label, exact=True)
+    pick = dialog.get_by_role('button', name='Выбрать ведущую грань в 3D', exact=True)
+    reverse = dialog.get_by_role('button', name='Обратить направление', exact=True)
+    confirm = dialog.get_by_role('button', name='ОК', exact=True)
+    preview = dialog.locator('[data-hinge-preview]')
+    highlight = page.locator('[data-assembly-face-highlight="leader"]').first
+    pivots = [dialog.get_by_label(f'Точка оси {axis} (мм)', exact=True) for axis in 'XYZ']
+
+    def assert_pivot(fields, expected):
+        coordinates = [float(field.input_value().replace(',', '.')) for field in fields]
+        assert coordinates == pytest.approx(expected, abs=1e-8)
+
+    plane.check()
+    expect(center).not_to_be_checked()
+    expect(center).to_be_disabled()
+    expect(confirm).to_be_disabled()
+    expect(preview).to_have_count(0)
+    for field, value in zip(pivots, ('2', '1', '0.5')):
+        field.fill(value)
+
+    pick.click(timeout=120000)
+    expect(dialog).not_to_be_visible()
+    click_face(page, canvas, [.25, .17, .33, .1, .41], dialog)
+    expect(pick).to_be_focused()
+    expect(face).to_have_value('5')
+    expect(highlight).to_have_attribute('data-occurrence-id', leader)
+    expect(highlight).to_have_attribute('data-face-index', '5')
+    expect(center).to_be_enabled()
+    expect(center).not_to_be_checked()
+    expect(preview).to_contain_text('X = 9 мм')
+
+    center.check()
+    assert_pivot(pivots, [0, 0, 1.5])
+    expect(preview).to_contain_text('X = 6 мм')
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'true')
+    assert_pivot(pivots, [0, 0, 1.5])
+    expect(preview).to_contain_text('X = -6 мм')
+
+    face.select_option('0')
+    expect(highlight).to_have_attribute('data-face-index', '0')
+    expect(center).to_be_checked()
+    assert_pivot(pivots, [-1.5, 0, 0])
+    center.uncheck()
+    assert_pivot(pivots, [2, 1, 0.5])
+
+    face.select_option('5')
+    center.check()
+    pivots[0].fill('4')
+    expect(center).not_to_be_checked()
+    assert_pivot(pivots, [4, 0, 1.5])
+    face.select_option('0')
+    assert_pivot(pivots, [4, 0, 1.5])
+
+    center.check()
+    cylinder.check()
+    expect(center).not_to_be_visible()
+    plane.check()
+    expect(center).not_to_be_checked()
+    expect(center).to_be_disabled()
+    expect(face).to_have_value('')
+    face.select_option('0')
+    center.check()
+    pick.click()
+    expect(dialog).not_to_be_visible()
+    click_face(page, canvas, [.25, .17, .33, .1, .41], dialog)
+    expect(face).to_have_value('5')
+    expect(center).to_be_checked()
+    assert_pivot(pivots, [0, 0, 1.5])
+    reverse.click()
+    expect(preview).to_contain_text('X = -6 мм')
+    assert_world_pose(page, follower, [3, 0, 0], 30)
+
+    confirm.click()
+    expect(dialog).not_to_be_visible()
+    expect(highlight).to_have_count(0)
+    assert_world_pose(page, follower, [-3, -6, 0], -60)
+    saved = save_document(page, tmp_path, 'center-hinge.json')
+    assert saved['schemaVersion'] == before['schemaVersion']
+    assert saved['exactModel'] == before['exactModel']
+    (mate,) = saved['assemblyFixedMates']
+    assert (mate['leaderId'], mate['followerId']) == (leader, follower)
+    assert mate['translation'] == pytest.approx([0, -6, 0], abs=1e-8)
+    assert mate['hingeAxis'] == pytest.approx([0, 0, -1], abs=1e-8)
+    assert mate['hingePivot'] == pytest.approx([0, 0, 1.5], abs=1e-8)
+    assert mate['hingeAngle'] == 90
+
+    edit = panel.get_by_role('button', name='Изменить угол шарнира', exact=True)
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    assert_world_pose(page, follower, [3, 0, 0], 30)
+    expect(edit).to_have_count(0)
+    page.keyboard.press('Control+y')
+    assert_world_pose(page, follower, [-3, -6, 0], -60)
+
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(
+        str(tmp_path / 'center-hinge.json')
+    )
+    expect(tabs).to_have_count(count + 1, timeout=120000)
+    assert_world_pose(page, follower, [-3, -6, 0], -60)
+    edit.click()
+    editor = page.get_by_role('dialog', name='Угол шарнира', exact=True)
+    expect(editor.get_by_label('Ось шарнира', exact=True)).to_have_value('custom')
+    expect(editor.get_by_role('checkbox', name=center_label, exact=True)).not_to_be_visible()
+    reopened = [editor.get_by_label(f'Точка оси {axis} (мм)', exact=True) for axis in 'XYZ']
+    assert_pivot(reopened, [0, 0, 1.5])

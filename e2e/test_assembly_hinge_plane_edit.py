@@ -137,3 +137,107 @@ def test_edit_manual_hinge_with_picked_plane_normal(page, tmp_path):
     assert_world_pose(page, follower, [3, 0, 0], 30)
     page.keyboard.press('Control+y')
     assert_world_pose(page, follower, [-6, -5, 0], -60)
+
+    page.keyboard.press('Control+z')
+    assert_world_pose(page, follower, [3, 0, 0], 30)
+    panel.get_by_role('button', name='Изменить угол шарнира', exact=True).click()
+    center = editor.get_by_label('Точка оси в центре грани', exact=True)
+    fields = [editor.get_by_label(f'Точка оси {coordinate} (мм)', exact=True) for coordinate in 'XYZ']
+
+    def assert_pivot(expected):
+        assert [float(field.input_value()) for field in fields] == pytest.approx(expected, abs=1e-8)
+
+    def select_plane_face(index):
+        expect(face.locator(f'option[value="{index}"]')).to_have_count(1, timeout=120000)
+        face.select_option(str(index))
+
+    editor.get_by_label('Угол шарнира (°)', exact=True).fill('90')
+    plane.check()
+    expect(center).not_to_be_checked()
+    expect(center).to_be_disabled()
+    assert_pivot([2, 1, 0.5])
+    select_plane_face(5)
+    expect(center).to_be_enabled()
+    center.check()
+    assert_pivot([0, 0, 1.5])
+    expect(preview).to_contain_text('X = 6 мм')
+
+    select_plane_face(0)
+    expect(center).to_be_checked()
+    assert_pivot([-1.5, 0, 0])
+    expect(highlight).to_have_attribute('data-face-index', '0')
+    center.uncheck()
+    assert_pivot([2, 1, 0.5])
+    center.check()
+    assert_pivot([-1.5, 0, 0])
+    fields[2].fill('2')
+    expect(center).not_to_be_checked()
+    assert_pivot([-1.5, 0, 2])
+
+    center.check()
+    cylinder.check()
+    expect(center).to_have_count(0)
+    plane.check()
+    expect(center).not_to_be_checked()
+    expect(center).to_be_disabled()
+    expect(face).to_have_value('')
+    assert_pivot([-1.5, 0, 2])
+    select_plane_face(0)
+    center.check()
+
+    pick.click(timeout=120000)
+    expect(editor).not_to_be_visible()
+    click_face(page, canvas, [.25, .17, .33, .1, .41], editor)
+    expect(pick).to_be_focused()
+    expect(face).to_have_value('5')
+    expect(highlight).to_have_attribute('data-occurrence-id', leader)
+    expect(highlight).to_have_attribute('data-face-index', '5')
+    expect(center).to_be_checked()
+    assert_pivot([0, 0, 1.5])
+    expect(preview).to_contain_text('X = 6 мм')
+
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'true')
+    assert_pivot([0, 0, 1.5])
+    expect(preview).to_contain_text('X = -6 мм')
+    assert_world_pose(page, follower, [3, 0, 0], 30)
+    confirm.click()
+    expect(editor).not_to_be_visible()
+    expect(highlight).to_have_count(0)
+    assert_world_pose(page, follower, [-3, -6, 0], -60)
+
+    centered = save_document(page, tmp_path, 'centered-plane-hinge.json')
+    assert centered['schemaVersion'] == before['schemaVersion']
+    assert centered['exactModel'] == before['exactModel']
+    assert centered['assemblyFixedMates'] == [{
+        **original,
+        'hingeAxis': pytest.approx([0, 0, -1], abs=1e-8),
+        'hingePivot': pytest.approx([0, 0, 1.5], abs=1e-8),
+        'hingeAngle': 90,
+    }]
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    assert_world_pose(page, follower, [3, 0, 0], 30)
+    undone = save_document(page, tmp_path, 'undone-centered-hinge.json')
+    assert undone['assemblyFixedMates'] == [original]
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+y')
+    assert_world_pose(page, follower, [-3, -6, 0], -60)
+
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(
+        str(tmp_path / 'centered-plane-hinge.json')
+    )
+    expect(tabs).to_have_count(count + 1, timeout=120000)
+    assert_world_pose(page, follower, [-3, -6, 0], -60)
+    reopened = save_document(page, tmp_path, 'reopened-centered-hinge.json')
+    assert reopened['assemblyFixedMates'] == centered['assemblyFixedMates']
+    panel.get_by_role('button', name='Изменить угол шарнира', exact=True).click()
+    expect(plane).not_to_be_checked()
+    expect(cylinder).not_to_be_checked()
+    expect(center).to_have_count(0)
+    assert_pivot([0, 0, 1.5])
+    page.keyboard.press('Escape')
+    expect(editor).not_to_be_visible()

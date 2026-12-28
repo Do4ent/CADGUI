@@ -17,7 +17,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 require.extensions['.css'] = () => {};
 
-const {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,parseMateParameter,SliderPreview} = require('./AssemblyFixedMateDialog.tsx');
+const {CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,hingeAxisInput,HingeAxisFields,HingePivotFields,HingePreview,MateParameterField,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,parseHingePivot,resolveHingePivot,parseMateParameter,SliderPreview} = require('./AssemblyFixedMateDialog.tsx');
 const {AssemblyInstancesPanel} = require('./AssemblyInstancesPanel.tsx');
 const noop = () => {};
 
@@ -39,6 +39,13 @@ assert.deepEqual(parseHingePivot(['0', '0', '0']), [0, 0, 0]);
 assert.deepEqual(parseHingePivot(['-1000000', ' 0,25 ', '1e6']), [-1000000, 0.25, 1000000]);
 for (const text of ['1000000.1', '-1000000.1', '2,5x', '1e999', 'Infinity', '0x10', '']) {
   assert.equal(parseHingePivot(['0', text, '0']), undefined);
+}
+const manual = ['1', '0,25', '-3'];
+const center = [-1.5, 0, 2];
+assert.deepEqual(resolveHingePivot(manual, false, center), [1, 0.25, -3]);
+assert.deepEqual(resolveHingePivot(['', '', ''], true, center), center);
+for (const invalid of [undefined, [0, Infinity, 0], [1000001, 0, 0]]) {
+  assert.equal(resolveHingePivot(manual, true, invalid), undefined);
 }
 const pivotFields = renderToStaticMarkup(createElement(HingePivotFields,{
   values:['0','0,25','1000001'], onChange:noop,
