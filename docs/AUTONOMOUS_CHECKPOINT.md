@@ -672,7 +672,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [CI 52352603330](https://github.com/Do4ent/CADGUI/actions/runs/52352603330) provides the build and tests while the local executor is offline. Packages 7/8, reuse 10/10.
 - The initial rendering test caught an unclosed JSX expression. Corrected in 6fa23e00e31d18b9e6ada1423fedf4cd7a19fdfe without changing the assertions. [CI 52353051552](https://github.com/Do4ent/CADGUI/actions/runs/52353051552) reached Chromium.
 - PR #168 passed 118 check suites, TypeScript, production build and 343 Chromium tests. Squash merged as 432766c20eafa1097ef7f6651a2b558aaddf3750. Verified all eight files against main. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/52356943594) queued. P1-07 Workspaces still open. Packages 7/8, reuse 10/10.
+- Main CI [52356943594](https://github.com/Do4ent/CADGUI/actions/runs/52356943594) passed after #168.
+
+## P1-07 · Geometry and sketch diagnostics
+
+- [PR #169](https://github.com/Do4ent/CADGUI/pull/169) on feat/workspace-geometry-checks at 0ce304dff6cfeec81341f51b7b0b4af6edf212f4 from 432766c20eafa1097ef7f6651a2b558aaddf3750. Tube and sketch work integrated from 030a03d5ac83fdf551e14b7de3471e392fa0fadb and efc0b7fdaa397d8a20b99a3aff62851c7bf39a3a.
+- [CI 52368727066](https://github.com/Do4ent/CADGUI/actions/runs/52368727066) runs build and tests. Local executor offline. Packages 7/8, reuse 10/10. Independent FreeCAD Z measurement pending.
 
 ## Resume
 
-Check main CI after #168. Independent candidates reviewed without code changes: a two-bend Z-profile reference under tests/sheet-metal (FreeCAD measurements required), planar multi-bend routing beside tubeSweep.ts, and nonlinear sketch conflict/control fixtures under tests/planegcs.
+Verify head and base, review CI before squash merge and check main after merge. Resume with git fetch origin feat/workspace-geometry-checks.
