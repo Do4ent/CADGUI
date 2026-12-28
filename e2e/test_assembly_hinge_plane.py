@@ -153,6 +153,11 @@ def test_create_hinge_with_planar_face_center(page, tmp_path):
     highlight = page.locator('[data-assembly-face-highlight="leader"]').first
     pivots = [dialog.get_by_label(f'Точка оси {axis} (мм)', exact=True) for axis in 'XYZ']
 
+    offsets = [
+        dialog.get_by_label(f'Смещение от центра {axis} (мм)', exact=True)
+        for axis in 'XYZ'
+    ]
+
     def assert_pivot(fields, expected):
         coordinates = [float(field.input_value().replace(',', '.')) for field in fields]
         assert coordinates == pytest.approx(expected, abs=1e-8)
@@ -175,8 +180,11 @@ def test_create_hinge_with_planar_face_center(page, tmp_path):
     expect(center).to_be_enabled()
     expect(center).not_to_be_checked()
     expect(preview).to_contain_text('X = 9 мм')
+    for field in offsets:
+        expect(field).not_to_be_visible()
 
     center.check()
+    assert_pivot(offsets, [0, 0, 0])
     assert_pivot(pivots, [0, 0, 1.5])
     expect(preview).to_contain_text('X = 6 мм')
     reverse.click()
@@ -188,11 +196,28 @@ def test_create_hinge_with_planar_face_center(page, tmp_path):
     expect(highlight).to_have_attribute('data-face-index', '0')
     expect(center).to_be_checked()
     assert_pivot(pivots, [-1.5, 0, 0])
+    face.select_option('5')
+    offsets[0].fill('2')
+    offsets[1].fill('1')
+    assert_pivot(pivots, [2, 1, 1.5])
+    expect(preview).to_contain_text('X = 9 мм')
+    reverse.click()
+    assert_pivot(offsets, [2, 1, 0])
+    assert_pivot(pivots, [2, 1, 1.5])
+    expect(preview).to_contain_text('X = -5 мм')
+
+    face.select_option('0')
+    assert_pivot(offsets, [2, 1, 0])
+    assert_pivot(pivots, [0.5, 1, 0])
     center.uncheck()
+    for field in offsets:
+        expect(field).not_to_be_visible()
     assert_pivot(pivots, [2, 1, 0.5])
 
     face.select_option('5')
     center.check()
+    assert_pivot(offsets, [0, 0, 0])
+    offsets[0].fill('2')
     pivots[0].fill('4')
     expect(center).not_to_be_checked()
     assert_pivot(pivots, [4, 0, 1.5])
@@ -200,14 +225,19 @@ def test_create_hinge_with_planar_face_center(page, tmp_path):
     assert_pivot(pivots, [4, 0, 1.5])
 
     center.check()
+    assert_pivot(offsets, [0, 0, 0])
+    offsets[1].fill('1')
     cylinder.check()
     expect(center).not_to_be_visible()
+    for field in offsets:
+        expect(field).not_to_be_visible()
     plane.check()
     expect(center).not_to_be_checked()
     expect(center).to_be_disabled()
     expect(face).to_have_value('')
     face.select_option('0')
     center.check()
+    assert_pivot(offsets, [0, 0, 0])
     pick.click()
     expect(dialog).not_to_be_visible()
     click_face(page, canvas, [.25, .17, .33, .1, .41], dialog)
