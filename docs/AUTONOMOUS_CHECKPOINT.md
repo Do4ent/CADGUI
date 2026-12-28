@@ -671,7 +671,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #168](https://github.com/Do4ent/CADGUI/pull/168) on feat/hinge-centroid-offsets at bb8e8f3da85c8e5dd98b145c73c48cd5395e5374 from b219234f1761f5b1421cce65e9b95afaf9853947. Creation and edit QA integrated from 4567720f3fd4a949e5a463ff9d1b9673c9269ff5 and 166d40efd2ca64059febf56c3ae70dc495b0278c. Includes offset overflow recovery.
 - [CI 52352603330](https://github.com/Do4ent/CADGUI/actions/runs/52352603330) provides the build and tests while the local executor is offline. Packages 7/8, reuse 10/10.
 - The initial rendering test caught an unclosed JSX expression. Corrected in 6fa23e00e31d18b9e6ada1423fedf4cd7a19fdfe without changing the assertions. [CI 52353051552](https://github.com/Do4ent/CADGUI/actions/runs/52353051552) reached Chromium.
+- PR #168 passed 118 check suites, TypeScript, production build and 343 Chromium tests. Squash merged as 432766c20eafa1097ef7f6651a2b558aaddf3750. Verified all eight files against main. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/52356943594) queued. P1-07 Workspaces still open. Packages 7/8, reuse 10/10.
 
 ## Resume
 
-Verify #168 head and base, review CI before squash merge and check main after merge.
+Check main CI after #168. Independent candidates reviewed without code changes: a two-bend Z-profile reference under tests/sheet-metal (FreeCAD measurements required), planar multi-bend routing beside tubeSweep.ts, and nonlinear sketch conflict/control fixtures under tests/planegcs.
