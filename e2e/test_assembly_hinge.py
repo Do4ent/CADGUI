@@ -5,7 +5,7 @@ import pytest
 from playwright.sync_api import expect
 
 from test_assembly_groups import add_subassembly
-from test_assembly_instances import instance_marker
+from test_assembly_instances import add_occurrence, instance_marker
 from test_assembly_mates import assert_world_pose
 from test_cross_parent_assembly_mates import add_group_occurrence, reposition_group
 from test_drawing import save_document
@@ -191,3 +191,119 @@ def test_cross_parent_driven_hinge(page, tmp_path, case, initial, final, detache
     page.keyboard.press('Control+z')
     expect(edit).to_have_count(1)
     assert save_document(page, tmp_path, 'undo.json')['assemblyFixedMates'] == [mate]
+
+
+def test_manual_hinge_direction_reverses_preview_and_saved_motion(page, tmp_path):
+    prepare(page)
+    create_box(page)
+    source = save_document(page, tmp_path, 'manual-source.json')['exactModel']
+    source_id = source['bodies'][0]['id']
+    page.get_by_role('button', name='Сборка', exact=True).click()
+    panel = page.get_by_role('region', name='Вхождения деталей', exact=True)
+    add_occurrence(page, source_id, 'Ведущий', [0, 0, 0], [0, 0, 0])
+    add_occurrence(page, source_id, 'Ведомый', [10, 0, 0], [0, 0, 0])
+    add_occurrence(page, source_id, 'Запасной ведущий', [0, 0, 20], [0, 0, 0])
+    before = save_document(page, tmp_path, 'manual-before.json')
+    leader, follower, other_leader = [item['id'] for item in before['assemblyInstances']]
+
+    panel.get_by_role('button', name='Создать сопряжение', exact=True).click()
+    kind = page.get_by_label('Тип сопряжения', exact=True)
+    kind.select_option('hinge')
+    dialog = page.get_by_role('dialog', name='Шарнир', exact=True)
+    leader_field = dialog.get_by_label('Ведущее вхождение', exact=True)
+    leader_field.select_option(leader)
+    reverse = dialog.get_by_role('button', name='Обратить направление', exact=True)
+    expect(reverse).to_have_attribute('type', 'button')
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'true')
+    leader_field.select_option(other_leader)
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+    leader_field.select_option(leader)
+    reverse.click()
+    kind.select_option('fixed')
+    kind.select_option('hinge')
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+
+    axis = dialog.get_by_label('Ось шарнира', exact=True)
+    reverse.click()
+    axis.select_option('custom')
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+    dialog.get_by_label('Направление Z', exact=True).fill('0')
+    expect(reverse).to_be_disabled()
+    dialog.get_by_label('Направление Z', exact=True).fill('2')
+    expect(reverse).to_be_enabled()
+    reverse.click()
+    axis.select_option('Z')
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+
+    dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
+    dialog.get_by_label('Точка оси X (мм)', exact=True).fill('2')
+    dialog.get_by_label('Точка оси Y (мм)', exact=True).fill('1')
+    dialog.get_by_label('Угол шарнира (°)', exact=True).fill('90')
+    dialog.get_by_label('Ограничить угол поворота', exact=True).check()
+    dialog.get_by_label('Минимум (°)', exact=True).fill('0')
+    dialog.get_by_label('Максимум (°)', exact=True).fill('110')
+    preview = dialog.locator('[data-hinge-preview]')
+    expect(preview).to_contain_text('Y = 9 мм')
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'true')
+    expect(preview).to_contain_text('Y = -7 мм')
+    reverse.click()
+    expect(reverse).to_have_attribute('aria-pressed', 'false')
+    expect(preview).to_contain_text('Y = 9 мм')
+    reverse.click()
+    assert_world_pose(page, follower, [10, 0, 0], 0)
+    dialog.get_by_role('button', name='ОК', exact=True).click()
+    expect(dialog).not_to_be_visible()
+    assert_world_pose(page, follower, [1, -7, 0], -90)
+    saved = save_document(page, tmp_path, 'manual-reversed.json')
+    (mate,) = saved['assemblyFixedMates']
+    assert mate['hingeAxis'] == [0, 0, -1]
+    assert mate['hingeAngle'] == 90
+    assert mate['hingePivot'] == [2, 1, 0]
+    assert mate['angularLimits'] == [0, 110]
+
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(
+        str(tmp_path / 'manual-reversed.json')
+    )
+    expect(tabs).to_have_count(count + 1, timeout=120000)
+    assert_world_pose(page, follower, [1, -7, 0], -90)
+    edit = panel.get_by_role('button', name='Изменить угол шарнира', exact=True)
+    edit.click()
+    editor = page.get_by_role('dialog', name='Угол шарнира', exact=True)
+    edit_reverse = editor.get_by_role('button', name='Обратить направление', exact=True)
+    edit_preview = editor.locator('[data-hinge-preview]')
+    expect(edit_reverse).to_have_attribute('type', 'button')
+    expect(edit_reverse).to_have_attribute('aria-pressed', 'false')
+    expect(editor.get_by_label('Ось шарнира', exact=True)).to_have_value('custom')
+    expect(editor.get_by_label('Направление Z', exact=True)).to_have_value('-1')
+    expect(edit_preview).to_contain_text('Y = -7 мм')
+    edit_reverse.click()
+    expect(edit_reverse).to_have_attribute('aria-pressed', 'true')
+    expect(edit_preview).to_contain_text('Y = 9 мм')
+    edit_reverse.click()
+    expect(edit_reverse).to_have_attribute('aria-pressed', 'false')
+    expect(edit_preview).to_contain_text('Y = -7 мм')
+    edit_reverse.click()
+    editor.get_by_role('button', name='Отмена', exact=True).click()
+    expect(editor).not_to_be_visible()
+    assert_world_pose(page, follower, [1, -7, 0], -90)
+    assert save_document(page, tmp_path, 'manual-cancelled.json')['assemblyFixedMates'] == [mate]
+
+    edit.click()
+    expect(edit_reverse).to_have_attribute('aria-pressed', 'false')
+    edit_reverse.click()
+    editor.get_by_role('button', name='ОК', exact=True).click()
+    expect(editor).not_to_be_visible()
+    assert_world_pose(page, follower, [3, 9, 0], 90)
+    assert save_document(page, tmp_path, 'manual-edited.json')['assemblyFixedMates'] == [
+        {**mate, 'hingeAxis': [0, 0, 1]}
+    ]
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    assert_world_pose(page, follower, [1, -7, 0], -90)
+    assert save_document(page, tmp_path, 'manual-undone.json')['assemblyFixedMates'] == [mate]
