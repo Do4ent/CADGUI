@@ -73,6 +73,16 @@ The OCCT regression in `src/documents/assemblyFaceReferences.test.cjs` checks a
 quarter turn about (0.6, 0.8, 0) through (2, 3, 0) mm on a rotated leader.
 It also checks reversed travel and return to zero.
 
+### Optional area centroid
+
+Enable **Точка оси в центре грани** to use the plane origin from OCCT.
+The backend projects `getSurfaceCenterOfMass(face)` onto the analytic plane.
+The kernel regression checks a triangular cap and a rectangular cap with an
+off-center circular hole using signed area moments. Reversing the normal
+does not move the centroid. Changing a coordinate keeps the other two
+values and starts manual entry. The centroid mode applies only to the
+current dialog. Reopening shows the saved coordinates.
+
 ## Shaft and bore selection
 
 When creating a hinge or editing it with **Изменить угол шарнира**, enable **Ось по цилиндрической грани** and select a

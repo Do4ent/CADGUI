@@ -108,6 +108,23 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  assert.throws(()=>planarFaces('bad'),/BREP/);
  const extrusion=request({op:'extrude-sketch',points:[[0,0],[20,0],[20,12],[0,12]],plane:'XY',origin:[3,4,5],depth:8});
  const opening=planarFaces(extrusion.brep).faces.find(face=>face.normal[2]===1);
+ // A hinge uses this area centroid rather than the center of the face bounds.
+ {
+  const prism=request({op:'extrude-sketch',points:[[0,0],[6,0],[0,3]],plane:'XY',origin:[4,-7,2],depth:5});
+  const top=planarFaces(prism.brep).faces.find(face=>face.normal[2]>0.99);
+  [6,-6,7].forEach((value,i)=>near(top.origin[i],value));
+
+  // The rectangular top has area 240 and center (13,10). An eccentric
+  // through-hole removes area 4π centered at (18,12).
+  const cutter=request({op:'cylinder',radius:2,height:10,origin:[18,12,4]});
+  const drilled=request({op:'boolean',kind:'cut',a:extrusion.brep,b:cutter.brep});
+  const cap=planarFaces(drilled.brep).faces.find(face=>face.normal[2]>0.99);
+  const hole=4*Math.PI;
+  near(cap.origin[0],(240*13-hole*18)/(240-hole));
+  near(cap.origin[1],(240*10-hole*12)/(240-hole));
+  near(cap.origin[2],13);
+  console.log('PASS OCCT planar area centroids for a triangle and an eccentric through-hole');
+ }
  const shellRequest={op:'shell',brep:extrusion.brep,faceIndex:opening.faceIndex,thickness:1,direction:'inward'};
  const inward=request(shellRequest),outward=request({...shellRequest,direction:'outward'});
  for(const [result,volume,bounds] of [[inward,660,[[3,4,5],[23,16,13]]],[outward,852,[[2,3,4],[24,17,13]]]]){
