@@ -108,7 +108,7 @@ type Props = {
  onFaceHighlights: (selection:readonly AssemblyFaceHighlight[]) => void;
 };
 
-export type SliderAxisSource = 'manual'|'plane'|'cylinder';
+export type MateAxisSource = 'manual'|'plane'|'cylinder';
 
 export type FaceSelection = {sourceBodyId:string; brep:string; index:string};
 
@@ -204,13 +204,13 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [coaxialAngleInput,setCoaxialAngleInput]=useState('0');
  const [axialLimitsInput,setAxialLimitsInput]=useState(()=>coaxialLimitsInput());
  const [angularLimitsInput,setAngularLimitsInput]=useState(()=>coaxialLimitsInput());
- const [axisSource,setAxisSource]=useState<SliderAxisSource>('manual');
+ const [axisSource,setAxisSource]=useState<MateAxisSource>('manual');
  const fromCylinder=axisSource==='cylinder';
  const hingeFromCylinder=kind==='hinge'&&fromCylinder;
  const sliderFromCylinder=kind==='slider'&&fromCylinder;
- const sliderFromPlanarNormal=kind==='slider'&&axisSource==='plane';
+ const planeAxis=(kind==='slider'||kind==='hinge')&&axisSource==='plane';
  const cylinderMode=kind==='coaxial'||hingeFromCylinder||sliderFromCylinder;
- const useLeaderPlane=kind==='planar'||sliderFromPlanarNormal;
+ const useLeaderPlane=kind==='planar'||planeAxis;
  const faceMate=kind==='planar'||kind==='coaxial';
  const [axisInput,setAxisInput]=useState(()=>hingeAxisInput());
  const [sliderAxisInput,setSliderAxisInput]=useState(()=>hingeAxisInput('X'));
@@ -267,12 +267,15 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   }catch(e){coaxialError=String(e);}
  }
  const pivot=hingeFromCylinder?(validHingePivot(cylinder?.origin)?cylinder.origin:undefined):parseHingePivot(pivotValues);
- const hingeBaseAxis=hingeFromCylinder?(validHingeAxis(cylinder?.direction)?cylinder.direction:undefined):parseHingeAxis(axisInput);
- const hingeAxis=axisReversed&&hingeBaseAxis!==undefined?reverseMateAxis(hingeBaseAxis):hingeBaseAxis;
+ const faceDirection=fromCylinder?cylinder?.direction:leaderPlane?.normal;
+ const baseAxis=kind!=='hinge'&&kind!=='slider'?undefined:axisSource==='manual'
+  ?parseHingeAxis(kind==='hinge'?axisInput:sliderAxisInput)
+  :validHingeAxis(faceDirection)?faceDirection:undefined;
+ const effectiveAxis=axisReversed&&baseAxis!==undefined?reverseMateAxis(baseAxis):baseAxis;
  useLayoutEffect(()=>{
-  if(leaderFace&&(leaderFace.sourceBodyId!==leaderBody?.id||leaderFace.brep!==leaderBody.brep)){setLeaderFace(undefined);if(hingeFromCylinder)setAxisReversed(false);}
+  if(leaderFace&&(leaderFace.sourceBodyId!==leaderBody?.id||leaderFace.brep!==leaderBody.brep)){setLeaderFace(undefined);if(kind==='hinge')setAxisReversed(false);}
   if(followerFace&&(followerFace.sourceBodyId!==followerBody?.id||followerFace.brep!==followerBody.brep))setFollowerFace(undefined);
- },[leaderFace,leaderBody,followerFace,followerBody,hingeFromCylinder]);
+ },[leaderFace,leaderBody,followerFace,followerBody,kind]);
  useLayoutEffect(()=>{
   const highlights:AssemblyFaceHighlight[]=[];
   if(cylinderMode&&leaderBody&&cylinder){
@@ -292,14 +295,10 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  useLayoutEffect(()=>()=>onFaceHighlights([]),[onFaceHighlights]);
  const selectedFaces = leaderPlane &&
   followerCatalog.faces?.some(face=>String(face.faceIndex)===followerIndex);
- const sliderFaceDirection=sliderFromCylinder?cylinder?.direction:leaderPlane?.normal;
- const sliderBaseAxis=kind!=='slider'?undefined:axisSource==='manual'?parseHingeAxis(sliderAxisInput):
-  validHingeAxis(sliderFaceDirection)?sliderFaceDirection:undefined;
- const sliderAxis=axisReversed&&sliderBaseAxis!==undefined?reverseMateAxis(sliderBaseAxis):sliderBaseAxis;
  const sliderPreview=kind==='slider'&&followerValid&&leaderPose&&followerPose
-  &&target!==undefined&&sliderAxis!==undefined&&axialLimits!==undefined
-  ?sliderAssemblyMateFromPoses(world,leaderId,followerId,target,sliderAxis,axialLimits??undefined):undefined;
- const hingeValid=target!==undefined&&hingeAxis!==undefined&&pivot!==undefined&&angularLimits!==undefined;
+  &&target!==undefined&&effectiveAxis!==undefined&&axialLimits!==undefined
+  ?sliderAssemblyMateFromPoses(world,leaderId,followerId,target,effectiveAxis,axialLimits??undefined):undefined;
+ const hingeValid=target!==undefined&&effectiveAxis!==undefined&&pivot!==undefined&&angularLimits!==undefined;
  const canConfirm=!busy&&followerValid&&(kind==='coaxial'?!!coaxialPreview:kind==='planar'?selectedFaces:
   kind==='hinge'?hingeValid:kind==='slider'?!!sliderPreview:kind==='fixed'||target!==undefined);
  const title=kind==='fixed'?'Фиксированное сопряжение':kind==='planar'?'Совмещение плоских граней':mateParameterDetails[kind].title;
@@ -322,7 +321,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   if(!occurrence||!body||!available?.length||busy)return;
   beginViewportPick(side,button,occurrence,body,cylinderMode?'cylinder':'plane',available,selection=>{
    if(side==='leader'){
-    if(hingeFromCylinder&&leaderIndex!==selection.index)setAxisReversed(false);
+    if(kind==='hinge'&&leaderIndex!==selection.index)setAxisReversed(false);
     setLeaderFace(selection);
    }else setFollowerFace(selection);
    setError('');
@@ -340,7 +339,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    return;
   }
   const parameter:MateParameter|undefined=kind==='fixed'||faceMate||target===undefined?undefined:
-   kind==='hinge'?{kind,value:target,axis:hingeAxis,pivot,angularLimits}:
+   kind==='hinge'?{kind,value:target,axis:effectiveAxis,pivot,angularLimits}:
    kind==='slider'?{kind,value:target,axis:sliderPreview?.sliderAxis,axialLimits}:{kind,value:target};
   try{onAttach(leaderId,followerId,parameter);onClose();}catch(e){setError(String(e));}
  }}>
@@ -368,16 +367,15 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    <option value="">Выберите вхождение</option>
    {followers.map(instance=><option key={instance.id} value={instance.id}>{displayPath(instance)}</option>)}
   </select></label>
-  {kind==='slider'&&<SliderFaceFields source={axisSource} index={leaderIndex} catalog={leaderCatalog} disabled={busy}
+  {(kind==='slider'||kind==='hinge')&&<MateAxisFaceFields source={axisSource} index={leaderIndex} catalog={leaderCatalog} disabled={busy}
    onSource={source=>{setAxisSource(source);setAxisReversed(false);setLeaderFace(undefined);setError('');}}
-   onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
-   onPick={button=>beginPick('leader',button)}/>}
-  {kind==='hinge'&&<HingeCylinderFields enabled={hingeFromCylinder} index={leaderIndex} catalog={leaderCatalog}
-   cylinder={cylinder} direction={hingeAxis} disabled={busy} onToggle={enabled=>{
-    setAxisSource(enabled?'cylinder':'manual');setAxisReversed(false);setLeaderFace(undefined);setError('');
+   onSelect={index=>{
+    if(kind==='hinge'&&index!==leaderIndex)setAxisReversed(false);
+    setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');
    }}
-   onSelect={index=>{if(index!==leaderIndex)setAxisReversed(false);setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
    onPick={button=>beginPick('leader',button)}/>}
+  {kind==='hinge'&&axisSource!=='manual'&&<HingeFaceInfo source={axisSource}
+   cylinder={cylinder} planeSelected={!!leaderPlane} direction={effectiveAxis}/>}
   {kind==='planar'&&<PlanarFaceField label="Ведущая грань" value={leaderIndex} catalog={leaderCatalog} disabled={busy}
    onSelect={index=>{setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');}}
    onPick={button=>beginPick('leader',button)} pickLabel="Выбрать ведущую грань в 3D"/>}
@@ -388,8 +386,8 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
     onPick={button=>beginPick('leader',button)} pickLabel="Выбрать цилиндрическую грань ведущего в 3D"
     emptyMessage="У ведущего вхождения нет цилиндрических граней."/>}
    {sliderFromCylinder&&<>
-    {cylinder&&(sliderAxis===undefined?<p role="alert">У выбранной грани некорректное направление оси.</p>:
-     <p>Направление оси {formatHingeAxis(sliderAxis)}</p>)}
+    {cylinder&&(effectiveAxis===undefined?<p role="alert">У выбранной грани некорректное направление оси.</p>:
+     <p>Направление оси {formatHingeAxis(effectiveAxis)}</p>)}
     <p>{axisReversed?'Обратное направление оси цилиндра сохраняется на момент создания сопряжения.':
      'Направление оси цилиндра сохраняется на момент создания сопряжения.'}</p>
    </>}
@@ -409,23 +407,23 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    {coaxialPreview&&<CoaxialPreview mate={coaxialPreview}/>}
    {coaxialError&&<p role="alert">{coaxialError}</p>}
   </>}
-  {kind==='hinge'&&!cylinderMode&&<HingeAxisFields input={axisInput} onChange={input=>{if(input.mode!==axisInput.mode)setAxisReversed(false);setAxisInput(input);setError('');}}/>}
+  {kind==='hinge'&&axisSource==='manual'&&<HingeAxisFields input={axisInput} onChange={input=>{if(input.mode!==axisInput.mode)setAxisReversed(false);setAxisInput(input);setError('');}}/>}
   {kind==='hinge'&&!cylinderMode&&<HingePivotFields values={pivotValues} onChange={values=>{setPivotValues(values);setError('');}}/>}
   {kind==='slider'&&axisSource==='manual'&&<HingeAxisFields label="Ось ползуна" input={sliderAxisInput} onChange={input=>{setSliderAxisInput(input);setError('');}}/>}
-  {sliderFromPlanarNormal&&<>
-   {leaderPlane&&sliderAxis===undefined&&<p role="alert">У выбранной грани некорректная нормаль.</p>}
+  {kind==='slider'&&planeAxis&&<>
+   {leaderPlane&&effectiveAxis===undefined&&<p role="alert">У выбранной грани некорректная нормаль.</p>}
    <p>{axisReversed?'Направление оси сохраняется против нормали грани на момент создания сопряжения.':
     'Направление оси сохраняется по нормали грани на момент создания сопряжения.'}</p>
   </>}
   {(kind==='slider'||kind==='hinge')&&<MateAxisDirectionToggle kind={kind} reversed={axisReversed}
-   disabled={busy||(kind==='hinge'?hingeBaseAxis:sliderBaseAxis)===undefined}
+   disabled={busy||baseAxis===undefined}
    onToggle={()=>{setAxisReversed(reversed=>!reversed);setError('');}}/>}
   {kind!=='fixed'&&!faceMate&&<MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>}
   {kind==='slider'&&<CoaxialLimitsFields input={axialLimitsInput} offset={target} onChange={input=>{setAxialLimitsInput(input);setError('');}}/>}
   {sliderPreview&&<SliderPreview mate={sliderPreview}/>}
   {kind==='hinge'&&<CoaxialAngularLimitsFields input={angularLimitsInput} angle={target} onChange={input=>{setAngularLimitsInput(input);setError('');}}/>}
   {kind==='hinge'&&hingeValid&&leader&&follower&&
-   <HingePreview mate={hingeAssemblyMateFromPoses(world,leader.id,follower.id,target,hingeAxis,pivot)}/>}
+   <HingePreview mate={hingeAssemblyMateFromPoses(world,leader.id,follower.id,target,effectiveAxis,pivot)}/>}
   {kind==='fixed'&&leader&&follower&&<FixedOffset world={world} leader={leader.id} follower={follower.id}/>}
   {kind==='fixed'&&<p>Ведомое вхождение сохранит текущее положение относительно ведущего при перемещении ведущего или его подсборки.</p>}
   {kind==='angular'&&<p>Угол задаётся от оси +X ведущего до проекции оси +X ведомого на плоскость XY ведущего. Положение, наклон и крен ведомого сохраняются относительно ведущего.</p>}
@@ -442,38 +440,31 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
 }
 
 
-export function HingeCylinderFields({enabled,index,catalog,cylinder,direction,disabled=false,onToggle,onSelect,onPick}:{
- enabled:boolean;
- index:string;
- catalog:ReturnType<typeof useMateFaces>;
+export function HingeFaceInfo({source,cylinder,planeSelected,direction}:{
+ source:'plane'|'cylinder';
+ planeSelected:boolean;
  cylinder?:CylinderFaceDescriptor;
  direction:HingeAxis|undefined;
- disabled?:boolean;
- onToggle:(enabled:boolean)=>void;
- onSelect:(index:string)=>void;
- onPick:(button:HTMLButtonElement)=>void;
 }){
+ if(source==='plane')return <>
+  {planeSelected&&(direction===undefined?<p role="alert">У выбранной грани некорректная нормаль.</p>:
+   <p>Направление оси {formatHingeAxis(direction)}</p>)}
+  <p>Нормаль задаёт направление. Ось проходит через указанную точку. При изменении грани ось не обновляется.</p>
+ </>;
  return <>
-  <label><input type="checkbox" checked={enabled} disabled={disabled}
-   onChange={event=>onToggle(event.target.checked)}/>Ось по цилиндрической грани</label>
-  {enabled&&<>
-   <CylinderFaceField label="Цилиндрическая грань ведущего" value={index} catalog={catalog} disabled={disabled}
-    onSelect={onSelect} onPick={onPick} pickLabel="Выбрать цилиндрическую грань в 3D"
-    emptyMessage="Цилиндрических граней нет. Задайте ось вручную."/>
    {cylinder&&(direction!==undefined&&validHingePivot(cylinder.origin)?
     <p>Точка оси (мм) {formatHingeAxis(cylinder.origin)} · Направление {formatHingeAxis(direction)}</p>:
     <p role="alert">У выбранной грани некорректная точка или направление оси.</p>)}
    <p>Сохраняются точка и направление оси. При изменении грани ось не обновляется.</p>
-  </>}
  </>;
 }
 
-export function SliderFaceFields({source,index,catalog,disabled=false,onSource,onSelect,onPick}:{
- source:SliderAxisSource;
+export function MateAxisFaceFields({source,index,catalog,disabled=false,onSource,onSelect,onPick}:{
+ source:MateAxisSource;
  index:string;
  catalog:ReturnType<typeof useMateFaces>;
  disabled?:boolean;
- onSource:(source:SliderAxisSource)=>void;
+ onSource:(source:MateAxisSource)=>void;
  onSelect:(index:string)=>void;
  onPick:(button:HTMLButtonElement)=>void;
 }){
