@@ -685,6 +685,7 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #170](https://github.com/Do4ent/CADGUI/pull/170) on feat/editable-z-and-route at c9bc0c8689065b0128fea23fcae81dbeb6713025 from 086b697de623a84344954da96ec9adca76aa94ad. Reviewed dialog commits 09dec43b0ae01d5a66490cce5d0d5a2d864bd930 and 78a0dcaeabe8bde84d0ac5e79273e8bbd096a408.
 - [CI 52377086327](https://github.com/Do4ent/CADGUI/actions/runs/52377086327) provides build, schema, sketch and browser tests. Local executor offline. Packages 7/8, reuse 10/10. Independent FreeCAD Z measurement pending.
+- TypeScript identified insufficient narrowing at the route import boundary. Numeric fields now have explicit type checks and rejection tests. [CI 52377486309](https://github.com/Do4ent/CADGUI/actions/runs/52377486309) for b9e65c401635c87f867a0da106144587e63cb5db passed static checks and production build.
 
 ## Resume
 
