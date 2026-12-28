@@ -42,17 +42,35 @@ for (const text of ['1000000.1', '-1000000.1', '2,5x', '1e999', 'Infinity', '0x1
 }
 const manual = ['1', '0,25', '-3'];
 const center = [-1.5, 0, 2];
-assert.deepEqual(resolveHingePivot(manual, false, center), [1, 0.25, -3]);
-assert.deepEqual(resolveHingePivot(['', '', ''], true, center), center);
+assert.deepEqual(resolveHingePivot(manual, undefined, center), [1, 0.25, -3]);
+assert.deepEqual(resolveHingePivot(['', '', ''], ['0','0','0'], center), center);
 for (const invalid of [undefined, [0, Infinity, 0], [1000001, 0, 0]]) {
-  assert.equal(resolveHingePivot(manual, true, invalid), undefined);
+  assert.equal(resolveHingePivot(manual, ['0','0','0'], invalid), undefined);
 }
+const offset = ['1,5', '-0.25', '2'];
+assert.deepEqual(resolveHingePivot(manual, offset, center), [0, -0.25, 4]);
+assert.deepEqual(resolveHingePivot(manual, offset, [1, 2, 3]), [2.5, 1.75, 5]);
+assert.deepEqual(resolveHingePivot(manual, ['0','0','999998'], center), [-1.5, 0, 1000000]);
+for (const invalid of [['', '0','0'], ['-1000000','0','0'], ['0','0','999999'], ['0','0','Infinity']]) {
+  assert.equal(resolveHingePivot(manual, invalid, center), undefined);
+}
+const offsetFields = renderToStaticMarkup(createElement(HingePivotFields,{
+  values:manual, center, offset, onChange:noop, onOffset:noop,
+}));
+for (const axis of 'XYZ') assert.ok(offsetFields.includes(`Смещение от центра ${axis} (мм)`));
+assert.match(offsetFields, /value="4"/);
+const overflowFields = renderToStaticMarkup(createElement(HingePivotFields,{
+  values:manual, center, offset:['0','0','999999'], onChange:noop, onOffset:noop,
+}));
+assert.match(overflowFields, /role="alert"/);
+assert.doesNotMatch(overflowFields, /Точка оси X/);
 const pivotFields = renderToStaticMarkup(createElement(HingePivotFields,{
   values:['0','0,25','1000001'], onChange:noop,
 }));
 for (const axis of ['X','Y','Z']) {
   assert.match(pivotFields, new RegExp(`<label[^>]*>.*?</span>Точка оси ${axis} \\(мм\\)</label>`));
 }
+assert.doesNotMatch(pivotFields, /Смещение от центра/);
 assert.match(pivotFields, /aria-invalid="false"[^>]*value="0,25"/);
 assert.match(pivotFields, /aria-invalid="true"[^>]*value="1000001"/);
 assert.match(pivotFields, /Значение должно быть не больше 1000000/);

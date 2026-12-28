@@ -83,6 +83,16 @@ does not move the centroid. Changing a coordinate keeps the other two
 values and starts manual entry. The centroid mode applies only to the
 current dialog. Reopening shows the saved coordinates.
 
+### Leader-local centroid offsets
+
+For each leader axis, add the signed offset in millimeters to the OCCT
+centroid before computing the driven pose. Keep this vector fixed in the
+leader frame across face picks and normal reversal. Reject malformed input
+and out-of-range sums before preview or confirmation. Clearing the checkbox
+discards the offsets and restores the previous manual point. Editing an
+absolute coordinate starts from the adjusted point. Only the resulting
+pivot is saved.
+
 ## Shaft and bore selection
 
 When creating a hinge or editing it with **Изменить угол шарнира**, enable **Ось по цилиндрической грани** and select a
