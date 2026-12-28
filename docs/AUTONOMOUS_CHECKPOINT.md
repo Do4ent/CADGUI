@@ -664,7 +664,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #167](https://github.com/Do4ent/CADGUI/pull/167) on feat/hinge-area-centroid at d68f736f52f6a2ee0049783d18f1374891ca489a from 30d29147f7451cfdd21758bba02d07b0d0232f0c. Creation and edit QA integrated from cf07e78f69446ec064b1bed8a42aac8da6a147e1 and 40bdf4e63e0532f4d65d5982bf67f3ddc0cf5fbc.
 - [CI 52338229379](https://github.com/Do4ent/CADGUI/actions/runs/52338229379) covers OCCT, UI and Chromium. Local executor unavailable. Packages 7/8, reuse 10/10.
 - PR #167 passed 118 check suites, TypeScript, production build and 343 Chromium tests. Squash merged as b219234f1761f5b1421cce65e9b95afaf9853947. Verified all nine files against main. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/52342371694) queued. P1-07 Workspaces still open.
+- Main CI [52342371694](https://github.com/Do4ent/CADGUI/actions/runs/52342371694) passed after #167.
+
+## P1-07 · Leader-local hinge offsets
+
+- [PR #168](https://github.com/Do4ent/CADGUI/pull/168) on feat/hinge-centroid-offsets at bb8e8f3da85c8e5dd98b145c73c48cd5395e5374 from b219234f1761f5b1421cce65e9b95afaf9853947. Creation and edit QA integrated from 4567720f3fd4a949e5a463ff9d1b9673c9269ff5 and 166d40efd2ca64059febf56c3ae70dc495b0278c. Includes offset overflow recovery.
+- [CI 52352603330](https://github.com/Do4ent/CADGUI/actions/runs/52352603330) provides the build and tests while the local executor is offline. Packages 7/8, reuse 10/10.
 
 ## Resume
 
-Check main CI after #167. Consider leader-local offsets from the selected planar centroid for hinge creation and editing. Reuse existing validation and numeric pivot storage.
+Verify head and base, review CI before squash merge and check main after merge.
