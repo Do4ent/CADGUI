@@ -719,7 +719,7 @@ export function HingePivotFields({values,onChange,center,offset,onOffset}:{
     }}/>)}
    {!point&&parseHingePivot(offset)&&<p role="alert">Координаты точки оси с учётом смещения должны быть в пределах ±1 000 000 мм.</p>}
    {point&&<p>Измените итоговую координату для перехода к ручному вводу.</p>}
-  </>
+  </>}
   <p>Координаты точки оси заданы в системе ведущего вхождения.</p>
   {displayed?.map((value,index)=><ParameterField key={index} label={`Точка оси ${'XYZ'[index]} (мм)`} icon="length"
    value={value} error={validateNumber(value.replace(',', '.'),hingePivotRules)} onChange={value=>{
