@@ -52,7 +52,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   id:string; kind:MateParameter['kind']; value:string; coaxialAngleInput?:string;
   axialLimitsInput:ReturnType<typeof coaxialLimitsInput>; angularLimitsInput:ReturnType<typeof coaxialLimitsInput>;
   axisInput:ReturnType<typeof hingeAxisInput>; pivotValues:HingePivotValues; axisReversed:boolean;
-  axisSource:MateAxisSource; axisFace?:FaceSelection; centerPivot:boolean;
+  axisSource:MateAxisSource; axisFace?:FaceSelection; pivotOffset?:HingePivotValues;
  }|null>(null);
  const {pickSide,pickError,pickRequest,cancelPickButton,beginPick,endPick}=useAssemblyViewportFacePick(onViewportPick);
  const editInvoker=useRef<HTMLButtonElement|null>(null);
@@ -88,7 +88,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
  },[axisLeader,axisBody,axisFaceIndex,axisSource,onFaceHighlights]);
  const selectAxisFace=(axisFace:FaceSelection|undefined)=>{
   setEditingParameter(current=>current&&(current.kind==='hinge'||current.kind==='slider')?{
-   ...current,axisFace,centerPivot:!!axisFace&&current.centerPivot,
+   ...current,axisFace,pivotOffset:axisFace?current.pivotOffset:undefined,
    axisReversed:current.kind==='hinge'&&current.axisFace?.index!==axisFace?.index?false:current.axisReversed,
   }:current);
   setError('');
@@ -97,7 +97,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
   selectAxisFace(index&&axisBody?{sourceBodyId:axisBody.id,brep:axisBody.brep,index}:undefined);
  };
  const changeAxisSource=(axisSource:MateAxisSource)=>{
-  setEditingParameter(current=>current&&{...current,axisSource,axisFace:undefined,centerPivot:false,axisReversed:false});
+  setEditingParameter(current=>current&&{...current,axisSource,axisFace:undefined,pivotOffset:undefined,axisReversed:false});
   setError('');
  };
  const pickAxisFace=(button:HTMLButtonElement)=>{
@@ -113,7 +113,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
  const editingAxialLimits=editingParameter?.kind==='coaxial'||editingSlider;
  const cylinderPivot=axisCylinder?.origin;
  const targetPivot=editingHinge
-  ?axisSource!=='cylinder'?resolveHingePivot(editingParameter.pivotValues,editingParameter.centerPivot,axisPlane?.origin)
+  ?axisSource!=='cylinder'?resolveHingePivot(editingParameter.pivotValues,editingParameter.pivotOffset,axisPlane?.origin)
    :validHingePivot(cylinderPivot)?cylinderPivot:undefined
   :undefined;
  const baseAxis=editingAxis
@@ -210,7 +210,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
       setEditingParameter({id:instance.id,kind:parameter.kind,value:String(parameter.value),
        coaxialAngleInput:parameter.coaxialAngle===undefined?undefined:String(parameter.coaxialAngle),
        axialLimitsInput:coaxialLimitsInput(parameter.axialLimits),angularLimitsInput:coaxialLimitsInput(parameter.angularLimits),
-       axisInput:hingeAxisInput(parameter.axis),pivotValues:[String(x),String(y),String(z)],axisReversed:false,axisSource:'manual',centerPivot:false});
+       axisInput:hingeAxisInput(parameter.axis),pivotValues:[String(x),String(y),String(z)],axisReversed:false,axisSource:'manual',pivotOffset:undefined});
      }}>{parameter.coaxialAngle===undefined?details.editLabel:'Изменить смещение и угол'}</button>}
      <button type="button" onClick={()=>{setError('');setDetaching(instance);}}>Отсоединить сопряжение</button></>}
     <button type="button" onClick={()=>setRemoving(instance)}>Удалить вхождение</button>
@@ -263,10 +263,10 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
    {editingAxis&&<MateAxisDirectionToggle kind={editingHinge?'hinge':'slider'} reversed={editingParameter.axisReversed} disabled={baseAxis===undefined}
     onToggle={()=>{setEditingParameter({...editingParameter,axisReversed:!editingParameter.axisReversed});setError('');}}/>}
    {editingHinge&&axisSource!=='cylinder'&&<HingePivotFields values={editingParameter.pivotValues}
-    center={axisPlane?.origin} centered={editingParameter.centerPivot}
-    onCenter={axisSource==='plane'?centerPivot=>{setEditingParameter({...editingParameter,centerPivot});setError('');}:undefined}
+    center={axisPlane?.origin} offset={editingParameter.pivotOffset}
+    onOffset={axisSource==='plane'?pivotOffset=>{setEditingParameter({...editingParameter,pivotOffset});setError('');}:undefined}
     onChange={pivotValues=>{
-     setEditingParameter({...editingParameter,pivotValues,centerPivot:false});setError('');
+     setEditingParameter({...editingParameter,pivotValues,pivotOffset:undefined});setError('');
    }}/>}
    {sliderPreview&&<SliderPreview mate={sliderPreview}/>}
    {hingePreview&&<HingePreview mate={hingePreview}/>}

@@ -216,7 +216,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [sliderAxisInput,setSliderAxisInput]=useState(()=>hingeAxisInput('X'));
  const [axisReversed,setAxisReversed]=useState(false);
  const [pivotValues,setPivotValues]=useState<HingePivotValues>(['0','0','0']);
- const [centerPivot,setCenterPivot]=useState(false);
+ const [pivotOffset,setPivotOffset]=useState<HingePivotValues>();
  const [error,setError]=useState('');
  const [leaderFace,setLeaderFace]=useState<FaceSelection>();
  const [followerFace,setFollowerFace]=useState<FaceSelection>();
@@ -269,14 +269,14 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  }
  const planeCenter=kind==='hinge'&&planeAxis?leaderPlane?.origin:undefined;
  const pivot=hingeFromCylinder?(validHingePivot(cylinder?.origin)?cylinder.origin:undefined):
-  resolveHingePivot(pivotValues,centerPivot,planeCenter);
+  resolveHingePivot(pivotValues,pivotOffset,planeCenter);
  const faceDirection=fromCylinder?cylinder?.direction:leaderPlane?.normal;
  const baseAxis=kind!=='hinge'&&kind!=='slider'?undefined:axisSource==='manual'
   ?parseHingeAxis(kind==='hinge'?axisInput:sliderAxisInput)
   :validHingeAxis(faceDirection)?faceDirection:undefined;
  const effectiveAxis=axisReversed&&baseAxis!==undefined?reverseMateAxis(baseAxis):baseAxis;
  useLayoutEffect(()=>{
-  if(leaderFace&&(leaderFace.sourceBodyId!==leaderBody?.id||leaderFace.brep!==leaderBody.brep)){setLeaderFace(undefined);setCenterPivot(false);if(kind==='hinge')setAxisReversed(false);}
+  if(leaderFace&&(leaderFace.sourceBodyId!==leaderBody?.id||leaderFace.brep!==leaderBody.brep)){setLeaderFace(undefined);setPivotOffset(undefined);if(kind==='hinge')setAxisReversed(false);}
   if(followerFace&&(followerFace.sourceBodyId!==followerBody?.id||followerFace.brep!==followerBody.brep))setFollowerFace(undefined);
  },[leaderFace,leaderBody,followerFace,followerBody,kind]);
  useLayoutEffect(()=>{
@@ -348,7 +348,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'||next==='slider'){setKind(next);setCenterPivot(false);setAxisSource('manual');setAxisReversed(false);setValue(next==='coaxial'||next==='slider'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'||next==='slider'){setKind(next);setPivotOffset(undefined);setAxisSource('manual');setAxisReversed(false);setValue(next==='coaxial'||next==='slider'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
@@ -359,7 +359,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    <option value="coaxial">Соосность</option>
   </select></label>
   <label>Ведущее вхождение <select aria-label="Ведущее вхождение" disabled={busy} value={leader?.id??''} onChange={event=>{
-   setLeaderId(event.target.value);setCenterPivot(false);setAxisReversed(false);setFollowerId('');setLeaderFace(undefined);setFollowerFace(undefined);setError('');
+   setLeaderId(event.target.value);setPivotOffset(undefined);setAxisReversed(false);setFollowerId('');setLeaderFace(undefined);setFollowerFace(undefined);setError('');
   }}>
    <option value="">Выберите вхождение</option>
    {leaders.map(instance=><option key={instance.id} value={instance.id}>{displayPath(instance)}</option>)}
@@ -371,10 +371,10 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
    {followers.map(instance=><option key={instance.id} value={instance.id}>{displayPath(instance)}</option>)}
   </select></label>
   {(kind==='slider'||kind==='hinge')&&<MateAxisFaceFields source={axisSource} index={leaderIndex} catalog={leaderCatalog} disabled={busy}
-   onSource={source=>{setAxisSource(source);setCenterPivot(false);setAxisReversed(false);setLeaderFace(undefined);setError('');}}
+   onSource={source=>{setAxisSource(source);setPivotOffset(undefined);setAxisReversed(false);setLeaderFace(undefined);setError('');}}
    onSelect={index=>{
     if(kind==='hinge'&&index!==leaderIndex)setAxisReversed(false);
-    if(!index)setCenterPivot(false);
+    if(!index)setPivotOffset(undefined);
     setLeaderFace(leaderBody&&{sourceBodyId:leaderBody.id,brep:leaderBody.brep,index});setError('');
    }}
    onPick={button=>beginPick('leader',button)}/>}
@@ -413,9 +413,9 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   </>}
   {kind==='hinge'&&axisSource==='manual'&&<HingeAxisFields input={axisInput} onChange={input=>{if(input.mode!==axisInput.mode)setAxisReversed(false);setAxisInput(input);setError('');}}/>}
   {kind==='hinge'&&!cylinderMode&&<HingePivotFields values={pivotValues}
-   center={planeCenter} centered={centerPivot}
-   onCenter={planeAxis?checked=>{setCenterPivot(checked);setError('');}:undefined}
-   onChange={values=>{setCenterPivot(false);setPivotValues(values);setError('');}}/>}
+   center={planeCenter} offset={pivotOffset}
+   onOffset={planeAxis?offset=>{setPivotOffset(offset);setError('');}:undefined}
+   onChange={values=>{setPivotOffset(undefined);setPivotValues(values);setError('');}}/>}
   {kind==='slider'&&axisSource==='manual'&&<HingeAxisFields label="Ось ползуна" input={sliderAxisInput} onChange={input=>{setSliderAxisInput(input);setError('');}}/>}
   {kind==='slider'&&planeAxis&&<>
    {leaderPlane&&effectiveAxis===undefined&&<p role="alert">У выбранной грани некорректная нормаль.</p>}
@@ -685,29 +685,43 @@ export function parseHingePivot(values: HingePivotValues): MateParameter['pivot'
 }
 
 /** The inspected plane origin is its OCCT area centroid in the leader frame. */
-export function resolveHingePivot(manual:HingePivotValues,centered:boolean,center:MateParameter['pivot']):MateParameter['pivot'] {
- if(!centered)return parseHingePivot(manual);
- return validHingePivot(center)?center:undefined;
+export function resolveHingePivot(manual:HingePivotValues,offset:HingePivotValues|undefined,center:MateParameter['pivot']):MateParameter['pivot'] {
+ if(!offset)return parseHingePivot(manual);
+ const delta=parseHingePivot(offset);
+ if(!delta||!validHingePivot(center))return undefined;
+ const point=center.map((coordinate,i)=>coordinate+delta[i]);
+ return validHingePivot(point)?point:undefined;
 }
 
-export function HingePivotFields({values,onChange,center,centered=false,onCenter}:{
+export function HingePivotFields({values,onChange,center,offset,onOffset}:{
  values:HingePivotValues;
  onChange:(values:HingePivotValues)=>void;
  center?:MateParameter['pivot'];
- centered?:boolean;
- onCenter?:(enabled:boolean)=>void;
+ offset?:HingePivotValues;
+ onOffset?:(offset:HingePivotValues|undefined)=>void;
 }) {
- const displayed:HingePivotValues=centered&&validHingePivot(center)
-  ?[String(center[0]),String(center[1]),String(center[2])]:values;
+ const point=resolveHingePivot(values,offset,center);
+ const displayed:HingePivotValues|undefined=!offset?values:point
+  ?[String(point[0]),String(point[1]),String(point[2])]:undefined;
  return <div role="group" aria-label="Точка оси в системе координат ведущего">
-  {onCenter&&<label title="Выберите центр площади грани или измените координаты вручную">
+  {onOffset&&<label title="Выберите центр площади грани или измените координаты вручную">
    <span aria-hidden="true"><TechnicalIcon kind="profile" size={18}/></span>
-   <input type="checkbox" checked={centered} disabled={!validHingePivot(center)}
-    onChange={event=>onCenter(event.target.checked)}/>Точка оси в центре грани
+   <input type="checkbox" checked={!!offset} disabled={!validHingePivot(center)}
+    onChange={event=>onOffset(event.target.checked?['0','0','0']:undefined)}/>Точка оси в центре грани
   </label>}
-  {centered&&<p>Измените координату для перехода к ручному вводу. Центр площади может лежать в отверстии или вне контура.</p>}
+  {offset&&onOffset&&<>
+   <p>Смещение задано по осям ведущего вхождения. Центр площади может лежать в отверстии или вне контура.</p>
+   {offset.map((value,index)=><ParameterField key={index} label={`Смещение от центра ${'XYZ'[index]} (мм)`} icon="length"
+    value={value} error={validateNumber(value.replace(',', '.'),hingePivotRules)} onChange={value=>{
+     const next:HingePivotValues=[...offset];
+     next[index]=value;
+     onOffset(next);
+    }}/>)}
+   {!point&&parseHingePivot(offset)&&<p role="alert">Координаты точки оси с учётом смещения должны быть в пределах ±1 000 000 мм.</p>}
+   {point&&<p>Измените итоговую координату для перехода к ручному вводу.</p>}
+  </>}
   <p>Координаты точки оси заданы в системе ведущего вхождения.</p>
-  {displayed.map((value,index)=><ParameterField key={index} label={`Точка оси ${'XYZ'[index]} (мм)`} icon="length"
+  {displayed?.map((value,index)=><ParameterField key={index} label={`Точка оси ${'XYZ'[index]} (мм)`} icon="length"
    value={value} error={validateNumber(value.replace(',', '.'),hingePivotRules)} onChange={value=>{
     const next:HingePivotValues = [...displayed];
     next[index] = value;
