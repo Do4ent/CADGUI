@@ -1,5 +1,5 @@
 import type {OcctKernel, ShapeHandle, Vec3} from 'occt-wasm';
-import type {BentTube} from './tubeParameters';
+import {validateTube, type BentTube} from './tubeParameters';
 
 /** Sweep a validated annular section along the tangent centerline. */
 export function tubeSweep(k: OcctKernel, p: BentTube): ShapeHandle {
@@ -24,10 +24,98 @@ export function tubeSweep(k: OcctKernel, p: BentTube): ShapeHandle {
     k.makeLineEdge(bendEnd, end),
   ]);
 
+  return sweepAnnulus(k, start, spine, p.diameter, p.wall);
+}
+
+function sweepAnnulus(k: OcctKernel, start: Vec3, spine: ShapeHandle, diameter: number, wall: number): ShapeHandle {
   const normal: Vec3 = {x: 1, y: 0, z: 0};
-  const outerRadius = p.diameter / 2;
+  const outerRadius = diameter / 2;
   const outer = k.makeWire([k.makeCircleEdge(start, normal, outerRadius)]);
-  const inner = k.makeWire([k.makeCircleEdge(start, normal, outerRadius - p.wall)]);
+  const inner = k.makeWire([k.makeCircleEdge(start, normal, outerRadius - wall)]);
   const section = k.addHolesInFace(k.makeFace(outer), [inner]);
   return k.pipe(section, spine);
+}
+
+export type PlanarTubeRoute = {
+  diameter: number;
+  wall: number;
+  inlet: number;
+  /** Signed degrees measured from the incoming tangent. The straight follows the bend. */
+  bends: readonly {radius: number; angle: number; straight: number}[];
+};
+
+const radiansPerDegree = Math.PI / 180;
+const turn = 2 * Math.PI;
+
+export function planarTubeMetrics(p: PlanarTubeRoute) {
+  if (!p || !Array.isArray(p.bends) || p.bends.length === 0) {
+    throw Error('Маршрут трубы должен содержать хотя бы один гиб');
+  }
+  let cutLength = p.inlet;
+  for (const bend of p.bends) {
+    if (!bend || !Number.isFinite(bend.angle)) throw Error('Недопустимый угол гиба');
+    validateTube({
+      kind: 'bend', diameter: p.diameter, wall: p.wall, inlet: p.inlet,
+      radius: bend.radius, angle: Math.abs(bend.angle), outlet: bend.straight,
+    });
+    cutLength += bend.radius * Math.abs(bend.angle) * radiansPerDegree + bend.straight;
+  }
+  return {cutLength, volume: Math.PI * p.wall * (p.diameter - p.wall) * cutLength};
+}
+
+function sweepRoute(k: OcctKernel, p: PlanarTubeRoute): ShapeHandle {
+  const start = {x: 0, y: 0, z: 0};
+  let point = {x: p.inlet, y: 0, z: 0};
+  let heading = 0;
+  const edges = [k.makeLineEdge(start, point)];
+
+  for (const {radius, angle, straight} of p.bends) {
+    const sweep = angle * radiansPerDegree;
+    const sign = Math.sign(sweep);
+    const center = {
+      x: point.x - sign * radius * Math.sin(heading),
+      y: point.y + sign * radius * Math.cos(heading),
+      z: 0,
+    };
+    // OCCT builds an increasing +Z arc. The wire connects a right bend
+    // through its geometric end first and reverses the edge orientation.
+    const lower = heading - sign * Math.PI / 2 + Math.min(0, sweep);
+    const arcStart = (lower % turn + turn) % turn;
+    edges.push(k.makeCircleArc(center, {x: 0, y: 0, z: 1}, radius, arcStart, arcStart + Math.abs(sweep)));
+
+    heading += sweep;
+    const bendEnd = {
+      x: center.x + sign * radius * Math.sin(heading),
+      y: center.y - sign * radius * Math.cos(heading),
+      z: 0,
+    };
+    point = {
+      x: bendEnd.x + straight * Math.cos(heading),
+      y: bendEnd.y + straight * Math.sin(heading),
+      z: 0,
+    };
+    edges.push(k.makeLineEdge(bendEnd, point));
+  }
+
+  return sweepAnnulus(k, start, k.makeWire(edges), p.diameter, p.wall);
+}
+
+/** Sweep a hollow circular section from +X along the signed route in XY. */
+export function planarTubeSweep(k: OcctKernel, p: PlanarTubeRoute): ShapeHandle {
+  const {volume} = planarTubeMetrics(p);
+  const first = p.bends[0];
+  const shape = p.bends.length === 1 && first.angle > 0
+    ? tubeSweep(k, {
+      kind: 'bend', diameter: p.diameter, wall: p.wall, inlet: p.inlet,
+      radius: first.radius, angle: first.angle, outlet: first.straight,
+    })
+    : sweepRoute(k, p);
+  if (k.isNull(shape) || k.getShapeType(shape) !== 'solid' || !k.isValid(shape)) {
+    throw Error('Не удалось построить корректное объёмное тело трубы');
+  }
+  const actual = k.getVolume(shape);
+  if (!Number.isFinite(actual) || actual <= 0 || Math.abs(actual - volume) > 1e-5 * volume) {
+    throw Error('Объём трубы не соответствует длине маршрута');
+  }
+  return shape;
 }

@@ -9,7 +9,8 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 const {defaultSheet, validateSheet, sheetMetrics} = require('./sheetParameters');
 const {defaultTube} = require('./tubeParameters');
 const {createDocument, validateDocument, serializeDocument, parseDocument} = require('../documents/documentModel');
-const {sheetDxf} = require('./sheetDxf');
+const {zSheetMetrics} = require('./sheetZ');
+const {sheetDxf, zSheetDxf} = require('./sheetDxf');
 const DxfParser = require('dxf-parser');
 const sheet = defaultSheet();
 for (const ref of require('../../tests/sheet-metal/reference.json')) {
@@ -30,6 +31,30 @@ for (const patch of [{angle:181},{angle:0},{width:0},{inlet:null},{extra:1},{rad
                      {thickness:Infinity},{kFactor:-0.01},{kFactor:'0.3'},{outlet:NaN}]) {
   assert.throws(() => validateSheet({...sheet,...patch}));
 }
+for (const kFactor of [0, 0.4, 1]) {
+  const z = {...sheet, web:30, kFactor};
+  const metrics = zSheetMetrics(z);
+  const allowance = (4 + 2*kFactor) * Math.PI / 2;
+  const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, `${a} vs ${b}`);
+  near(metrics.flatLength, 130 + 2*allowance);
+  near(metrics.volume, 100*(130 + 5*Math.PI));
+  const {entities} = new DxfParser().parseSync(zSheetDxf(z));
+  const outline = entities.find(e => e.layer === 'CUT');
+  assert.equal(outline.shape, true);
+  near(outline.vertices[2].x, metrics.flatLength);
+  near(outline.vertices[2].y, 50);
+  const marks = entities.filter(e => e.layer === 'BEND');
+  assert.equal(marks.length, 2);
+  [60 + allowance/2, 90 + 1.5*allowance].forEach((x,i) => {
+    near(marks[i].vertices[0].x,x);
+    near(marks[i].vertices[1].x,x);
+    near(marks[i].vertices[0].y,0);
+    near(marks[i].vertices[1].y,50);
+  });
+}
+assert.throws(() => zSheetDxf({...sheet, web:-1}));
+assert.throws(() => validateSheet({...sheet, web:30}));
+console.log('PASS Z-profile DXF, bend allowances and K-independent volume');
 const doc = createDocument('Sheet');
 const body = {id:'sheet', name:'Plate', brep:'CASCADE Topology V3', color:'#ffffff', visible:true, sheetMetal:sheet};
 doc.exactModel.bodies.push(body);

@@ -34,8 +34,12 @@ nonlinear solves or saved-document changes are required.
   pass uses a half-turn period for paths containing tangent relations.
   Numerical tolerances accumulate only on the cycle.
 
+Standalone and mixed arcs link their start and end radii in the equality
+graph. Each such link contributes one solver tolerance. The editor reports
+only the editable dimensions and equalities involved in the contradiction.
+
 This is a set of sufficient tests. It can miss coupled nonlinear failures,
-implicit arc relations and conflicts outside the selected cycles. Evidence
+other implicit arc relations and conflicts outside the selected cycles. Evidence
 may cover multiple contradictions. The UI makes no claim of a globally
 minimal set. The existing solver message remains available when no supported
 explanation is found. PlaneGCS remains a separate [comparison](../../tests/planegcs/README.md).

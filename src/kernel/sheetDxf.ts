@@ -1,9 +1,18 @@
 import {Colors, DxfWriter, LWPolylineFlags, point2d, point3d, Units} from '@tarikjabiri/dxf';
+import {zSheetMetrics, type ZSheetParameters} from './sheetZ';
 import {sheetMetrics, type SheetParameters} from './sheetParameters';
 
 export function sheetDxf(parameters: SheetParameters): string {
   const {flatLength, bendCenter} = sheetMetrics(parameters);
-  const {width} = parameters;
+  return flatDxf(parameters.width, flatLength, [bendCenter]);
+}
+
+export function zSheetDxf(parameters: ZSheetParameters): string {
+  const {flatLength, bendCenters} = zSheetMetrics(parameters);
+  return flatDxf(parameters.width, flatLength, bendCenters);
+}
+
+function flatDxf(width: number, flatLength: number, centers: number[]): string {
   const writer = new DxfWriter();
   writer.setUnits(Units.Millimeters);
   writer.addLayer('CUT', Colors.White);
@@ -14,6 +23,6 @@ export function sheetDxf(parameters: SheetParameters): string {
     {point: point2d(flatLength, width)},
     {point: point2d(0, width)},
   ], {layerName: 'CUT', flags: LWPolylineFlags.Closed});
-  writer.addLine(point3d(bendCenter, 0, 0), point3d(bendCenter, width, 0), {layerName: 'BEND'});
+  for (const bendCenter of centers) writer.addLine(point3d(bendCenter, 0, 0), point3d(bendCenter, width, 0), {layerName: 'BEND'});
   return writer.stringify();
 }
