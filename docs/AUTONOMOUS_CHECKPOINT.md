@@ -649,7 +649,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Recovered through GitHub after the cloud execution environment failed. Integrated browser QA de2ae73 and 89d4602. Eleven Ansatz checks and focused hinge tests passed before recovery.
 - Reversal preserves pivot, angle, limits and zero pose. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/52238786095) passed the production build, 118 suites and all 340 browser tests. Merged as `0dc83dc5bbc3b1fe6e9854e860e66d075270b56a`. All 13 changed files matched the verified candidate on GitHub. The offline local worktrees may still contain earlier changes. Preserve them and start from the verified remote main.
+- [Main CI after #165](https://github.com/Do4ent/CADGUI/actions/runs/52242850100) passed.
+
+## P1-07 · Hinge through a planar normal
+
+- [PR #166](https://github.com/Do4ent/CADGUI/pull/166) at `e9bd9d0124a38dcba74988e79d847a2dc753d207` on `feat/plane-hinge-axis` against `0dc83dc`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/52289262154).
+- Integrated browser QA 0a0f336 and d7cbab3 with the post-visibility snapshot correction. Local shell unavailable. Use the hosted build and test results.
+- Plane normal and pivot are independent during creation and editing. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/52242850100). Continue P1-07 with a hinge axis defined by a planar face normal through a user-specified pivot.
+Verify PR #166 head, base and full CI before merging. Check the merged tree.
