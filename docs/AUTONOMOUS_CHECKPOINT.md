@@ -679,7 +679,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #169](https://github.com/Do4ent/CADGUI/pull/169) on feat/workspace-geometry-checks at 0ce304dff6cfeec81341f51b7b0b4af6edf212f4 from 432766c20eafa1097ef7f6651a2b558aaddf3750. Tube and sketch work integrated from 030a03d5ac83fdf551e14b7de3471e392fa0fadb and efc0b7fdaa397d8a20b99a3aff62851c7bf39a3a.
 - [CI 52368727066](https://github.com/Do4ent/CADGUI/actions/runs/52368727066) runs build and tests. Local executor offline. Packages 7/8, reuse 10/10. Independent FreeCAD Z measurement pending.
 - OCCT checked topology flags differed between unvalidated and validated solids. After equal validation strict serialization and 118 suites passed. Corrected the Graphlib label type for implicit equalities. [CI 52369774484](https://github.com/Do4ent/CADGUI/actions/runs/52369774484) at eab2d3390886715c695fd363f13e740fa11ee295.
+- PR #169 passed 118 check suites, TypeScript, production build and 343 Chromium tests. Squash merged as 086b697de623a84344954da96ec9adca76aa94ad. Verified all 17 files against main. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/52374979553) queued. P1-07 Workspaces still open. Packages 7/8, reuse 10/10.
 
 ## Resume
 
-Review latest #169 checks and base before squash merge. Resume with git fetch origin feat/workspace-geometry-checks.
+Run git fetch origin main and check main CI after #169. Add interactive Z-profile creation and editing with persisted parameters and DXF export. Plan tube route editing separately. FreeCAD Z measurements and nonadjacent tube clearance remain open.
