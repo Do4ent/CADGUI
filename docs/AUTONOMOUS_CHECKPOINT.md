@@ -641,7 +641,14 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Reviewed 6f0ea9c and 6ef1565. Build, 118 suites and eleven Chromium scenarios passed locally.
 - Hinge edits replace the direction and pivot together from a cylindrical leader face. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - All 337 hosted browser tests passed. Merged as `4f34762ad8f5fc865cf0de3df042e9899bf048d5` with the verified tree.
+- [Main CI after #164](https://github.com/Do4ent/CADGUI/actions/runs/51228938269) passed.
+
+## P1-07 · Reverse hinge rotation axes
+
+- [PR #165](https://github.com/Do4ent/CADGUI/pull/165) at `7c4b0fd5a69e7b3bd6403a810227a8d246f4a011` on `feat/hinge-direction` against `4f34762`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/52238786095).
+- Recovered through GitHub after the cloud execution environment failed. Integrated browser QA de2ae73 and 89d4602. Eleven Ansatz checks and focused hinge tests passed before recovery.
+- Reversal preserves pivot, angle, limits and zero pose. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/51228938269). Continue P1-07 with hinge axis reversal during creation and editing.
+Verify PR #165 head, base and full CI before merging. Check the merged tree.
