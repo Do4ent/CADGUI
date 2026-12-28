@@ -657,7 +657,13 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - Integrated browser QA 0a0f336 and d7cbab3 with the post-visibility snapshot correction. Local shell unavailable. Use the hosted build and test results.
 - Plane normal and pivot are independent during creation and editing. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
 - [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/52289262154) passed the production build, 118 suites and all 342 browser tests. Merged as `30d29147f7451cfdd21758bba02d07b0d0232f0c`. All eight changed files matched the verified candidate on GitHub.
+- Main CI [52293496252](https://github.com/Do4ent/CADGUI/actions/runs/52293496252) passed after #166.
+
+## P1-07 · Hinge centroid
+
+- [PR #167](https://github.com/Do4ent/CADGUI/pull/167) on feat/hinge-area-centroid at d68f736f52f6a2ee0049783d18f1374891ca489a from 30d29147f7451cfdd21758bba02d07b0d0232f0c. Creation and edit QA integrated from cf07e78f69446ec064b1bed8a42aac8da6a147e1 and 40bdf4e63e0532f4d65d5982bf67f3ddc0cf5fbc.
+- [CI 52338229379](https://github.com/Do4ent/CADGUI/actions/runs/52338229379) covers OCCT, UI and Chromium. Local executor unavailable. Packages 7/8, reuse 10/10.
 
 ## Resume
 
-Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/52293496252). Continue P1-07 with an optional hinge pivot at the area centroid of a selected planar face. Verify OCCT surface mass properties before using a center point.
+Verify the PR head, base and successful checks before squash merge. Check main after merge.
