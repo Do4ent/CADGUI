@@ -9,7 +9,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 
 const {
   drivenLocalPose, fixedAssemblyMateFromPoses, resolveAssemblyPoses,
-  reverseSliderAxis, sliderAssemblyMateFromPoses, validateAssemblyMates,
+  reverseMateAxis, sliderAssemblyMateFromPoses, validateAssemblyMates,
 } = require('./assemblyMates.ts');
 
 const placements = [
@@ -107,17 +107,17 @@ test('reversing a slider copies its axis and preserves travel, limits and relati
     [Object.freeze([0, Number.MIN_VALUE, 0]), [0, -Number.MIN_VALUE, 0]],
   ]) {
     const forward = slider(-2, source, [-2, 5]);
-    const axis = reverseSliderAxis(source);
+    const axis = reverseMateAxis(source);
     assert.deepEqual(axis, expected);
-    assert.deepEqual(reverseSliderAxis(source), expected);
+    assert.deepEqual(reverseMateAxis(source), expected);
     const reversed = JSON.parse(JSON.stringify(slider(-2, axis, [-2, 5])));
     assert.deepEqual(reversed, {...forward, sliderAxis: expected});
     const position = mate => resolveAssemblyPoses(placements, [mate]).get('follower').position;
     near(position(reversed), position({...forward, sliderOffset: 2}));
     near(position({...reversed, sliderOffset: 0}), placements[1].position);
-    near(position({...reversed, sliderAxis: reverseSliderAxis(axis)}), position(forward));
+    near(position({...reversed, sliderAxis: reverseMateAxis(axis)}), position(forward));
   }
   for (const axis of ['A', [0, 0, 0], [1, NaN, 0], [0, 0, Infinity], [1e6 + 1, 0, 0]]) {
-    assert.throws(() => reverseSliderAxis(axis), /направление ползуна/);
+    assert.throws(() => reverseMateAxis(axis), /направление оси сопряжения/);
   }
 });

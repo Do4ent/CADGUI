@@ -10,7 +10,7 @@ const {Vector3, Quaternion} = require('three');
 const {detachAssemblyInstance, resolveAssemblyHierarchy} = require('./assemblyHierarchy.ts');
 const {
   drivenLocalPose, fixedAssemblyMateFromPoses, hingeAssemblyMateFromPoses, resolveAssemblyPoses, validHingeAxis,
-  validateAssemblyMates,
+  reverseMateAxis, validateAssemblyMates,
 } = require('./assemblyMates.ts');
 
 const placement = (id, position, rotation = [0, 0, 0]) => ({id, position, rotation});
@@ -44,6 +44,22 @@ for (const [axis, angle, position, direction] of cases) {
   samePose(resolveAssemblyPoses(source, [{...mate, hingeAngle: 0}]).get('follower'), free.get('follower'));
   assert.deepEqual(mate, snapshot);
 }
+
+// Reversing the axis allows clockwise motion with a positive-only drive.
+for (const axis of ['X', 'Y', 'Z', Object.freeze([0, 3, -4])]) {
+  const pivot = [2, -3, 7];
+  const initial = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 75, axis, pivot, [0, 75]);
+  const reversed = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 75, reverseMateAxis(axis), pivot, [0, 75]);
+  const stored = JSON.parse(JSON.stringify(reversed));
+  assert.deepEqual(stored, {...initial, hingeAxis: reverseMateAxis(axis)});
+  const pose = mate => resolveAssemblyPoses(source, [mate]).get('follower');
+  const opposite = hingeAssemblyMateFromPoses(free, 'leader', 'follower', -75, axis, pivot);
+  samePose(pose(stored), pose(opposite));
+  samePose(pose({...stored, hingeAngle: 0}), free.get('follower'));
+  samePose(pose({...stored, hingeAxis: reverseMateAxis(stored.hingeAxis)}), pose(initial));
+  assert.throws(() => hingeAssemblyMateFromPoses(free, 'leader', 'follower', -75, stored.hingeAxis, pivot, [0, 75]));
+}
+console.log('PASS reversed hinge preserves positive drive, stops, pivot and zero pose');
 
 const defaultMate = hingeAssemblyMateFromPoses(free, 'leader', 'follower', 90);
 assert.equal(defaultMate.hingeAxis, 'Z');

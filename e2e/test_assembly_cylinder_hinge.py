@@ -31,7 +31,8 @@ def rotated_cylinder_pair(page, tmp_path):
     return canvas, before, leader, follower
 
 
-def test_cylinder_hinge_pick(page, tmp_path):
+@pytest.mark.parametrize('reverse_axis', [False, True])
+def test_cylinder_hinge_pick(page, tmp_path, reverse_axis):
     canvas, before, leader, follower = rotated_cylinder_pair(page, tmp_path)
     page.get_by_label('Тип сопряжения', exact=True).select_option('hinge')
     dialog = page.get_by_role('dialog', name='Шарнир', exact=True)
@@ -40,14 +41,29 @@ def test_cylinder_hinge_pick(page, tmp_path):
     dialog.get_by_label('Угол шарнира (°)', exact=True).fill('90')
     dialog.get_by_label('Ось по цилиндрической грани', exact=True).check()
     confirm = dialog.get_by_role('button', name='ОК', exact=True)
+    flip = dialog.get_by_role('button', name='Обратить направление', exact=True)
+    expect(flip).to_have_attribute('type', 'button')
+    expect(flip).to_have_attribute('aria-pressed', 'false')
+    expect(flip).to_be_disabled()
     expect(confirm).to_be_disabled()
     faces = dialog.get_by_label('Цилиндрическая грань ведущего', exact=True)
     expect(faces.locator('option[value="0"]')).to_contain_text('Ø4 мм', timeout=120000)
     faces.select_option('0')
     highlight = page.locator('[data-assembly-face-highlight="leader"]').first
     expect(highlight).to_have_attribute('data-occurrence-id', leader)
-    expect(dialog.locator('[data-hinge-preview]')).to_contain_text('Y = 7 мм')
+    preview = dialog.locator('[data-hinge-preview]')
+    expect(preview).to_contain_text('Y = 7 мм')
+    expect(flip).to_be_enabled()
+    flip.click()
+    expect(flip).to_have_attribute('aria-pressed', 'true')
+    expect(preview).to_contain_text('Y = -7 мм')
+    flip.click()
+    expect(flip).to_have_attribute('aria-pressed', 'false')
+    expect(preview).to_contain_text('Y = 7 мм')
+    flip.click()
     faces.select_option('')
+    expect(flip).to_be_disabled()
+    expect(flip).to_have_attribute('aria-pressed', 'false')
     expect(highlight).to_have_count(0)
     pick = dialog.get_by_role('button', name='Выбрать цилиндрическую грань в 3D')
     pick.click()
@@ -56,19 +72,33 @@ def test_cylinder_hinge_pick(page, tmp_path):
     click_face(page, canvas, [.25, .3, .2, .35], dialog)
     expect(faces).to_have_value('0')
     expect(highlight).to_have_attribute('data-face-index', '0')
+    expect(flip).to_have_attribute('aria-pressed', 'false')
+    minimum = dialog.get_by_label('Минимум (°)', exact=True)
+    maximum = dialog.get_by_label('Максимум (°)', exact=True)
     dialog.get_by_label('Ограничить угол поворота', exact=True).check()
-    dialog.get_by_label('Минимум (°)', exact=True).fill('90')
-    dialog.get_by_label('Максимум (°)', exact=True).fill('90')
+    minimum.fill('90')
+    maximum.fill('90')
+    direction = -1 if reverse_axis else 1
+    if reverse_axis:
+        flip.click()
+        expect(flip).to_have_attribute('aria-pressed', 'true')
+        expect(preview).to_contain_text('Y = -7 мм')
+    expect(dialog.get_by_label('Угол шарнира (°)', exact=True)).to_have_value('90')
+    expect(minimum).to_have_value('90')
+    expect(maximum).to_have_value('90')
     confirm.click()
     expect(dialog).not_to_be_visible()
     saved = save_document(page, tmp_path, 'shaft-hinge.json')
     (mate,) = saved['assemblyFixedMates']
     assert mate['angularLimits'] == [90, 90]
     assert mate['hingePivot'] == pytest.approx([1, 0, 0])
-    assert mate['hingeAxis'] == pytest.approx([0, 0, 1])
+    assert mate['hingeAxis'] == pytest.approx([0, 0, direction])
+    assert mate['hingeAngle'] == 90
     assert saved['exactModel'] == before['exactModel']
     marker = instance_marker(page, follower)
-    assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx([-3, 0, 7])
+    assert json.loads(marker.get_attribute('data-assembly-world-position')) == pytest.approx(
+        [-3, 0, 7 * direction]
+    )
 
 
 def test_reselect_existing_hinge_axis_from_leader_cylinder(page, tmp_path):
@@ -121,6 +151,7 @@ def test_reselect_existing_hinge_axis_from_leader_cylinder(page, tmp_path):
     faces = editor.get_by_label('Цилиндрическая грань ведущего', exact=True)
     pick = editor.get_by_role('button', name='Выбрать цилиндрическую грань в 3D', exact=True)
     confirm = editor.get_by_role('button', name='ОК', exact=True)
+    flip = editor.get_by_role('button', name='Обратить направление', exact=True)
     preview = editor.locator('[data-hinge-preview]')
     highlight = page.locator('[data-assembly-face-highlight="leader"]').first
     edit.click()
@@ -134,8 +165,14 @@ def test_reselect_existing_hinge_axis_from_leader_cylinder(page, tmp_path):
     expect(highlight).to_have_attribute('data-occurrence-id', leader)
     expect(highlight).to_have_attribute('data-face-index', '0')
     expect(preview).to_contain_text('Y = 7 мм')
+    expect(flip).to_have_attribute('type', 'button')
+    expect(flip).to_have_attribute('aria-pressed', 'false')
+    flip.click()
+    expect(flip).to_have_attribute('aria-pressed', 'true')
+    expect(preview).to_contain_text('Y = -7 мм')
 
     cylinder.uncheck()
+    expect(flip).to_have_attribute('aria-pressed', 'false')
     expect(editor.get_by_label('Ось шарнира', exact=True)).to_have_value('X')
     expect(editor.get_by_label('Точка оси X (мм)', exact=True)).to_have_value('2')
     expect(preview).to_contain_text('X = 8 мм')
@@ -143,8 +180,12 @@ def test_reselect_existing_hinge_axis_from_leader_cylinder(page, tmp_path):
     cylinder.check()
     expect(faces).to_have_value('')
     expect(confirm).to_be_disabled()
+    expect(flip).to_be_disabled()
     faces.select_option('0')
+    expect(flip).to_have_attribute('aria-pressed', 'false')
     expect(preview).to_contain_text('Y = 7 мм')
+    flip.click()
+    expect(preview).to_contain_text('Y = -7 мм')
     assert_follower_pose(*manual_pose)
     editor.get_by_role('button', name='Отмена', exact=True).click()
     expect(editor).not_to_be_visible()
@@ -218,3 +259,37 @@ def test_reselect_existing_hinge_axis_from_leader_cylinder(page, tmp_path):
     assert_follower_pose(*cylinder_pose)
     reopened = save_document(page, tmp_path, 'reopened-hinge-edit.json')
     assert reopened['assemblyFixedMates'] == edited['assemblyFixedMates']
+
+    edit.click()
+    expect(cylinder).not_to_be_checked()
+    expect(flip).to_have_attribute('aria-pressed', 'false')
+    cylinder.check()
+    faces.select_option('0')
+    flip.click()
+    expect(flip).to_have_attribute('aria-pressed', 'true')
+    expect(preview).to_contain_text('Y = -7 мм')
+    expect(preview).to_contain_text('X = 1 мм')
+    expect(angle).to_have_value('90')
+    expect(editor.get_by_label('Минимум (°)', exact=True)).to_have_value('-30')
+    expect(editor.get_by_label('Максимум (°)', exact=True)).to_have_value('90')
+    flip.click()
+    expect(flip).to_have_attribute('aria-pressed', 'false')
+    expect(preview).to_contain_text('Y = 7 мм')
+    flip.click()
+    assert_follower_pose(*cylinder_pose)
+    confirm.click()
+    expect(editor).not_to_be_visible()
+    assert_follower_pose([-3, 0, -7], [.5, .5, -.5, .5])
+
+    (reversed_mate,) = save_document(page, tmp_path, 'reversed-cylinder-hinge.json')[
+        'assemblyFixedMates'
+    ]
+    assert reversed_mate == {
+        **edited['assemblyFixedMates'][0],
+        'hingeAxis': pytest.approx([0, 0, -1]),
+    }
+    edit.click()
+    expect(cylinder).not_to_be_checked()
+    expect(flip).to_have_attribute('aria-pressed', 'false')
+    expect(preview).to_contain_text('Y = -7 мм')
+    editor.get_by_role('button', name='Отмена', exact=True).click()

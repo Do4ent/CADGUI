@@ -46,6 +46,15 @@ Changing the drive never recaptures the current world pose. A follower on
 the spin axis rotates in place. The existing **Угловое** mate keeps the
 origin fixed and sets the relative heading.
 
+## Reversing a hinge axis
+
+**Обратить направление** negates the selected direction in the leader frame.
+The preview and confirmation retain the pivot, angle, limits and captured zero pose.
+Pressing twice restores the source, including named axes. After confirmation the
+signed vector is the starting direction for the next edit. The Ansatz fixture
+compares +0.5 radians about (0, −3, −4) with −0.5 radians about (0, 3, 4)
+through (3, −2, 1) mm. The native drive stays within [0°, 90°].
+
 ## Hinge limits
 
 Schema 46 permits an optional `angularLimits` pair on a hinge. Bounds are
@@ -60,8 +69,8 @@ The limits constrain prescribed angles. They do not simulate contact.
 When creating a hinge or editing it with **Изменить угол шарнира**, enable **Ось по цилиндрической грани** and select a
 leader face from the list or in 3D. The preview uses the direction of the
 analytic cylinder and a point on its axis at the midpoint of the trimmed V
-range. Positive angles follow the displayed direction. Use a negative angle
-to reverse motion. A click on a cap or another occurrence leaves the picker
+range. Positive angles follow the displayed direction. Use **Обратить направление**
+to reverse motion while keeping the entered angle. A click on a cap or another occurrence leaves the picker
 active. Escape returns to the dialog. Confirmation copies the point and
 direction into the existing hinge fields. An edit starts with the stored numeric
 values. Turn off cylinder selection before confirming to restore manual input.
