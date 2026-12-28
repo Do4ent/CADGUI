@@ -97,7 +97,7 @@ async function main() {
       const restored = JSON.parse(JSON.stringify(selected));
       assert.deepEqual(await resolveAssemblyPlanarFaceReference(actualSources,restored,actualInspect), {status:'resolved',face:cap});
     }
-    const {resolveAssemblyPoses, sliderAssemblyMateFromPoses} = require('./assemblyMates.ts');
+    const {hingeAssemblyMateFromPoses, resolveAssemblyPoses, reverseMateAxis, sliderAssemblyMateFromPoses} = require('./assemblyMates.ts');
     const placements = [
       {id: 'leader', position: [10, 20, 30], rotation: [0, 0, 90]},
       {id: 'follower', position: [7, 22, 34], rotation: [30, -20, 15]},
@@ -135,7 +135,21 @@ async function main() {
     assert.ok(slope);
     near(slope.normal, [0.6, 0.8, 0]);
     const mate = sliderAssemblyMateFromPoses(initial, 'leader', 'follower', 5, slope.normal, [-5, 5]);
+    const pivot = [2, 3, 0];
+    const hinge = hingeAssemblyMateFromPoses(initial, 'leader', 'follower', 90, slope.normal, pivot, [0, 90]);
+    pivot.fill(0);
     slope.normal.fill(0);
+    const savedHinge = JSON.parse(JSON.stringify(hinge));
+    near(savedHinge.hingeAxis, [0.6, 0.8, 0]);
+    near(savedHinge.hingePivot, [2, 3, 0]);
+    // The follower starts four millimetres above the typed pivot in the leader frame.
+    // A quarter turn around (0.6, 0.8, 0) gives a radial vector of (3.2, -2.4, 0).
+    const hinged = patch => resolveAssemblyPoses(placements, [{...savedHinge, ...patch}]).get('follower');
+    near(hinged({}).position, [9.4, 25.2, 30]);
+    near(hinged({hingeAxis: reverseMateAxis(savedHinge.hingeAxis)}).position, [4.6, 18.8, 30]);
+    near(hinged({hingeAngle: 0}).position, placements[1].position);
+    console.log('PASS hinge follows an oblique OCCT normal through an independent pivot in a rotated leader frame');
+
     const stored = JSON.parse(JSON.stringify(mate));
     near(stored.sliderAxis, [0.6, 0.8, 0]);
     // The local displacement (3, 4, 0) rotates to (-4, 3, 0) in world space.

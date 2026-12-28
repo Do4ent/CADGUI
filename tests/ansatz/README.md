@@ -64,6 +64,15 @@ changing the current pose. Removing the pair restores the full angle range.
 The same interval validator applies to coaxial mates from schema 45.
 The limits constrain prescribed angles. They do not simulate contact.
 
+## Hinge perpendicular to a plane
+
+Select a planar face of the leader by list or viewport and enter the pivot in
+leader coordinates. The hinge stores the outward normal (or its reverse) and
+the entered pivot independently. Reopening uses the saved numeric values.
+The OCCT regression in `src/documents/assemblyFaceReferences.test.cjs` checks a
+quarter turn about (0.6, 0.8, 0) through (2, 3, 0) mm on a rotated leader.
+It also checks reversed travel and return to zero.
+
 ## Shaft and bore selection
 
 When creating a hinge or editing it with **Изменить угол шарнира**, enable **Ось по цилиндрической грани** and select a
