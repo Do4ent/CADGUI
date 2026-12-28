@@ -1,3 +1,5 @@
+import {zSheetMetrics,type ZSheetParameters} from './sheetZ';
+import {planarTubeMetrics,type PlanarTubeRoute} from './tubeSweep';
 import {validateSheet} from './sheetParameters';
 import {validateTube} from './tubeParameters';
 import type {ExactBody,ExactModelState} from './types';
@@ -11,6 +13,24 @@ export function createExactModelState():ExactModelState{return {version:1,kernel
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 function keys(v:Record<string,unknown>,expected:string[]){if(Object.keys(v).length!==expected.length||expected.some(k=>!Object.hasOwn(v,k)))throw Error('Неподдерживаемые поля точной модели');}
 const text=(v:unknown,max:number):v is string=>typeof v==='string'&&!!v.trim()&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v);
+function validateZ(value:unknown):ZSheetParameters {
+ if(!record(value))throw Error('Некорректный Z-профиль');
+ const z=value as ZSheetParameters;
+ zSheetMetrics(z);
+ return {...z};
+}
+function validateRoute(value:unknown):PlanarTubeRoute {
+ if(!record(value)||!Array.isArray(value.bends))throw Error('Некорректный маршрут трубы');
+ keys(value,['diameter','wall','inlet','bends']);
+ const bends=Array.from(value.bends,bend=>{
+  if(!record(bend))throw Error('Некорректный гиб трубы');
+  keys(bend,['radius','angle','straight']);
+  return {...bend} as PlanarTubeRoute['bends'][number];
+ });
+ const route={...value,bends} as PlanarTubeRoute;
+ planarTubeMetrics(route);
+ return route;
+}
 export function validateExactModelState(value:unknown):ExactModelState{
  if(!record(value))throw Error('Некорректная точная модель');keys(value,['version','kernel','kernelVersion','units','bodies']);
  const supportedKernelVersion=value.kernelVersion===EXACT_KERNEL_VERSION||value.kernelVersion===LEGACY_EXACT_KERNEL_VERSION;
@@ -19,14 +39,16 @@ export function validateExactModelState(value:unknown):ExactModelState{
  const ids=new Set<string>();let total=0;
  const bodies=Array.from(value.bodies,(raw):ExactBody=>{
   if(!record(raw))throw Error('Некорректное точное тело');const hasTube=Object.hasOwn(raw,'tube'),hasSheet=Object.hasOwn(raw,'sheetMetal');
-  if(hasTube&&hasSheet)throw Error('Телу нельзя назначить два типа параметров');
-  if(hasSheet&&value.kernelVersion!==EXACT_KERNEL_VERSION)throw Error('Для листовой детали требуется актуальная версия ядра');
-  keys(raw,['id','name','brep','color','visible',...(hasTube?['tube']:[]),...(hasSheet?['sheetMetal']:[])]);
-  if(hasTube&&value.kernelVersion!==EXACT_KERNEL_VERSION)throw Error('Для параметрической трубы требуется актуальная версия ядра');
+  const hasZ=Object.hasOwn(raw,'sheetZ'),hasRoute=Object.hasOwn(raw,'tubeRoute');
+  if([hasTube,hasSheet,hasZ,hasRoute].filter(Boolean).length>1)throw Error('Телу нельзя назначить два типа параметров');
+  if((hasSheet||hasZ)&&value.kernelVersion!==EXACT_KERNEL_VERSION)throw Error('Для листовой детали требуется актуальная версия ядра');
+  keys(raw,['id','name','brep','color','visible',...(hasTube?['tube']:[]),...(hasSheet?['sheetMetal']:[]),...(hasZ?['sheetZ']:[]),...(hasRoute?['tubeRoute']:[])]);
+  if((hasTube||hasRoute)&&value.kernelVersion!==EXACT_KERNEL_VERSION)throw Error('Для параметрической трубы требуется актуальная версия ядра');
   if(!text(raw.id,256)||!text(raw.name,200)||!text(raw.brep,MAX_BREP_LENGTH)||!/^\s*(?:DBRep_DrawableShape\s*)?CASCADE Topology V[0-9]+/.test(raw.brep)||typeof raw.color!=='string'||!/^#[\da-f]{6}$/i.test(raw.color)||typeof raw.visible!=='boolean')throw Error('Некорректные поля точного тела или формат BREP');
   if(ids.has(raw.id))throw Error('Повторный идентификатор точного тела');ids.add(raw.id);total+=raw.brep.length;
   if(total>MAX_EXACT_DOCUMENT_LENGTH)throw Error('Точная модель превышает ограничение 25 МБ');
-  return {id:raw.id,name:raw.name,brep:raw.brep,color:raw.color,visible:raw.visible,...(hasTube?{tube:validateTube(raw.tube)}:{}),...(hasSheet?{sheetMetal:validateSheet(raw.sheetMetal)}:{})};
+  return {id:raw.id,name:raw.name,brep:raw.brep,color:raw.color,visible:raw.visible,...(hasTube?{tube:validateTube(raw.tube)}:{}),...(hasSheet?{sheetMetal:validateSheet(raw.sheetMetal)}:{}),
+   ...(hasZ?{sheetZ:validateZ(raw.sheetZ)}:{}),...(hasRoute?{tubeRoute:validateRoute(raw.tubeRoute)}:{})};
  });return {...createExactModelState(),bodies};
 }
 export function upsertExactBody(state:ExactModelState,body:ExactBody):ExactModelState{const next=validateExactModelState(state);const index=next.bodies.findIndex(b=>b.id===body.id);if(index<0)next.bodies.push({...body});else next.bodies[index]={...body};return validateExactModelState(next);}

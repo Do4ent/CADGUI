@@ -50,5 +50,7 @@ z90-measured.json alongside the STEP on success. Independent FreeCAD
 verification of this new case is pending. CI checks the OCCT solid, its
 cylinder axes, volume and the parsed DXF.
 
-There is no Z-profile dialog or editable document feature yet. Arbitrary
+In **Точная геометрия**, choose **Создать Z-профиль**. The preview
+shows both bend zones and their centerlines. Select the body to edit it
+or choose **Развёртка DXF**. Schema 48 stores the dimensions as sheetZ. Arbitrary
 unfolding, reliefs and automatic K selection remain outside this scope.

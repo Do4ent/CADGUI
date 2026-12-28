@@ -10,7 +10,11 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 47;
+export const DOCUMENT_SCHEMA_VERSION = 48;
+// Preserve compatibility with schema 47 readers when no extended recipe is present.
+export function sceneSchema(model: ExactModelState): 47 | 48 {
+  return model.bodies.some(body => body.sheetZ || body.tubeRoute) ? DOCUMENT_SCHEMA_VERSION : 47;
+}
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
   pos: [number, number, number]; size: [number, number, number];
@@ -18,7 +22,7 @@ export type CadItem = {
   color: string; visible: boolean; group: string;
   innerRadius?: number;
 };
-export type CadDocument = {schemaVersion: typeof DOCUMENT_SCHEMA_VERSION; assemblyGroups?: AssemblyGroup[]; assemblyFixedMates?: AssemblyMate[]; assemblyInstances?: AssemblyInstance[]; sketchModel: SketchModelState; exactModel: ExactModelState; modelAnnotations: ModelAnnotationState; drawing: DrawingDocument; id: string; name: string; items: CadItem[]; modifiedAt: string};
+export type CadDocument = {schemaVersion: ReturnType<typeof sceneSchema>; assemblyGroups?: AssemblyGroup[]; assemblyFixedMates?: AssemblyMate[]; assemblyInstances?: AssemblyInstance[]; sketchModel: SketchModelState; exactModel: ExactModelState; modelAnnotations: ModelAnnotationState; drawing: DrawingDocument; id: string; name: string; items: CadItem[]; modifiedAt: string};
 export type LegacyDocumentMetadata = {id: string; name?: string; modifiedAt?: string};
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim();
@@ -82,15 +86,16 @@ export function validateDocument(value: unknown): CadDocument {
       throw new Error('Обработка рёбер выдавливания требует схему 35');
     }
   }
-  if(exactModel.bodies.some(body=>body.tube)){
+  if(sceneSchema(exactModel)===48 && value.schemaVersion<48)throw Error('Z-профили и маршруты труб требуют схему 48');
+  if(exactModel.bodies.some(body=>body.tube||body.tubeRoute)){
     if(value.schemaVersion<36)throw Error('Параметрические трубы требуют схему 36');
     const owned=new Set(ownedSketchBodyIds(sketchModel));
-    if(exactModel.bodies.some(body=>body.tube&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть параметрической трубой');
+    if(exactModel.bodies.some(body=>(body.tube||body.tubeRoute)&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть параметрической трубой');
   }
-  if(exactModel.bodies.some(body=>body.sheetMetal)){
+  if(exactModel.bodies.some(body=>body.sheetMetal||body.sheetZ)){
     if(value.schemaVersion<37)throw Error('Листовые детали требуют схему 37');
     const owned=new Set(ownedSketchBodyIds(sketchModel));
-    if(exactModel.bodies.some(body=>body.sheetMetal&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть листовой деталью');
+    if(exactModel.bodies.some(body=>(body.sheetMetal||body.sheetZ)&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть листовой деталью');
   }
   validateSketchReferences(sketchModel,exactModel);
   const hasAssembly = Object.hasOwn(value,'assemblyInstances');
@@ -170,7 +175,7 @@ export function validateDocument(value: unknown): CadDocument {
   if(value.schemaVersion<25 && hasAssemblyDrawingView(drawing,'hideOccluded'))throw Error('Скрытие рёбер вида требует схему 25');
   if(value.schemaVersion<24 && hasAssemblyDrawingView(drawing))throw Error('Виды сборки требуют схему 24');
   if(value.schemaVersion<23 && hasDrawingBomMetadata(drawing))throw Error('Позиции спецификации требуют схему 23');
-  return {schemaVersion: DOCUMENT_SCHEMA_VERSION, ...(hasGroups ? {assemblyGroups}:{}), ...(hasMates ? {assemblyFixedMates}:{}), ...(hasAssembly ? {assemblyInstances}:{}), sketchModel, exactModel, modelAnnotations, drawing, id: value.id, name: value.name, items, modifiedAt: value.modifiedAt};
+  return {schemaVersion: sceneSchema(exactModel), ...(hasGroups ? {assemblyGroups}:{}), ...(hasMates ? {assemblyFixedMates}:{}), ...(hasAssembly ? {assemblyInstances}:{}), sketchModel, exactModel, modelAnnotations, drawing, id: value.id, name: value.name, items, modifiedAt: value.modifiedAt};
 }
 /** Legacy bendcore-items arrays require explicit metadata to avoid identity loss. */
 export function parseDocument(json: string, legacy?: LegacyDocumentMetadata): CadDocument {

@@ -12,6 +12,7 @@ input or choose **Отменить неудачное изменение** to cl
 | A line has an X offset of 5 mm and a proposed length of 4 mm | The X offset and length. No Y value is needed. |
 | X and Y offsets of 3 and 4 mm with a length of 6 mm | Both coordinate paths and the length. The implied length is 5 mm. |
 | A 2 mm line must equal a 3 mm line | Both driving lengths and the equality links connecting them. |
+| A closing length exceeds the sum of an alternate path, even without diagonals | The closing dimension and the shortest supporting chain of upper bounds, including equality links. |
 | A triangle has side lengths 2, 3 and 6 mm | The driving bounds and any equality links proving the triangle inequality fails. |
 | Directed rotations of 90°, 90° and 0° return to the first direction | The cycle sums to 180° instead of a whole turn. Reversing endpoints changes the orientation. |
 | A line meets the radius at a prescribed angle of 45° with tangency | The angle and tangent relation. Tangency permits either perpendicular direction. |

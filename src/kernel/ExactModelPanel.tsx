@@ -1,6 +1,10 @@
 import {SheetDialog} from './SheetDialog';
 import {sheetMetrics} from './sheetParameters';
-import {sheetDxf} from './sheetDxf';
+import {ZSheetDialog} from './ZSheetDialog';
+import {TubeRouteDialog} from './TubeRouteDialog';
+import {zSheetMetrics} from './sheetZ';
+import {planarTubeMetrics} from './tubeSweep';
+import {sheetDxf,zSheetDxf} from './sheetDxf';
 import {TubeDialog} from './TubeDialog';
 import {tubeMetrics} from './tubeParameters';
 import {useEffect,useRef,useState} from 'react';
@@ -15,8 +19,8 @@ import './exactModel.css';
 export interface ExactModelPanelProps {runtime:ExactSelectionRuntime;onSelectBody:(bodyId:string)=>void;state:ExactModelState;onChange:(state:ExactModelState)=>void;selected:ExactSelection|null;onSelect:(selection:ExactSelection|null)=>void;documentId:string;revision?:object}
 export function validExactNumber(value:string,size=false){const n=Number(value);return value.trim()!==''&&Number.isFinite(n)&&(size?n>=1e-5&&n<=1e6:Math.abs(n)<=1e6);}
 export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSelectBody,documentId,revision=state}:ExactModelPanelProps){
- const [sheetDraft,setSheetDraft]=useState<{target?:ExactModelState['bodies'][number]}|null>(null);
- const [tubeDraft,setTubeDraft]=useState<{target?:ExactModelState['bodies'][number]}|null>(null);
+ const [sheetDraft,setSheetDraft]=useState<{z?:boolean;target?:ExactModelState['bodies'][number]}|null>(null);
+ const [tubeDraft,setTubeDraft]=useState<{route?:boolean;target?:ExactModelState['bodies'][number]}|null>(null);
  const [mode,setMode]=useState<'box'|'cylinder'|'boolean'|null>(null),[values,setValues]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[inspection,setInspection]=useState<{id:string;brep:string;result:KernelBodyResult}|null>(null);
  const alive=useRef(true),generation=useRef(0),current=useRef({state,documentId,onChange,revision});current.current={state,documentId,onChange,revision};
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;};},[]);
@@ -31,11 +35,12 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
    if(request.op==='export-step'||request.op==='export-reducer-surface'){if(typeof result!=='string'||!result.trim())throw Error('Ядро вернуло пустой STEP');const url=URL.createObjectURL(new Blob([result],{type:'application/step'}));const a=document.createElement('a');a.href=url;a.download=request.op==='export-step'?'body.step':'reducer-surface.step';a.click();setTimeout(()=>URL.revokeObjectURL(url),0);}
    else{if(typeof result==='string'||!result.brep.trim()||result.topology.solids<1||!Number.isFinite(result.volume)||result.volume<=0)throw Error('Ядро не вернуло непустое объёмное тело');
     if(commit){
-     const target=request.op==='tube'?tubeDraft?.target:request.op==='sheet-metal'?sheetDraft?.target:undefined;
+     const target=request.op==='tube'||request.op==='tube-route'?tubeDraft?.target:request.op==='sheet-metal'||request.op==='sheet-z'?sheetDraft?.target:undefined;
      if(target&&!base.bodies.includes(target))throw Error('Тело изменилось. Откройте параметры заново.');
      const id=target?.id??crypto.randomUUID();
      const created={id,name:target?.name??name,brep:result.brep,color:target?.color??color,visible:target?.visible??true,
-      ...(request.op==='tube'?{tube:request.parameters}:request.op==='sheet-metal'?{sheetMetal:request.parameters}:{})};
+      ...(request.op==='tube-route'?{tubeRoute:request.parameters}:request.op==='sheet-z'?{sheetZ:request.parameters}:
+          request.op==='tube'?{tube:request.parameters}:request.op==='sheet-metal'?{sheetMetal:request.parameters}:{})};
      change(upsertExactBody(base,created));
      onSelectBody(id);setInspection({id,brep:created.brep,result});setMode(null);setTubeDraft(null);setSheetDraft(null);
     }else if(body)setInspection({id:body.id,brep:body.brep,result});}
@@ -51,17 +56,21 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  return <section className="exact-panel" aria-label="Точная геометрия"><h3>Точная геометрия</h3><p>Open CASCADE · миллиметры (мм)</p><p>STEP: только геометрия; дерево сборки, цвета и семантические PMI не переносятся. Несколько тел импортируются как одно составное тело с сохранением размещений. Экспортируется выбранное тело.</p><div className="exact-actions">
  {button('Создать точный параллелепипед',()=>start('box'))}{button('Создать точный цилиндр',()=>start('cylinder'))}{button('Булева операция',()=>start('boolean'),state.bodies.length<2)}
  {button('Создать листовую деталь',()=>{setError('');setSheetDraft({});})}
+ {button('Создать Z-профиль',()=>{setError('');setSheetDraft({z:true});})}
+ {body?.sheetZ&&button('Редактировать Z-профиль',()=>{setError('');setSheetDraft({z:true,target:body});})}
  {body?.sheetMetal&&button('Редактировать листовую деталь',()=>{setError('');setSheetDraft({target:body});})}
- {body?.sheetMetal&&button('Развёртка DXF',()=>{
-  if(!body.sheetMetal)return;
+ {(body?.sheetMetal||body?.sheetZ)&&button('Развёртка DXF',()=>{
+  if(!body.sheetMetal&&!body.sheetZ)return;
   try{
-   const url=URL.createObjectURL(new Blob([sheetDxf(body.sheetMetal)],{type:'application/dxf'}));
+   const url=URL.createObjectURL(new Blob([body.sheetZ?zSheetDxf(body.sheetZ):sheetDxf(body.sheetMetal!)],{type:'application/dxf'}));
    const a=document.createElement('a');a.href=url;a.download='flat-pattern.dxf';
    a.hidden=true;document.body.appendChild(a);
    try{a.click();setError('');}finally{setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},1000);}
   }catch(e){setError(e instanceof Error?e.message:String(e));}
  })}
  {button('Создать трубную деталь',()=>{setError('');setTubeDraft({});})}
+ {button('Создать маршрут трубы',()=>{setError('');setTubeDraft({route:true});})}
+ {body?.tubeRoute&&button('Редактировать маршрут трубы',()=>{setError('');setTubeDraft({route:true,target:body});})}
  {body?.tube&&button('Редактировать трубную деталь',()=>{setError('');setTubeDraft({target:body});})}
  {body?.tube?.kind==='reducer'&&button('Экспорт наружной поверхности STEP',()=>{
   if(body.tube?.kind==='reducer')void run({op:'export-reducer-surface',parameters:body.tube});
@@ -74,12 +83,22 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  {body?.sheetMetal&&<p data-flat-length={sheetMetrics(body.sheetMetal).flatLength}>
   Развёртка {Number(sheetMetrics(body.sheetMetal).flatLength.toFixed(4))} × {body.sheetMetal.width} мм · K = {body.sheetMetal.kFactor}
  </p>}
- {sheetDraft&&<SheetDialog initial={sheetDraft.target?.sheetMetal} onCancel={cancel} busy={busy} error={error}
+ {body?.sheetZ&&<p data-flat-length={zSheetMetrics(body.sheetZ).flatLength}>
+  Развёртка {Number(zSheetMetrics(body.sheetZ).flatLength.toFixed(4))} × {body.sheetZ.width} мм · K = {body.sheetZ.kFactor}
+ </p>}
+ {sheetDraft?.z&&<ZSheetDialog initial={sheetDraft.target?.sheetZ} onCancel={cancel} busy={busy} error={error}
+  onConfirm={parameters=>void run({op:'sheet-z',parameters},true,'Z-профиль','#2378e8')}/>}
+ {sheetDraft&&!sheetDraft.z&&<SheetDialog initial={sheetDraft.target?.sheetMetal} onCancel={cancel} busy={busy} error={error}
   onConfirm={parameters=>void run({op:'sheet-metal',parameters},true,'Листовая деталь','#2378e8')}/>}
  {body?.tube&&<p data-tube-length={tubeMetrics(body.tube).cutLength}>
   {body.tube.kind==='bend'?'Длина реза по оси':'Длина перехода'} {Number(tubeMetrics(body.tube).cutLength.toFixed(4))} мм
  </p>}
- {tubeDraft&&<TubeDialog initial={tubeDraft.target?.tube} onCancel={cancel} busy={busy} error={error}
+ {body?.tubeRoute&&<p data-tube-length={planarTubeMetrics(body.tubeRoute).cutLength}>
+  Длина реза по оси {Number(planarTubeMetrics(body.tubeRoute).cutLength.toFixed(4))} мм
+ </p>}
+ {tubeDraft?.route&&<TubeRouteDialog initial={tubeDraft.target?.tubeRoute} onCancel={cancel} busy={busy} error={error}
+  onConfirm={parameters=>void run({op:'tube-route',parameters},true,'Маршрут трубы','#2378e8')}/>}
+ {tubeDraft&&!tubeDraft.route&&<TubeDialog initial={tubeDraft.target?.tube} onCancel={cancel} busy={busy} error={error}
   onConfirm={parameters=>void run({op:'tube',parameters},true,parameters.kind==='bend'?'Гнутая труба':'Конический переход','#2378e8')}/>}
  {mode&&<Dialog open title={mode==='box'?'Точный параллелепипед':mode==='cylinder'?'Точный цилиндр':'Булева операция'} onCancel={cancel} onConfirm={confirm} confirmDisabled={invalid||busy}><fieldset disabled={busy} className="exact-fields" style={{border:0,margin:0,padding:0,minWidth:0}}><label><span aria-hidden="true"><TechnicalIcon kind="material"/></span>Имя тела<input value={values.name} maxLength={200} onChange={e=>put('name',e.target.value)}/></label><label><span aria-hidden="true"><TechnicalIcon kind="material"/></span>Цвет тела<input type="color" value={values.color} onChange={e=>put('color',e.target.value)}/></label>
  {mode==='boolean'?<>{(['a','b'] as const).map(k=><label key={k}><span aria-hidden="true"><TechnicalIcon kind="profile"/></span>Тело {k.toUpperCase()}<select aria-label={'Тело '+k.toUpperCase()} value={values[k]} onChange={e=>put(k,e.target.value)}>{state.bodies.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>)}<label><span aria-hidden="true"><TechnicalIcon kind="direction"/></span>Операция<select aria-label="Операция" value={values.kind} onChange={e=>put('kind',e.target.value)}><option value="fuse">Объединение</option><option value="cut">Вычитание A − B</option><option value="common">Пересечение</option></select></label><p>Исходные тела сохраняются.</p></>:<>{field('x','Начало X')}{field('y','Начало Y')}{field('z','Начало Z')}{mode==='box'?<>{field('sx','Длина X',true)}{field('sy','Ширина Y',true)}{field('sz','Высота Z',true)}</>:<>{field('radius','Радиус',true)}{field('height','Высота',true)}</>}</>}{busy&&<p role="status">Вычисление… Отмена отменяет сохранение результата.</p>}{error&&<p role="alert">{error}</p>}</fieldset></Dialog>}

@@ -13,7 +13,7 @@ import {createSketchModelState,validateSketchModelState,validateSketchReferences
 import type {SketchModelState} from '../sketch/types';
 import {LEGACY_EXACT_KERNEL_VERSION,createExactModelState,validateExactModelState,type ExactModelState} from '../kernel/model';
 import {useEffect,useState,useRef,type Dispatch,type SetStateAction} from 'react';
-import {createDocument,parseDocument,serializeDocument,validateDocument,validateItems,validateSceneAnnotationReferences,type CadDocument,type CadItem} from '../documents/documentModel';
+import {sceneSchema,createDocument,parseDocument,serializeDocument,validateDocument,validateItems,validateSceneAnnotationReferences,type CadDocument,type CadItem} from '../documents/documentModel';
 import {validateModelAnnotationState,type ModelAnnotationState} from '../modelAnnotations/model';
 import {validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
@@ -28,7 +28,7 @@ const isDirty=(tab:EditorTab)=>tab.saved!==fingerprint(tab.document);
 
 function needsFeatureRebuild({document}:EditorTab):boolean{
  const {cuts,suppressedFeatures}=document.sketchModel;
- if(document.exactModel.bodies.some(body=>body.tube||body.sheetMetal))return true;
+ if(document.exactModel.bodies.some(body=>body.tube||body.sheetMetal||body.sheetZ||body.tubeRoute))return true;
  if(terminalModifiers(document.sketchModel).length)return true;
  return cuts?.some(cut=>cut.targetCap!==undefined&&!suppressedFeatures?.some(record=>record.featureId===cut.id))??false;
 }
@@ -357,7 +357,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
  const restoreScene=(document:CadDocument,snapshot:SceneSnapshot):CadDocument=>{
   const {assemblyGroups: _oldGroups,assemblyInstances: _oldInstances,assemblyFixedMates: _oldMates,...previous}=document;
   const {assemblyGroups,assemblyInstances,assemblyFixedMates,...replacement}=snapshot;
-  return {...previous,...replacement,...(assemblyGroups===undefined?{}:{assemblyGroups}),...(assemblyInstances===undefined?{}:{assemblyInstances}),...(assemblyFixedMates===undefined?{}:{assemblyFixedMates}),modifiedAt:new Date().toISOString()};
+  return {...previous,...replacement,schemaVersion:sceneSchema(replacement.exactModel),...(assemblyGroups===undefined?{}:{assemblyGroups}),...(assemblyInstances===undefined?{}:{assemblyInstances}),...(assemblyFixedMates===undefined?{}:{assemblyFixedMates}),modifiedAt:new Date().toISOString()};
  };
  const modelUndo=()=>guardScene(tab=>{
   const previous=tab.history.at(-1);if(!previous)return tab;
@@ -417,8 +417,8 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
    },error=>{
     if(cancelled)return;
     const detail=error instanceof Error?error.message:'Неизвестная ошибка геометрического ядра.';
-    const hasTubes=workspace.tabs.some(tab=>tab.document.exactModel.bodies.some(body=>body.tube));
-    const hasSheets=workspace.tabs.some(tab=>tab.document.exactModel.bodies.some(body=>body.sheetMetal));
+    const hasTubes=workspace.tabs.some(tab=>tab.document.exactModel.bodies.some(body=>body.tube||body.tubeRoute));
+    const hasSheets=workspace.tabs.some(tab=>tab.document.exactModel.bodies.some(body=>body.sheetMetal||body.sheetZ));
     const reason=hasTubes||hasSheets?'Не удалось проверить восстановленную геометрию.'+
      (hasTubes?' Параметры труб отключены.':'')+(hasSheets?' Параметры листовых деталей отключены.':''):
      'Не удалось перестроить вырезания с опорой на грань выдавливания.';
@@ -427,8 +427,8 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
     // without enabling parametric edits from any unverified recipe.
     const tabs=hasTubes||hasSheets?workspace.tabs.map(tab=>{
      const exactModel=tab.document.exactModel;
-     const bodies=exactModel.bodies.map(({tube,sheetMetal,...snapshot})=>snapshot);
-     return {...tab,document:{...tab.document,exactModel:{...exactModel,bodies}}};
+     const bodies=exactModel.bodies.map(({tube,sheetMetal,tubeRoute,sheetZ,...snapshot})=>snapshot);
+     return {...tab,document:{...tab.document,schemaVersion:sceneSchema({...exactModel,bodies}),exactModel:{...exactModel,bodies}}};
     }):workspace.tabs;
     setWorkspace(current=>current===workspace?{...current,tabs,recoveryPending:false,recoveryCanResume:false,recoveryError:message}:current);
    });

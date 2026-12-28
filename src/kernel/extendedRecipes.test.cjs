@@ -1,0 +1,58 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {test} = require('node:test');
+const ts = require('typescript');
+require.extensions['.ts'] = (module, filename) => module._compile(
+  ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
+  }).outputText, filename,
+);
+const {createDocument, validateDocument, serializeDocument, parseDocument} = require('../documents/documentModel');
+const {verifyParametricBodies} = require('./verifyParametricBodies');
+const {defaultSheet} = require('./sheetParameters');
+const sheetZ = {...defaultSheet(), web:30};
+const tubeRoute = {diameter:20, wall:2, inlet:60, bends:[
+  {radius:40, angle:90, straight:30}, {radius:32, angle:-45, straight:40},
+]};
+function sample() {
+  const doc = createDocument('extended');
+  assert.equal(doc.schemaVersion,47);
+  doc.schemaVersion=48;
+  const body={name:'Z',id:'z',brep:'CASCADE Topology V3 z',color:'#ffffff',visible:true};
+  doc.exactModel.bodies.push({...body,sheetZ:{...sheetZ}},
+    {...body,id:'tube',brep:'CASCADE Topology V3 tube',tubeRoute:structuredClone(tubeRoute)});
+  return doc;
+}
+
+test('schema 48 round-trips both independent recipes and validates the regenerated snapshots',async()=>{
+  const doc=sample();
+  const copy=parseDocument(serializeDocument(doc));
+  assert.deepEqual(copy,doc);
+  const model=copy.exactModel;
+  const rebuilt=[];
+  await verifyParametricBodies(model,async request=>{
+    rebuilt.push(request);
+    return {brep:model.bodies[rebuilt.length-1].brep};
+  });
+  assert.deepEqual(rebuilt,[{op:'sheet-z',parameters:sheetZ},{op:'tube-route',parameters:tubeRoute}]);
+  for(const body of model.bodies){
+    await assert.rejects(verifyParametricBodies({bodies:[body]},async()=>({brep:'different'})),/BREP/);
+  }
+  const validated=validateDocument(copy);
+  model.bodies[1].tubeRoute.bends[1].angle=75;
+  assert.equal(validated.exactModel.bodies[1].tubeRoute.bends[1].angle,-45);
+  assert.throws(()=>validateDocument({...doc,schemaVersion:47}),/48/);
+});
+
+test('reject mixed, malformed and unrecognized recipe parameters',()=>{
+  for(const mutate of [
+    (z,t)=>{z.tubeRoute=t.tubeRoute;}, z=>{z.sheetZ.web=0;},
+    z=>{z.sheetZ.angle=91;}, z=>{z.sheetZ.extra=true;},
+    (z,t)=>{t.tubeRoute.bends=[];}, (z,t)=>{t.tubeRoute.extra=1;},
+    (z,t)=>{t.tubeRoute.bends[0].extra=1;}, (z,t)=>{t.tubeRoute.bends[1].angle=0;},
+  ]){
+    const doc=sample();
+    mutate(...doc.exactModel.bodies);
+    assert.throws(()=>validateDocument(doc));
+  }
+});
