@@ -663,7 +663,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #167](https://github.com/Do4ent/CADGUI/pull/167) on feat/hinge-area-centroid at d68f736f52f6a2ee0049783d18f1374891ca489a from 30d29147f7451cfdd21758bba02d07b0d0232f0c. Creation and edit QA integrated from cf07e78f69446ec064b1bed8a42aac8da6a147e1 and 40bdf4e63e0532f4d65d5982bf67f3ddc0cf5fbc.
 - [CI 52338229379](https://github.com/Do4ent/CADGUI/actions/runs/52338229379) covers OCCT, UI and Chromium. Local executor unavailable. Packages 7/8, reuse 10/10.
+- PR #167 passed 118 check suites, TypeScript, production build and 343 Chromium tests. Squash merged as b219234f1761f5b1421cce65e9b95afaf9853947. Verified all nine files against main. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/52342371694) queued. P1-07 Workspaces still open.
 
 ## Resume
 
-Verify the PR head, base and successful checks before squash merge. Check main after merge.
+Check main CI after #167. Consider leader-local offsets from the selected planar centroid for hinge creation and editing. Reuse existing validation and numeric pivot storage.
