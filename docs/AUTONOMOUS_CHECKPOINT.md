@@ -681,6 +681,11 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - OCCT checked topology flags differed between unvalidated and validated solids. After equal validation strict serialization and 118 suites passed. Corrected the Graphlib label type for implicit equalities. [CI 52369774484](https://github.com/Do4ent/CADGUI/actions/runs/52369774484) at eab2d3390886715c695fd363f13e740fa11ee295.
 - PR #169 passed 118 check suites, TypeScript, production build and 343 Chromium tests. Squash merged as 086b697de623a84344954da96ec9adca76aa94ad. Verified all 17 files against main. [Post-merge CI](https://github.com/Do4ent/CADGUI/actions/runs/52374979553) queued. P1-07 Workspaces still open. Packages 7/8, reuse 10/10.
 
+## P1-07 · Editable Z-profiles, tube routes and sketch closure
+
+- [PR #170](https://github.com/Do4ent/CADGUI/pull/170) on feat/editable-z-and-route at c9bc0c8689065b0128fea23fcae81dbeb6713025 from 086b697de623a84344954da96ec9adca76aa94ad. Reviewed dialog commits 09dec43b0ae01d5a66490cce5d0d5a2d864bd930 and 78a0dcaeabe8bde84d0ac5e79273e8bbd096a408.
+- [CI 52377086327](https://github.com/Do4ent/CADGUI/actions/runs/52377086327) provides build, schema, sketch and browser tests. Local executor offline. Packages 7/8, reuse 10/10. Independent FreeCAD Z measurement pending.
+
 ## Resume
 
-Run git fetch origin main and check main CI after #169. Add interactive Z-profile creation and editing with persisted parameters and DXF export. Plan tube route editing separately. FreeCAD Z measurements and nonadjacent tube clearance remain open.
+Check main after #169 and verify head, base and PR CI before squash merge. Resume with git fetch origin feat/editable-z-and-route.
