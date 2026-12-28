@@ -678,7 +678,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #169](https://github.com/Do4ent/CADGUI/pull/169) on feat/workspace-geometry-checks at 0ce304dff6cfeec81341f51b7b0b4af6edf212f4 from 432766c20eafa1097ef7f6651a2b558aaddf3750. Tube and sketch work integrated from 030a03d5ac83fdf551e14b7de3471e392fa0fadb and efc0b7fdaa397d8a20b99a3aff62851c7bf39a3a.
 - [CI 52368727066](https://github.com/Do4ent/CADGUI/actions/runs/52368727066) runs build and tests. Local executor offline. Packages 7/8, reuse 10/10. Independent FreeCAD Z measurement pending.
+- OCCT checked topology flags differed between unvalidated and validated solids. After equal validation strict serialization and 118 suites passed. Corrected the Graphlib label type for implicit equalities. [CI 52369774484](https://github.com/Do4ent/CADGUI/actions/runs/52369774484) at eab2d3390886715c695fd363f13e740fa11ee295.
 
 ## Resume
 
-Verify head and base, review CI before squash merge and check main after merge. Resume with git fetch origin feat/workspace-geometry-checks.
+Review latest #169 checks and base before squash merge. Resume with git fetch origin feat/workspace-geometry-checks.
