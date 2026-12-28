@@ -656,7 +656,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #166](https://github.com/Do4ent/CADGUI/pull/166) at `e9bd9d0124a38dcba74988e79d847a2dc753d207` on `feat/plane-hinge-axis` against `0dc83dc`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/52289262154).
 - Integrated browser QA 0a0f336 and d7cbab3 with the post-visibility snapshot correction. Local shell unavailable. Use the hosted build and test results.
 - Plane normal and pivot are independent during creation and editing. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/52289262154) passed the production build, 118 suites and all 342 browser tests. Merged as `30d29147f7451cfdd21758bba02d07b0d0232f0c`. All eight changed files matched the verified candidate on GitHub.
 
 ## Resume
 
-Verify PR #166 head, base and full CI before merging. Check the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/52293496252). Continue P1-07 with an optional hinge pivot at the area centroid of a selected planar face. Verify OCCT surface mass properties before using a center point.
