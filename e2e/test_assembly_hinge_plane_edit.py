@@ -1,4 +1,4 @@
-"""Replace a manual hinge axis with a picked leader face normal."""
+"""Edit a manual hinge with a picked leader face normal and centroid offsets."""
 
 import pytest
 from playwright.sync_api import expect
@@ -144,6 +144,19 @@ def test_edit_manual_hinge_with_picked_plane_normal(page, tmp_path):
     center = editor.get_by_label('Точка оси в центре грани', exact=True)
     fields = [editor.get_by_label(f'Точка оси {coordinate} (мм)', exact=True) for coordinate in 'XYZ']
 
+    offsets = [
+        editor.get_by_label(f'Смещение от центра {coordinate} (мм)', exact=True)
+        for coordinate in 'XYZ'
+    ]
+
+    def assert_offsets(expected=None):
+        for index, field in enumerate(offsets):
+            if expected is None:
+                expect(field).to_have_count(0)
+            else:
+                expect(field).to_be_visible()
+                assert float(field.input_value()) == pytest.approx(expected[index], abs=1e-8)
+
     def assert_pivot(expected):
         assert [float(field.input_value()) for field in fields] == pytest.approx(expected, abs=1e-8)
 
@@ -156,34 +169,54 @@ def test_edit_manual_hinge_with_picked_plane_normal(page, tmp_path):
     expect(center).not_to_be_checked()
     expect(center).to_be_disabled()
     assert_pivot([2, 1, 0.5])
+    assert_offsets()
     select_plane_face(5)
     expect(center).to_be_enabled()
+    assert_offsets()
     center.check()
+    assert_offsets([0, 0, 0])
     assert_pivot([0, 0, 1.5])
     expect(preview).to_contain_text('X = 6 мм')
 
+    for field, value in zip(offsets, ['1', '2', '0.5']):
+        field.fill(value)
+    assert_pivot([1, 2, 2])
+    expect(preview).to_contain_text('X = 9 мм')
+    expect(preview).to_contain_text('Y = 1 мм')
+
     select_plane_face(0)
     expect(center).to_be_checked()
-    assert_pivot([-1.5, 0, 0])
+    assert_offsets([1, 2, 0.5])
+    assert_pivot([-0.5, 2, 0.5])
     expect(highlight).to_have_attribute('data-face-index', '0')
     center.uncheck()
+    assert_offsets()
     assert_pivot([2, 1, 0.5])
     center.check()
+    assert_offsets([0, 0, 0])
     assert_pivot([-1.5, 0, 0])
+    offsets[1].fill('1')
     fields[2].fill('2')
     expect(center).not_to_be_checked()
-    assert_pivot([-1.5, 0, 2])
+    assert_offsets()
+    assert_pivot([-1.5, 1, 2])
 
     center.check()
+    assert_offsets([0, 0, 0])
+    offsets[0].fill('1')
     cylinder.check()
     expect(center).to_have_count(0)
+    assert_offsets()
     plane.check()
     expect(center).not_to_be_checked()
     expect(center).to_be_disabled()
     expect(face).to_have_value('')
-    assert_pivot([-1.5, 0, 2])
+    assert_offsets()
+    assert_pivot([-1.5, 1, 2])
     select_plane_face(0)
     center.check()
+    assert_offsets([0, 0, 0])
+    offsets[2].fill('0.5')
 
     pick.click(timeout=120000)
     expect(editor).not_to_be_visible()
@@ -193,12 +226,14 @@ def test_edit_manual_hinge_with_picked_plane_normal(page, tmp_path):
     expect(highlight).to_have_attribute('data-occurrence-id', leader)
     expect(highlight).to_have_attribute('data-face-index', '5')
     expect(center).to_be_checked()
-    assert_pivot([0, 0, 1.5])
+    assert_offsets([0, 0, 0.5])
+    assert_pivot([0, 0, 2])
     expect(preview).to_contain_text('X = 6 мм')
 
     reverse.click()
     expect(reverse).to_have_attribute('aria-pressed', 'true')
-    assert_pivot([0, 0, 1.5])
+    assert_offsets([0, 0, 0.5])
+    assert_pivot([0, 0, 2])
     expect(preview).to_contain_text('X = -6 мм')
     assert_world_pose(page, follower, [3, 0, 0], 30)
     confirm.click()
@@ -212,7 +247,7 @@ def test_edit_manual_hinge_with_picked_plane_normal(page, tmp_path):
     assert centered['assemblyFixedMates'] == [{
         **original,
         'hingeAxis': pytest.approx([0, 0, -1], abs=1e-8),
-        'hingePivot': pytest.approx([0, 0, 1.5], abs=1e-8),
+        'hingePivot': pytest.approx([0, 0, 2], abs=1e-8),
         'hingeAngle': 90,
     }]
 
@@ -224,6 +259,8 @@ def test_edit_manual_hinge_with_picked_plane_normal(page, tmp_path):
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+y')
     assert_world_pose(page, follower, [-3, -6, 0], -60)
+    redone = save_document(page, tmp_path, 'redone-centered-hinge.json')
+    assert redone['assemblyFixedMates'] == centered['assemblyFixedMates']
 
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     count = tabs.count()
@@ -238,6 +275,7 @@ def test_edit_manual_hinge_with_picked_plane_normal(page, tmp_path):
     expect(plane).not_to_be_checked()
     expect(cylinder).not_to_be_checked()
     expect(center).to_have_count(0)
-    assert_pivot([0, 0, 1.5])
+    assert_offsets()
+    assert_pivot([0, 0, 2])
     page.keyboard.press('Escape')
     expect(editor).not_to_be_visible()
