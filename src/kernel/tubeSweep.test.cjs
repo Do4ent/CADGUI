@@ -139,7 +139,12 @@ test('planar tube follows successive signed bends and preserves the exact hollow
 
   const single = {kind: 'bend', diameter: 20, wall: 2, inlet: 47, radius: 32, angle: 90, outlet: 23};
   const route = {diameter: 20, wall: 2, inlet: 47, bends: [{radius: 32, angle: 90, straight: 23}]};
-  assert.equal(k.toBREP(planarTubeSweep(k, route)), k.toBREP(tubeSweep(k, single)));
+  // OCCT validation updates the topology flags serialized in BREP.
+  // Compare both solids after the same validation used by the backend.
+  const legacy = tubeSweep(k, single);
+  assert.ok(k.isValid(legacy));
+  near(k.getVolume(legacy), planarTubeMetrics(route).volume);
+  assert.equal(k.toBREP(planarTubeSweep(k, route)), k.toBREP(legacy));
 });
 
 test('planar tube rejects invalid dimensions and signed bend data before constructing a spine', () => {
