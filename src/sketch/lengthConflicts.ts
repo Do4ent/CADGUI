@@ -24,7 +24,7 @@ export function lengthConflicts(
   const graph = new Graph({directed: false});
   const endpoints = new Map<string, [string, string]>();
   const drivers: Distance[] = [];
-  const addEquality = (a: string, b: string, c: string, d: string, id: string | null) => {
+  const addEquality = (a: string, b: string, c: string, d: string, id?: string) => {
     if (a === b || c === d) return;
     const first = segment(a, b);
     const second = segment(c, d);
@@ -38,7 +38,7 @@ export function lengthConflicts(
   // Its tolerance counts toward the path, but it has no editable constraint ID.
   const arcs = geometry?.kind === 'arc' ? [geometry]
     : geometry?.kind === 'mixed' ? geometry.segments.filter(segment => segment.kind === 'arc') : [];
-  for (const arc of arcs) addEquality(arc.center, arc.start, arc.center, arc.end, null);
+  for (const arc of arcs) addEquality(arc.center, arc.start, arc.center, arc.end);
 
   for (const constraint of constraints) {
     if (constraint.kind === 'distance' && constraint.a !== constraint.b &&
