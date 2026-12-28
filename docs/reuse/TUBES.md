@@ -13,3 +13,15 @@ The existing occt-wasm 5.27.0 worker provides the required operations. The exact
 Schema 36 adds optional tube parameters to exact bodies. Older documents migrate without rewriting their BREP. Reopening or restoring a tube rebuilds the parameters in the pinned kernel and compares the serialized BREP before enabling edits. A mismatch rejects JSON import. A failed workspace rebuild keeps snapshots available with unverified tube parameters detached and autosave paused. Original recovery records remain available. Byte equality is conservative and can reject geometrically equivalent BREP serialized by a different kernel.
 
 Run `npm test` and `npm run build`. Against the production preview, run `python -m pytest -q e2e/test_tube.py`. The OCCT tests check bore clearance, face normals, geometric properties, BREP round trips, uncapped STEP readback and arena cleanup. Chromium covers edits, cancellation, Undo/Redo, reopened documents and mismatched parameters. Legacy display pipes remain independent.
+
+## Signed planar routes
+
+The kernel request `tube-route` takes diameter, wall and inlet followed by
+a nonempty array of bends. Each bend has a centerline radius, a signed angle
+in degrees and a straight length after the bend. The path starts along +X
+in XY. Positive angles turn left. Sum every straight and the absolute arc
+lengths for stock length. The annular section follows the tangent wire.
+OCCT validity and volume checks do not prove global clearance between
+nonadjacent segments. Keep routes clear of self-contact. This request is
+available to kernel clients only. Editable document parameters and the
+tube dialog still cover a single bend or a reducer.

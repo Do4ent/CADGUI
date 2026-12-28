@@ -93,7 +93,7 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
    // Prefer direct contradictions over longer chains involving the same edit.
    const direct = [...linearDiagnostics(candidate).conflicts, ...dimensionConflicts(candidate.constraints)];
    const chain = direct.length ? direct : [
-     ...lengthConflicts(candidate.constraints),
+     ...lengthConflicts(candidate.constraints, candidate.geometry),
      ...angleConflicts(candidate.constraints),
    ];
    const ids = new Set(chain.length ? chain : projectedLengthConflicts(candidate));

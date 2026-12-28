@@ -1,5 +1,5 @@
 import {alg, Graph} from '@dagrejs/graphlib';
-import type {SketchConstraint} from './types';
+import type {SketchConstraint, SketchGeometry} from './types';
 
 const EPS = 1e-8; // Maximum accepted residual of each nonlinear solver row.
 
@@ -17,10 +17,29 @@ function exceeds(value: number, limit: number): boolean {
   return value - limit > 8 * Number.EPSILON * Math.max(Math.abs(value), Math.abs(limit));
 }
 
-export function lengthConflicts(constraints: readonly SketchConstraint[]): string[] {
+export function lengthConflicts(
+  constraints: readonly SketchConstraint[],
+  geometry?: SketchGeometry,
+): string[] {
   const graph = new Graph({directed: false});
   const endpoints = new Map<string, [string, string]>();
   const drivers: Distance[] = [];
+  const addEquality = (a: string, b: string, c: string, d: string, id?: string) => {
+    if (a === b || c === d) return;
+    const first = segment(a, b);
+    const second = segment(c, d);
+    if (first === second || graph.hasEdge(first, second)) return;
+    graph.setEdge(first, second, id);
+    endpoints.set(first, [a, b]);
+    endpoints.set(second, [c, d]);
+  };
+
+  // Each arc contributes one equal-radius row in the nonlinear solver.
+  // Its tolerance counts toward the path, but it has no editable constraint ID.
+  const arcs = geometry?.kind === 'arc' ? [geometry]
+    : geometry?.kind === 'mixed' ? geometry.segments.filter(segment => segment.kind === 'arc') : [];
+  for (const arc of arcs) addEquality(arc.center, arc.start, arc.center, arc.end);
+
   for (const constraint of constraints) {
     if (constraint.kind === 'distance' && constraint.a !== constraint.b &&
         Number.isFinite(constraint.value) && constraint.value > 0) {
@@ -28,14 +47,8 @@ export function lengthConflicts(constraints: readonly SketchConstraint[]): strin
       const key = segment(constraint.a, constraint.b);
       graph.setNode(key);
       endpoints.set(key, [constraint.a, constraint.b]);
-    } else if (constraint.kind === 'equal-length' && constraint.a !== constraint.b &&
-               constraint.c !== constraint.d) {
-      const first = segment(constraint.a, constraint.b);
-      const second = segment(constraint.c, constraint.d);
-      if (first === second) continue;
-      if (!graph.hasEdge(first, second)) graph.setEdge(first, second, constraint.id);
-      endpoints.set(first, [constraint.a, constraint.b]);
-      endpoints.set(second, [constraint.c, constraint.d]);
+    } else if (constraint.kind === 'equal-length') {
+      addEquality(constraint.a, constraint.b, constraint.c, constraint.d, constraint.id);
     }
   }
 
@@ -47,7 +60,8 @@ export function lengthConflicts(constraints: readonly SketchConstraint[]): strin
       source.reported.add(target);
       const {distance, predecessor: previous} = source.paths[target];
       if (distance === 0 || previous === undefined) break;
-      evidence.add(graph.edge(previous, target) as string);
+      const id: unknown = graph.edge(previous, target);
+      if (typeof id === 'string') evidence.add(id);
       target = previous;
     }
   };

@@ -75,3 +75,63 @@ test('unbounded sides and unrelated or coincident segment references produce no 
     equal('self', 'b', 'c', 'c', 'b'),
   ]), []);
 });
+
+const {solveNonlinearSketch} = require('./nonlinear');
+const arc = {kind: 'arc', center: 'center', start: 'start', end: 'end', ccw: true};
+const mixed = {
+  kind: 'mixed',
+  segments: [{...arc, id: 'arc'}, {id: 'chord', kind: 'line', start: 'end', end: 'start'}],
+};
+const arcPoints = [
+  {id: 'center', x: 0, y: 0},
+  {id: 'start', x: 5, y: 0},
+  {id: 'end', x: 2.5, y: 5 * Math.sqrt(3) / 2},
+];
+
+test('a standalone arc proves that incompatible endpoint radii conflict', () => {
+  const constraints = [
+    distance('start radius', 'start', 'center', 5),
+    {id: 'center anchor', kind: 'fixed', pointId: 'center', x: 0, y: 0},
+    distance('end radius', 'center', 'end', 6),
+  ];
+  assert.equal(solveNonlinearSketch({geometry: arc, points: arcPoints, constraints}).status, 'inconsistent');
+  assert.deepEqual(lengthConflicts(constraints), []);
+  assert.deepEqual(lengthConflicts(constraints, arc), ['start radius', 'end radius']);
+
+  const compatible = [constraints[0], constraints[1], {...constraints[2], value: 5}];
+  assert.equal(solveNonlinearSketch({geometry: arc, points: arcPoints, constraints: compatible}).status, 'under-constrained');
+  assert.deepEqual(lengthConflicts(compatible, arc), []);
+});
+
+test('each implicit radius equality consumes one native solver residual tolerance', () => {
+  const epsilon = 1e-8;
+  const constraints = [
+    distance('start radius', 'start', 'center', 5),
+    distance('end radius', 'center', 'end', 5 + 2.9 * epsilon),
+  ];
+  const points = [
+    arcPoints[0],
+    {id: 'start', x: 5 + 0.97 * epsilon, y: 0},
+    {id: 'end', x: 0, y: 5 + 1.93 * epsilon},
+  ];
+  assert.equal(solveNonlinearSketch({geometry: arc, points, constraints}).status, 'under-constrained');
+  assert.deepEqual(lengthConflicts(constraints, arc), []);
+  assert.deepEqual(lengthConflicts([
+    constraints[0], {...constraints[1], value: 5 + 3.1 * epsilon},
+  ], arc), ['start radius', 'end radius']);
+});
+
+test('a mixed arc can join explicit equal-length links without introducing a synthetic evidence ID', () => {
+  const constraints = [
+    equal('chord equals end radius', 'start', 'end', 'center', 'end'),
+    distance('start radius', 'center', 'start', 5),
+    distance('chord length', 'start', 'end', 6),
+  ];
+  assert.equal(solveNonlinearSketch({geometry: mixed, points: arcPoints, constraints}).status, 'inconsistent');
+  assert.deepEqual(lengthConflicts(constraints), []);
+  assert.deepEqual(lengthConflicts(constraints, mixed), ['chord equals end radius', 'start radius', 'chord length']);
+
+  const compatible = [constraints[0], constraints[1], {...constraints[2], value: 5}];
+  assert.equal(solveNonlinearSketch({geometry: mixed, points: arcPoints, constraints: compatible}).status, 'under-constrained');
+  assert.deepEqual(lengthConflicts(compatible, mixed), []);
+});

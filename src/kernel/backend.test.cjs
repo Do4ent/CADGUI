@@ -21,6 +21,35 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   body.sheetMetal.angle=45;
   await assert.rejects(verifyParametricBodies({bodies:[body]},async input=>request(input)),/BREP/);
   reject({op:"sheet-metal",parameters:{...parameters,angle:0}});
+  const z={...parameters,web:30};
+  for(const angle of [1,45,90]){
+   const formed=request({op:'sheet-z',parameters:{...z,angle}});
+   mesh(formed);
+   near(formed.volume,100*(130+10*angle*Math.PI/180));
+   const cylinders=planarFaces(formed.brep).cylinders;
+   equal(cylinders.map(c=>c.radius).sort((a,b)=>a-b).map(r=>Math.round(r)),[4,4,6,6]);
+   if(angle===90){
+    ok(cylinders.some(c=>Math.abs(c.origin[0]-60)<1e-6&&Math.abs(c.origin[1]-6)<1e-6));
+    ok(cylinders.some(c=>Math.abs(c.origin[0]-70)<1e-6&&Math.abs(c.origin[1]-36)<1e-6));
+   }
+  }
+  for(const patch of [{web:0},{web:NaN},{angle:91},{web:undefined},{radius:0}]){
+   reject({op:'sheet-z',parameters:{...z,...patch}});
+  }
+  console.log('PASS OCCT Z-profile solid, reverse bend axes and volume');
+ }
+ {
+  const route={diameter:20,wall:2,inlet:60,bends:[
+   {radius:40,angle:90,straight:30},{radius:40,angle:-90,straight:40},
+  ]};
+  const formed=request({op:'tube-route',parameters:route});
+  mesh(formed);
+  near(formed.volume,36*Math.PI*(130+40*Math.PI));
+  const u=request({op:'tube-route',parameters:{...route,bends:route.bends.map(b=>({...b,angle:90}))}});
+  mesh(u);
+  near(u.volume,formed.volume);
+  ok(planarFaces(u.brep).faces.some(f=>Math.abs(f.origin[0]-20)<1e-6&&Math.abs(f.origin[1]-110)<1e-6));
+  reject({op:'tube-route',parameters:{...route,bends:[]}});
  }
  const bend={kind:'bend',diameter:20,wall:2,radius:40,angle:90,inlet:60,outlet:40};
  const reducer={kind:'reducer',diameter:40,endDiameter:20,wall:2,length:60};

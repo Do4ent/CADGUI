@@ -1,4 +1,6 @@
+import type {ZSheetParameters} from './sheetZ';
 import type {SheetParameters} from './sheetParameters';
+import type {PlanarTubeRoute} from './tubeSweep';
 import type {TubeParameters} from './tubeParameters';
 import type {SketchPlane,SketchCurveProfile,SketchMixedEdge,SketchRegion} from '../sketch/types';
 export type Vec3=[number,number,number];
@@ -17,7 +19,9 @@ export type PlanarFaceInspection={
  edgeFaces?:number[][];
 };
 export type KernelRequest=
+ |{op:'tube-route';parameters:PlanarTubeRoute}
  |{op:'tube';parameters:TubeParameters}
+ |{op:'sheet-z';parameters:ZSheetParameters}
  |{op:'sheet-metal';parameters:SheetParameters}
  |{op:'export-reducer-surface';parameters:Extract<TubeParameters,{kind:'reducer'}>}
  |{op:'revolve-region';region:SketchRegion;plane:SketchPlane;origin:Vec3;axis:'u'|'v';offset:number;angle:number}
