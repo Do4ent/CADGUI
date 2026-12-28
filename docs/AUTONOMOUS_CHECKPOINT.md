@@ -648,7 +648,8 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #165](https://github.com/Do4ent/CADGUI/pull/165) at `7c4b0fd5a69e7b3bd6403a810227a8d246f4a011` on `feat/hinge-direction` against `4f34762`. [Full CI](https://github.com/Do4ent/CADGUI/actions/runs/52238786095).
 - Recovered through GitHub after the cloud execution environment failed. Integrated browser QA de2ae73 and 89d4602. Eleven Ansatz checks and focused hinge tests passed before recovery.
 - Reversal preserves pivot, angle, limits and zero pose. P1-07 remains open. Seven of eight packages and all ten reuse milestones accepted.
+- [PR CI](https://github.com/Do4ent/CADGUI/actions/runs/52238786095) passed the production build, 118 suites and all 340 browser tests. Merged as `0dc83dc5bbc3b1fe6e9854e860e66d075270b56a`. All 13 changed files matched the verified candidate on GitHub. The offline local worktrees may still contain earlier changes. Preserve them and start from the verified remote main.
 
 ## Resume
 
-Verify PR #165 head, base and full CI before merging. Check the merged tree.
+Check [main CI](https://github.com/Do4ent/CADGUI/actions/runs/52242850100). Continue P1-07 with a hinge axis defined by a planar face normal through a user-specified pivot.
