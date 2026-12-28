@@ -48,6 +48,7 @@ test('reject mixed, malformed and unrecognized recipe parameters',()=>{
   for(const mutate of [
     (z,t)=>{z.tubeRoute=t.tubeRoute;}, z=>{z.sheetZ.web=0;},
     z=>{z.sheetZ.angle=91;}, z=>{z.sheetZ.extra=true;},
+    (z,t)=>{t.tubeRoute.diameter='20';}, (z,t)=>{t.tubeRoute.bends[0].angle='90';},
     (z,t)=>{t.tubeRoute.bends=[];}, (z,t)=>{t.tubeRoute.extra=1;},
     (z,t)=>{t.tubeRoute.bends[0].extra=1;}, (z,t)=>{t.tubeRoute.bends[1].angle=0;},
   ]){

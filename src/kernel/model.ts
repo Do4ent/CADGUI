@@ -22,12 +22,16 @@ function validateZ(value:unknown):ZSheetParameters {
 function validateRoute(value:unknown):PlanarTubeRoute {
  if(!record(value)||!Array.isArray(value.bends))throw Error('Некорректный маршрут трубы');
  keys(value,['diameter','wall','inlet','bends']);
+ const {diameter,wall,inlet}=value;
+ if(typeof diameter!=='number'||typeof wall!=='number'||typeof inlet!=='number')throw Error('Некорректные размеры трубы');
  const bends=Array.from(value.bends,bend=>{
   if(!record(bend))throw Error('Некорректный гиб трубы');
   keys(bend,['radius','angle','straight']);
-  return {...bend} as PlanarTubeRoute['bends'][number];
+  const {radius,angle,straight}=bend;
+  if(typeof radius!=='number'||typeof angle!=='number'||typeof straight!=='number')throw Error('Некорректные размеры гиба');
+  return {radius,angle,straight};
  });
- const route={...value,bends} as PlanarTubeRoute;
+ const route={diameter,wall,inlet,bends};
  planarTubeMetrics(route);
  return route;
 }
