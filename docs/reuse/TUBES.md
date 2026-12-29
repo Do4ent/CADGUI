@@ -30,7 +30,7 @@ stores the ordered bends as tubeRoute and verifies the BREP on reopen.
 
 The preview shares XY tangent points and signed circular arcs with the
 OCCT sweep. The SVG displays the actual outside diameter at drawing scale.
-A highlighted pair identifies the first contact in route order. Adjust a
+A highlighted pair identifies a contact or the tightest gap below the limit. Adjust a
 length, radius or angle, or remove a bend, to clear the conflict.
 
 Both the dialog and the kernel worker check contact before building the
@@ -40,7 +40,24 @@ a cap by design. For all other pairs, bounding boxes filter candidates,
 then @flatten-js/core tests line and arc intersections and containment.
 This includes tangency at the outside diameter. No arc tessellation is
 needed. The check applies to a single planar route and does not measure
-clearance to other bodies or enforce a manufacturing margin.
+clearance to other bodies.
+
+### Minimum outside clearance
+
+**Минимальный зазор** specifies the required separation in mm (0–100000).
+The readout shows the minimum distance between nonadjacent footprints
+and names the closest pair. This includes flat end faces and sections on
+either side of a bend. A 180° turn with a 40 mm centerline radius and
+20 mm outside diameter gives 60 mm between parallel runs. A 60 mm
+requirement passes. A 60.1 mm requirement prevents confirmation.
+
+The dialog and worker use the same analytic polygon distance calculation
+from @flatten-js/core. Bounding-box distance eliminates candidates that
+cannot improve the minimum. The comparison allows 0.000001 mm for numerical
+rounding. Touching or overlapping sections always fail, even at zero.
+Positive values are saved in tubeRoute.minClearance under schema 49.
+Setting zero omits the field. Routes without a positive margin use schema
+48 unless another route in the same document needs schema 49.
 
 The existing OCCT validity and volume checks still run. A saved route
 that fails the new worker check cannot be verified on import. During

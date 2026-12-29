@@ -40,6 +40,8 @@ export type PlanarTubeRoute = {
   diameter: number;
   wall: number;
   inlet: number;
+  /** Minimum outside gap between nonadjacent sections in mm. */
+  minClearance?: number;
   /** Signed degrees measured from the incoming tangent. The straight follows the bend. */
   bends: readonly {radius: number; angle: number; straight: number}[];
 };
@@ -50,6 +52,10 @@ const turn = 2 * Math.PI;
 export function planarTubeMetrics(p: PlanarTubeRoute) {
   if (!p || !Array.isArray(p.bends) || p.bends.length === 0) {
     throw Error('Маршрут трубы должен содержать хотя бы один гиб');
+  }
+  if (p.minClearance !== undefined &&
+      (!Number.isFinite(p.minClearance) || p.minClearance < 0 || p.minClearance > 100000)) {
+    throw Error('Минимальный зазор должен быть от 0 до 100 000 мм');
   }
   let cutLength = p.inlet;
   for (const bend of p.bends) {

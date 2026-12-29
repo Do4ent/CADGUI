@@ -37,3 +37,31 @@ test('clearance depends on OD including tangency, not centerline crossing',()=>{
     assert.doesNotThrow(()=>checkRouteClearance({...gap(19.99),diameter:18}));
   }
 });
+
+test('actual outside gap and inclusive minimum for mirrored U bends',()=>{
+  for(const angle of [180,-180]){
+    const p={...route([angle]),minClearance:60};
+    const result=inspectRoute(p);
+    assert.deepEqual(result.closest,[0,2]);
+    assert.ok(Math.abs(result.clearance-60)<1e-7);
+    assert.equal(result.conflict,undefined);
+    assert.doesNotThrow(()=>checkRouteClearance(p));
+    assert.throws(()=>checkRouteClearance({...p,minClearance:60.01}),/Недостаточный зазор/);
+    assert.doesNotThrow(()=>checkRouteClearance({...p,minClearance:59.99}));
+  }
+});
+
+test('nearest sections can change and self-contact takes priority over an earlier short gap',()=>{
+  for(const sign of [-1,1]){
+    const p={...route(Array(4).fill(sign*90),[40,40,15,10]),minClearance:6};
+    const result=inspectRoute(p);
+    assert.ok(Math.abs(result.clearance-5)<1e-7, String(result.clearance));
+    assert.equal(result.closest[0],0);
+    assert.ok(result.closest[1]>=7);
+    assert.deepEqual(result.conflict,result.closest);
+    assert.doesNotThrow(()=>checkRouteClearance({...p,minClearance:5}));
+    const closed={...route(Array(4).fill(sign*90)),minClearance:100};
+    assert.equal(inspectRoute(closed).clearance,0);
+    assert.throws(()=>checkRouteClearance(closed),/Самопересечение/);
+  }
+});

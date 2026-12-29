@@ -21,7 +21,10 @@ function validateZ(value:unknown):ZSheetParameters {
 }
 function validateRoute(value:unknown):PlanarTubeRoute {
  if(!record(value)||!Array.isArray(value.bends))throw Error('Некорректный маршрут трубы');
- keys(value,['diameter','wall','inlet','bends']);
+ const hasGap=Object.hasOwn(value,'minClearance');
+ keys(value,['diameter','wall','inlet','bends',...(hasGap?['minClearance']:[])]);
+ const minClearance=hasGap?value.minClearance:0;
+ if(typeof minClearance!=='number')throw Error('Некорректный минимальный зазор');
  const {diameter,wall,inlet}=value;
  if(typeof diameter!=='number'||typeof wall!=='number'||typeof inlet!=='number')throw Error('Некорректные размеры трубы');
  const bends=Array.from(value.bends,bend=>{
@@ -31,7 +34,7 @@ function validateRoute(value:unknown):PlanarTubeRoute {
   if(typeof radius!=='number'||typeof angle!=='number'||typeof straight!=='number')throw Error('Некорректные размеры гиба');
   return {radius,angle,straight};
  });
- const route={diameter,wall,inlet,bends};
+ const route={diameter,wall,inlet,bends,...(minClearance===0?{}:{minClearance})};
  planarTubeMetrics(route);
  return route;
 }
