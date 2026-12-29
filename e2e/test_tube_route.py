@@ -87,3 +87,59 @@ def test_tube_route_create_edit_undo_redo_reopen(page, tmp_path):
     expect(bend(dialog, 2).get_by_label('Угол гиба', exact=True)).to_have_value('-45')
     expect(bend(dialog, 2).get_by_label('Длина прямого участка', exact=True)).to_have_value('35.5')
     dialog.get_by_role('button', name='Отмена', exact=True).click()
+
+
+def test_tube_route_preview_rejects_self_intersection_and_recovers(page):
+    prepare(page)
+    dialog = route_dialog(page)
+    preview = dialog.get_by_role('img', name='Предпросмотр маршрута трубы', exact=True)
+    confirm = dialog.get_by_role('button', name='Создать', exact=True)
+    conflict_warning = dialog.get_by_role('alert').filter(has_text='Самопересечение')
+    highlighted = preview.locator('[data-conflict="true"]')
+    inlet = dialog.get_by_label('Длина входного участка', exact=True)
+    angle = bend(dialog, 1).get_by_label('Угол гиба', exact=True)
+    add = dialog.get_by_role('button', name='Добавить гиб', exact=True)
+
+    expect(preview).to_be_visible()
+    aspect_ratio = """svg => {
+        const bounds = svg.getBBox();
+        const view = svg.viewBox.baseVal;
+        if (view.width <= 0 || view.height <= 0 ||
+            bounds.x < view.x || bounds.y < view.y ||
+            bounds.x + bounds.width > view.x + view.width ||
+            bounds.y + bounds.height > view.y + view.height) return 0;
+        return bounds.width / bounds.height;
+    }"""
+    initial_ratio = preview.evaluate(aspect_ratio)
+    assert initial_ratio > 0
+    inlet.fill('600')
+    assert preview.evaluate(aspect_ratio) > initial_ratio
+    inlet.fill('60')
+
+    angle.fill('0')
+    expect(preview).to_have_count(0)
+    expect(confirm).to_be_disabled()
+    angle.fill('90')
+    expect(preview).to_be_visible()
+    expect(confirm).to_be_enabled()
+
+    # Four left turns bring the end of the route back to the inlet.
+    for number in range(2, 5):
+        add.click()
+        bend(dialog, number).get_by_label('Угол гиба', exact=True).fill('90')
+    expect(preview).to_be_visible()
+    expect(conflict_warning).to_be_visible()
+    expect(conflict_warning).to_contain_text('4')
+    expect(highlighted).to_have_count(2)
+    expect(confirm).to_be_disabled()
+    expect(rows(page)).to_have_count(0)
+
+    for number in (4, 3, 2):
+        bend(dialog, number).get_by_role('button', name='Удалить гиб').click()
+    expect(preview).to_be_visible()
+    expect(conflict_warning).to_have_count(0)
+    expect(highlighted).to_have_count(0)
+    expect(confirm).to_be_enabled()
+    apply_tube(dialog)
+    expect(rows(page)).to_have_count(1)
+    assert_route_metrics(page, 100 + 20 * math.pi)
