@@ -686,7 +686,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #170](https://github.com/Do4ent/CADGUI/pull/170) on feat/editable-z-and-route at c9bc0c8689065b0128fea23fcae81dbeb6713025 from 086b697de623a84344954da96ec9adca76aa94ad. Reviewed dialog commits 09dec43b0ae01d5a66490cce5d0d5a2d864bd930 and 78a0dcaeabe8bde84d0ac5e79273e8bbd096a408.
 - [CI 52377086327](https://github.com/Do4ent/CADGUI/actions/runs/52377086327) provides build, schema, sketch and browser tests. Local executor offline. Packages 7/8, reuse 10/10. Independent FreeCAD Z measurement pending.
 - TypeScript identified insufficient narrowing at the route import boundary. Numeric fields now have explicit type checks and rejection tests. [CI 52377486309](https://github.com/Do4ent/CADGUI/actions/runs/52377486309) for b9e65c401635c87f867a0da106144587e63cb5db passed static checks and production build.
+- Main CI 52374979553 passed after #169. PR #170 passed 119 check suites, production build and 345 Chromium tests on b9e65c4. Squash merge 0566143899d20a158870f65b6b0e0de612aabd04 matches the tested tree. Main CI 52484316117 started.
+
+## P1-07 · FreeCAD Z-profile measurements
+
+- FreeCAD 1.0.0, SheetMetal fdb37c35 and NetworkX 3.4.2 verified the STEP Z profile. [PR #171](https://github.com/Do4ent/CADGUI/pull/171) on test/z-profile-freecad-reference at 9da6ab1f9c64d7e877341a43c0feb53eb3fe1314. [CI 52484496656](https://github.com/Do4ent/CADGUI/actions/runs/52484496656). Packages 7/8, reuse 10/10.
 
 ## Resume
 
-Check main after #169 and verify head, base and PR CI before squash merge. Resume with git fetch origin feat/editable-z-and-route.
+Run git fetch origin test/z-profile-freecad-reference and verify #171 checks and base before merging.
