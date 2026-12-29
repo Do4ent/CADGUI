@@ -20,26 +20,47 @@ function footprint({start,end,arc}:RouteSegment, half:number):Polygon {
   return new Polygon([offset(start,1),offset(start,-1),offset(end,-1),offset(end,1)]);
 }
 
-export function inspectRoute(p:PlanarTubeRoute):{segments:RouteSegment[]; conflict?:[number,number]} {
+type Pair = [number,number];
+type RouteInspection = {segments:RouteSegment[]; clearance:number; closest:Pair; conflict?:Pair};
+
+// Use the geometry library's default millimeter tolerance at the inclusive limit.
+const gapTolerance = 1e-6;
+
+export function inspectRoute(p:PlanarTubeRoute):RouteInspection {
   const segments = routeSegments(p);
   const shapes = segments.map(segment => footprint(segment,p.diameter/2));
   const bounds = shapes.map(shape => shape.box);
-  // Neighbors share a cap by construction. Other contacts (including
-  // tangency) would join distinct stations of the same sweep.
+  let clearance = Infinity;
+  // Every valid route has at least an inlet, a bend and an outlet.
+  let closest:Pair = [0,2];
   for (let j=2;j<shapes.length;j++) {
     for (let i=0;i<j-1;i++) {
-      if (!bounds[i].intersect(bounds[j])) continue;
+      const u=bounds[i], v=bounds[j];
+      // The distance between bounding boxes is a lower bound. Keep the
+      // earlier pair on ties, including when several contacts exist.
+      const dx=Math.max(0,u.xmin-v.xmax,v.xmin-u.xmax);
+      const dy=Math.max(0,u.ymin-v.ymax,v.ymin-u.ymax);
+      if (Math.hypot(dx,dy) >= clearance) continue;
       const a=shapes[i], b=shapes[j];
-      if (a.intersect(b).length || a.contains(b.vertices[0]) || b.contains(a.vertices[0])) {
-        return {segments,conflict:[i,j]};
+      if (u.intersect(v) && (a.intersect(b).length || a.contains(b.vertices[0]) || b.contains(a.vertices[0]))) {
+        return {segments,clearance:0,closest:[i,j],conflict:[i,j]};
+      }
+      const [distance] = a.distanceTo(b);
+      if (!Number.isFinite(distance)) throw Error('Не удалось измерить зазор трубы');
+      if (distance < clearance) {
+        closest=[i,j];
+        clearance=distance;
       }
     }
   }
-  return {segments};
+  const violation = clearance===0 || clearance + gapTolerance < (p.minClearance ?? 0);
+  return {segments,clearance,closest,conflict:violation?closest:undefined};
 }
 
 export function checkRouteClearance(p:PlanarTubeRoute) {
   planarTubeMetrics(p);
-  const {conflict} = inspectRoute(p);
-  if (conflict) throw Error(`Самопересечение трубы на участках ${conflict[0]+1} и ${conflict[1]+1}`);
+  const {conflict,clearance} = inspectRoute(p);
+  if (!conflict) return;
+  const reason=clearance===0?'Самопересечение трубы':'Недостаточный зазор трубы';
+  throw Error(`${reason} на участках ${conflict[0]+1} и ${conflict[1]+1}`);
 }

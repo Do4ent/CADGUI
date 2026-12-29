@@ -10,10 +10,11 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 48;
+export const DOCUMENT_SCHEMA_VERSION = 49;
 // Preserve compatibility with schema 47 readers when no extended recipe is present.
-export function sceneSchema(model: ExactModelState): 47 | 48 {
-  return model.bodies.some(body => body.sheetZ || body.tubeRoute) ? DOCUMENT_SCHEMA_VERSION : 47;
+export function sceneSchema(model: ExactModelState): 47 | 48 | 49 {
+  if (model.bodies.some(body => body.tubeRoute?.minClearance)) return DOCUMENT_SCHEMA_VERSION;
+  return model.bodies.some(body => body.sheetZ || body.tubeRoute) ? 48 : 47;
 }
 export type CadItem = {
   id: string; name: string; kind: 'box' | 'cylinder' | 'shaft' | 'gear' | 'pipe';
@@ -86,6 +87,7 @@ export function validateDocument(value: unknown): CadDocument {
       throw new Error('Обработка рёбер выдавливания требует схему 35');
     }
   }
+  if(sceneSchema(exactModel)===49 && value.schemaVersion<49)throw Error('Минимальный зазор трубы требует схему 49');
   if(sceneSchema(exactModel)===48 && value.schemaVersion<48)throw Error('Z-профили и маршруты труб требуют схему 48');
   if(exactModel.bodies.some(body=>body.tube||body.tubeRoute)){
     if(value.schemaVersion<36)throw Error('Параметрические трубы требуют схему 36');

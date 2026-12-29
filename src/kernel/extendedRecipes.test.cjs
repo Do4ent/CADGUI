@@ -57,3 +57,20 @@ test('reject mixed, malformed and unrecognized recipe parameters',()=>{
     assert.throws(()=>validateDocument(doc));
   }
 });
+
+test('only positive route clearances require schema 49',()=>{
+  const doc=sample();
+  const route=doc.exactModel.bodies[1].tubeRoute;
+  route.minClearance=2.5;
+  assert.throws(()=>validateDocument(doc),/49/);
+  doc.schemaVersion=49;
+  assert.deepEqual(parseDocument(serializeDocument(doc)),doc);
+  for(const invalid of [-1,100001,NaN,Infinity,'2',null]){
+    route.minClearance=invalid;
+    assert.throws(()=>validateDocument(doc));
+  }
+  route.minClearance=0;
+  const restored=validateDocument(doc);
+  assert.equal(restored.schemaVersion,48);
+  assert.deepEqual(restored.exactModel.bodies[1].tubeRoute,tubeRoute);
+});
