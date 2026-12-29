@@ -711,7 +711,9 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 - [PR #174](https://github.com/Do4ent/CADGUI/pull/174) on feat/tube-gap-dimension at 82f5a7caaca7c3ea4cfff5f94fd61c3827b254e2 from 15b0948dfb23b2f71cecfcdec2d83385c7d09404. UI 4f1bdb4 and QA c5cccfc integrated. Geometry tests passed. [CI 52619536206](https://github.com/Do4ent/CADGUI/actions/runs/52619536206). Packages 7/8 and reuse 10/10.
 - Local 120 suites, production build and all three focused Chromium cases passed for #174.
 - [PR #175](https://github.com/Do4ent/CADGUI/pull/175) at 975a00cf310a5115dc2c450bbcef6f10e7fb903f on docs/solidworks-command-register contains a verified workbook and comparison of 71 names across the 43 SOLIDWORKS Design toolbar sections. The two documentation files are independent of the #174 changes.
+- PR #174 merged as 8f3f7ffff86b811357daf32c3acc2a02e576d60d after [CI](https://github.com/Do4ent/CADGUI/actions/runs/52619536206). Main run 52623999581 passed. Stage 1 of 9 delivered in P1-07.
+- PR #175 updated to 73819dd6834fa18b0d9c6e47512a0678d639498e and merged as cc59d6ce3586b873aff8d0bf9decc67b9535b509 after [CI](https://github.com/Do4ent/CADGUI/actions/runs/52624035488). Both PRs passed 120 suites, production build and 347 browser tests. Local main matches the tested tree. Packages 7/8 and reuse milestones 10/10.
 
 ## Resume
 
-Check CI for #174 and #175. Verify the tested heads and base before merging. Resume with git fetch origin main feat/tube-gap-dimension docs/solidworks-command-register.
+Fetch origin main and check post-merge run 52628417525. Next proposed item is selecting the nearest tube segments and focusing the matching bend from the preview.
