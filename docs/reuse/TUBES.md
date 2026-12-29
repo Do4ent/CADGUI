@@ -22,6 +22,7 @@ in degrees and a straight length after the bend. The path starts along +X
 in XY. Positive angles turn left. Sum every straight and the absolute arc
 lengths for stock length. The annular section follows the tangent wire.
 OCCT validity and volume checks do not prove global clearance between
-nonadjacent segments. Keep routes clear of self-contact. This request is
-available to kernel clients only. Editable document parameters and the
-tube dialog still cover a single bend or a reducer.
+nonadjacent segments. Keep routes clear of self-contact. In **Точная геометрия**, choose **Создать маршрут трубы** to add or
+remove bends and inspect the cut length and volume. Select the body and
+choose **Редактировать маршрут трубы** to update it in place. Schema 48
+stores the ordered bends as tubeRoute and verifies the BREP on reopen.

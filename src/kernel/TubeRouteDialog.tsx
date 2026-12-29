@@ -1,0 +1,128 @@
+import {useRef, useState} from 'react';
+import {Dialog, ParameterField, validateNumber} from '../components/dialog/index';
+import {planarTubeMetrics, type PlanarTubeRoute} from './tubeSweep';
+import './tubeDialog.css';
+
+type Bend = PlanarTubeRoute['bends'][number];
+type RouteDimensions = Omit<PlanarTubeRoute, 'bends'>;
+type Draft<T> = {[Key in keyof T]: string};
+type Field = Pick<Parameters<typeof ParameterField>[0], 'label' | 'icon' | 'help' | 'unit'>;
+type DraftBend = {id: number; values: Draft<Bend>};
+
+const routeFields = {
+  diameter: {label: 'Наружный диаметр', icon: 'profile', help: 'Наружный диаметр по всему маршруту'},
+  wall: {label: 'Толщина стенки', icon: 'thickness', help: 'Постоянная толщина стенки в радиальном направлении'},
+  inlet: {label: 'Длина входного участка', icon: 'length', help: 'От входного торца до начала первого гиба'},
+} satisfies Record<keyof RouteDimensions, Field>;
+
+const bendFields = {
+  radius: {label: 'Радиус гиба', icon: 'length', help: 'Радиус дуги по оси трубы'},
+  angle: {label: 'Угол гиба', icon: 'angle', help: 'Положительный угол поворачивает влево, отрицательный вправо', unit: '°'},
+  straight: {label: 'Длина прямого участка', icon: 'length', help: 'Длина прямого участка после этого гиба'},
+} satisfies Record<keyof Bend, Field>;
+
+const firstBend: Bend = {radius: 40, angle: 90, straight: 40};
+const defaultRoute: PlanarTubeRoute = {diameter: 20, wall: 2, inlet: 60, bends: [firstBend]};
+const formatMetric = new Intl.NumberFormat('ru-RU', {maximumSignificantDigits: 8});
+
+function draftBend(bend: Bend, id: number): DraftBend {
+  return {id, values: {radius: String(bend.radius), angle: String(bend.angle), straight: String(bend.straight)}};
+}
+
+function parseDimension(text: string, angle = false) {
+  const normalized = text.trim().replace(',', '.');
+  const value = Number(normalized);
+  let error = validateNumber(normalized, angle ? {min: -180, max: 180} : {min: 0.01, max: 100000});
+  if (angle && !error && Math.abs(value) < 1) error = 'Модуль угла гиба должен быть не меньше 1°';
+  return {value, error};
+}
+
+function RouteFields<Key extends string>({fields, values, onChange}: {
+  fields: Record<Key, Field>;
+  values: Record<Key, string>;
+  onChange: (key: Key, value: string) => void;
+}) {
+  return (Object.keys(fields) as Key[]).map(key => {
+    const field = fields[key];
+    return <ParameterField key={key} {...field} unit={field.unit ?? 'мм'}
+      value={values[key]} error={parseDimension(values[key], key === 'angle').error}
+      onChange={value => onChange(key, value)} />;
+  });
+}
+
+function readRoute(dimensions: Draft<RouteDimensions>, bends: DraftBend[]) {
+  const diameter = parseDimension(dimensions.diameter);
+  const wall = parseDimension(dimensions.wall);
+  const inlet = parseDimension(dimensions.inlet);
+  const parsedBends = bends.map(({values}) => ({
+    radius: parseDimension(values.radius),
+    angle: parseDimension(values.angle, true),
+    straight: parseDimension(values.straight),
+  }));
+  if (diameter.error || wall.error || inlet.error ||
+    parsedBends.some(({radius, angle, straight}) => radius.error || angle.error || straight.error)) return {};
+
+  const parameters: PlanarTubeRoute = {
+    diameter: diameter.value,
+    wall: wall.value,
+    inlet: inlet.value,
+    bends: parsedBends.map(({radius, angle, straight}) => ({
+      radius: radius.value, angle: angle.value, straight: straight.value,
+    })),
+  };
+  try {
+    return {parameters, metrics: planarTubeMetrics(parameters)};
+  } catch (issue) {
+    return {error: issue instanceof Error ? issue.message : 'Некорректные параметры маршрута трубы'};
+  }
+}
+
+export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
+  initial?: PlanarTubeRoute;
+  onCancel: () => void;
+  onConfirm: (parameters: PlanarTubeRoute) => void;
+  busy: boolean;
+  error?: string;
+}) {
+  const route = initial ?? defaultRoute;
+  const [dimensions, setDimensions] = useState<Draft<RouteDimensions>>(() => ({
+    diameter: String(route.diameter), wall: String(route.wall), inlet: String(route.inlet),
+  }));
+  const [bends, setBends] = useState(() => route.bends.map(draftBend));
+  const nextBendId = useRef(route.bends.length);
+  const {parameters, metrics, error: validationError} = readRoute(dimensions, bends);
+
+  return <Dialog open title={initial ? 'Редактировать маршрут трубы' : 'Создать маршрут трубы'}
+    onCancel={onCancel} confirmDisabled={busy || !parameters}
+    confirmLabel={initial ? 'Сохранить' : 'Создать'}
+    onConfirm={() => { if (!busy && parameters) onConfirm(parameters); }}>
+    <fieldset className="tube-dialog-fields" disabled={busy} aria-label="Параметры маршрута трубы">
+      <RouteFields fields={routeFields} values={dimensions}
+        onChange={(key, value) => setDimensions(previous => ({...previous, [key]: value}))} />
+      {bends.map(({id, values}, index) =>
+        <fieldset key={id} className="tube-dialog-fields">
+          <legend>Гиб {index + 1}</legend>
+          <RouteFields fields={bendFields} values={values} onChange={(key, value) =>
+            setBends(previous => previous.map(bend => bend.id === id
+              ? {...bend, values: {...bend.values, [key]: value}}
+              : bend))} />
+          <button type="button" disabled={bends.length <= 1}
+            onClick={() => setBends(previous => previous.filter(bend => bend.id !== id))}>Удалить гиб</button>
+        </fieldset>
+      )}
+      <button type="button" onClick={() => {
+        const bend = draftBend({...firstBend, angle: -firstBend.angle}, nextBendId.current++);
+        setBends(previous => [...previous, bend]);
+      }}>Добавить гиб</button>
+    </fieldset>
+    {validationError && <p className="bc-parameter-error tube-dialog-message" role="alert">{validationError}</p>}
+    {error && <p className="bc-parameter-error tube-dialog-message" role="alert">{error}</p>}
+    {busy && <p className="tube-dialog-message" role="status">Построение детали…</p>}
+    <dl className="tube-dialog-metrics" aria-live="polite">
+      <dt>Длина реза по оси</dt>
+      <dd>{metrics ? `${formatMetric.format(metrics.cutLength)} мм` : '—'}</dd>
+      <dt>Объём материала</dt>
+      <dd>{metrics ? `${formatMetric.format(metrics.volume)} мм³` : '—'}</dd>
+    </dl>
+  </Dialog>;
+}

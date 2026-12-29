@@ -1,0 +1,89 @@
+"""Planar tube route editing and native-document round trip with real OCCT."""
+import json
+import math
+
+import pytest
+from playwright.sync_api import expect
+from test_drawing import save_document
+from test_kernel import inspect_first, panel, prepare, rows, stats
+from test_regression import browser, page
+from test_tube import apply_tube
+
+
+def route_dialog(page, edit=False):
+    title = ('Редактировать' if edit else 'Создать') + ' маршрут трубы'
+    panel(page).get_by_role('button', name=title, exact=True).click()
+    dialog = page.get_by_role('dialog', name=title, exact=True)
+    expect(dialog).to_be_visible()
+    return dialog
+
+
+def bend(dialog, number):
+    return dialog.get_by_role('group', name=f'Гиб {number}', exact=True)
+
+
+def tube_bodies(document):
+    return document['exactModel']['bodies']
+
+
+def assert_route_metrics(page, length):
+    result = stats(page)
+    cut_length = panel(page).locator('[data-tube-length]')
+    expect(cut_length).to_be_visible()
+    assert float(cut_length.get_attribute('data-tube-length')) == pytest.approx(length)
+    assert result['volume'] == pytest.approx(math.pi * 36 * length, rel=1e-6)
+
+
+def test_tube_route_create_edit_undo_redo_reopen(page, tmp_path):
+    prepare(page)
+    dialog = route_dialog(page)
+    expect(bend(dialog, 1).get_by_role('button', name='Удалить гиб')).to_be_disabled()
+    add = dialog.get_by_role('button', name='Добавить гиб', exact=True)
+    add.click()
+    add.click()
+    bend(dialog, 2).get_by_role('button', name='Удалить гиб').click()
+    expect(bend(dialog, 3)).to_have_count(0)
+    angle = bend(dialog, 2).get_by_label('Угол гиба', exact=True)
+    angle.fill('0')
+    expect(dialog.get_by_role('button', name='Создать', exact=True)).to_be_disabled()
+    expect(angle).to_have_attribute('aria-invalid', 'true')
+    angle.fill('-60')
+    apply_tube(dialog)
+    expect(rows(page)).to_have_count(1)
+    original, = tube_bodies(save_document(page, tmp_path, 'route-original.json'))
+    assert original['tubeRoute'] == {
+        'diameter': 20, 'wall': 2, 'inlet': 60,
+        'bends': [
+            {'radius': 40, 'angle': 90, 'straight': 40},
+            {'radius': 40, 'angle': -60, 'straight': 40},
+        ],
+    }
+    assert_route_metrics(page, 140 + 40 * math.radians(150))
+
+    dialog = route_dialog(page, edit=True)
+    bend(dialog, 2).get_by_label('Угол гиба', exact=True).fill('-45')
+    bend(dialog, 2).get_by_label('Длина прямого участка', exact=True).fill('35,5')
+    apply_tube(dialog, edit=True)
+    edited = save_document(page, tmp_path, 'route-edited.json')
+    body, = tube_bodies(edited)
+    assert body['id'] == original['id'] and body['brep'] != original['brep']
+    assert body['tubeRoute']['bends'][1] == {'radius': 40, 'angle': -45, 'straight': 35.5}
+    edited_length = 135.5 + 40 * math.radians(135)
+    assert_route_metrics(page, edited_length)
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    assert tube_bodies(save_document(page, tmp_path, 'route-undo.json')) == [original]
+    page.keyboard.press('Control+y')
+    assert tube_bodies(save_document(page, tmp_path, 'route-redo.json')) == [body]
+
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files({
+        'name': 'route.json', 'mimeType': 'application/json', 'buffer': json.dumps(edited).encode(),
+    })
+    expect(page.get_by_role('tablist', name='Документы').get_by_role('tab')).to_have_count(2)
+    assert inspect_first(page)['volume'] == pytest.approx(math.pi * 36 * edited_length, rel=1e-6)
+    dialog = route_dialog(page, edit=True)
+    expect(bend(dialog, 1).get_by_label('Угол гиба', exact=True)).to_have_value('90')
+    expect(bend(dialog, 2).get_by_label('Угол гиба', exact=True)).to_have_value('-45')
+    expect(bend(dialog, 2).get_by_label('Длина прямого участка', exact=True)).to_have_value('35.5')
+    dialog.get_by_role('button', name='Отмена', exact=True).click()

@@ -121,5 +121,38 @@ export function lengthConflicts(
     }
   }
 
+  // A longer chain can rule out a closing edge even without any diagonals.
+  // Nonnegative upper bounds make the shortest path a conservative proof.
+  if (!evidence.size && sides.size >= 4) {
+    const lengths = new Graph({directed:false});
+    const node = (id:string) => JSON.stringify([id]);
+    for (const [key] of sides) {
+      const [a,b] = endpoints.get(key)!;
+      lengths.setEdge(node(a),node(b),key);
+    }
+    const edgeSide = (a:string,b:string) => sides.get(lengths.edge(a,b) as string)!;
+    for (const start of lengths.nodes()) {
+      if ((lengths.nodeEdges(start)?.length ?? 0) < 2) continue;
+      const paths = alg.dijkstra(lengths,start,
+        edge => edgeSide(edge.v,edge.w).upper.value,
+        id => lengths.nodeEdges(id) ?? []);
+      for (const end of lengths.neighbors(start) ?? []) {
+        if (start >= end) continue;
+        const closing = edgeSide(start,end);
+        const length = paths[end].distance;
+        // Allow for rounding in every addition along the path.
+        if (!exceeds(closing.lower.value, length + lengths.nodeCount()*Number.EPSILON*length)) continue;
+        addEvidence(closing.lower.source,closing.key);
+        let cursor = end;
+        while (cursor !== start) {
+          const previous = paths[cursor].predecessor!;
+          const link = edgeSide(previous,cursor);
+          addEvidence(link.upper.source,link.key);
+          cursor = previous;
+        }
+      }
+    }
+  }
+
   return constraints.filter(({id}) => evidence.has(id)).map(({id}) => id);
 }

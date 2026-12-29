@@ -6,12 +6,14 @@ export async function verifyParametricBodies(
   model: ExactModelState, execute: (request: KernelRequest) => Promise<KernelOutput>,
 ): Promise<void> {
   for (const body of model.bodies) {
-    if (!body.tube && !body.sheetMetal) continue;
-    const rebuilt = await execute(body.tube
-      ? {op: 'tube', parameters: body.tube}
-      : {op: 'sheet-metal', parameters: body.sheetMetal!});
+    const request: KernelRequest | undefined = body.tubeRoute ? {op:'tube-route', parameters:body.tubeRoute}
+      : body.sheetZ ? {op:'sheet-z', parameters:body.sheetZ}
+      : body.tube ? {op:'tube', parameters:body.tube}
+      : body.sheetMetal ? {op:'sheet-metal', parameters:body.sheetMetal} : undefined;
+    if (!request) continue;
+    const rebuilt = await execute(request);
     if (typeof rebuilt === 'string' || rebuilt.brep !== body.brep) {
-      const name = body.tube ? 'трубы' : 'листовой детали';
+      const name = body.tube || body.tubeRoute ? 'трубы' : 'листовой детали';
       throw Error(`Параметры ${name} не соответствуют сохранённой геометрии BREP`);
     }
   }

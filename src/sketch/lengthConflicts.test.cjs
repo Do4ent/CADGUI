@@ -135,3 +135,26 @@ test('a mixed arc can join explicit equal-length links without introducing a syn
   assert.equal(solveNonlinearSketch({geometry: mixed, points: arcPoints, constraints: compatible}).status, 'under-constrained');
   assert.deepEqual(lengthConflicts(compatible, mixed), []);
 });
+
+test('closed length chains without diagonals include only supporting constraints', () => {
+  const polygon = long => [
+    distance('closing','d','__proto__',long),
+    distance('first','__proto__','b',2),
+    distance('branch','b','e',9),
+    equal('transfer','c','b','x','y'),
+    distance('second','y','x',3),
+    distance('third','d','c',4),
+  ];
+  assert.deepEqual(lengthConflicts(polygon(8)), []);
+  assert.deepEqual(lengthConflicts(polygon(9 + 4.9e-8)), []);
+  assert.deepEqual(lengthConflicts(polygon(9 + 5.1e-8)), ['closing','first','transfer','second','third']);
+  assert.deepEqual(lengthConflicts(polygon(10).slice(1)), []);
+});
+
+test('a five-sided loop reports the dimension that prevents closure', () => {
+  const sides = ['a','b','c','d','e'].map((a,i,ids) =>
+    distance(a,a,ids[(i+1)%ids.length],i===3 ? 5 : 1));
+  assert.deepEqual(lengthConflicts(sides), ['a','b','c','d','e']);
+  sides[3].value = 1;
+  assert.deepEqual(lengthConflicts(sides), []);
+});
