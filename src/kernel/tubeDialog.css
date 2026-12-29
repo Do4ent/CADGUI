@@ -56,3 +56,14 @@
 .tube-route-preview [data-conflict="true"] {
   stroke: var(--dialog-error, #d52e39);
 }
+
+.tube-clearance-dimension {
+  stroke: var(--text, #203449);
+  stroke-width: 1.25;
+}
+
+.tube-clearance-dimension text {
+  fill: var(--text, #203449);
+  stroke: none;
+  font-variant-numeric: tabular-nums;
+}
