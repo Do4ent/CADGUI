@@ -143,3 +143,48 @@ def test_tube_route_preview_rejects_self_intersection_and_recovers(page):
     apply_tube(dialog)
     expect(rows(page)).to_have_count(1)
     assert_route_metrics(page, 100 + 20 * math.pi)
+
+
+def test_tube_route_minimum_clearance_create_reopen_and_clear(page, tmp_path):
+    prepare(page)
+    dialog = route_dialog(page)
+    bend(dialog, 1).get_by_label('Угол гиба', exact=True).fill('180')
+    minimum = dialog.get_by_label('Минимальный зазор', exact=True)
+    actual = dialog.get_by_test_id('tube-clearance')
+    warning = dialog.get_by_text('Недостаточный зазор', exact=False)
+    confirm = dialog.get_by_role('button', name='Создать', exact=True)
+
+    # The parallel legs are 80 mm apart on center with a 20 mm outside diameter.
+    expect(actual).to_contain_text('60')
+    expect(actual).to_contain_text('мм')
+    minimum.fill('60,1')
+    expect(warning).to_be_visible()
+    expect(confirm).to_be_disabled()
+    expect(rows(page)).to_have_count(0)
+
+    minimum.fill('60')
+    expect(warning).to_have_count(0)
+    expect(confirm).to_be_enabled()
+    apply_tube(dialog)
+    expect(rows(page)).to_have_count(1)
+    saved = save_document(page, tmp_path, 'route-with-minimum-clearance.json')
+    body, = tube_bodies(saved)
+    assert body['tubeRoute']['minClearance'] == 60
+
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files({
+        'name': 'route-with-minimum-clearance.json', 'mimeType': 'application/json',
+        'buffer': json.dumps(saved).encode(),
+    })
+    expect(page.get_by_role('tablist', name='Документы').get_by_role('tab')).to_have_count(2)
+    inspect_first(page)
+    dialog = route_dialog(page, edit=True)
+    minimum = dialog.get_by_label('Минимальный зазор', exact=True)
+    expect(minimum).to_have_value('60')
+    minimum.fill('0')
+    apply_tube(dialog, edit=True)
+
+    cleared, = tube_bodies(save_document(page, tmp_path, 'route-without-minimum-clearance.json'))
+    assert cleared['id'] == body['id']
+    assert cleared['tubeRoute'] == {
+        key: value for key, value in body['tubeRoute'].items() if key != 'minClearance'
+    }
