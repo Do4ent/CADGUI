@@ -704,7 +704,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #173](https://github.com/Do4ent/CADGUI/pull/173) on feat/min-tube-gap at 7ce7ec1a47527a31167802965065a0ffc5b14fee from 3d3ab514767a3b5573fce3fe12090a443c345217. UI 1e9b6fa and QA 75d1ee5 integrated. Focused geometry and document tests passed. [CI 52607385339](https://github.com/Do4ent/CADGUI/actions/runs/52607385339). Packages 7/8 and reuse 10/10.
 - PR #173 passed 120 check suites locally and on CI, production build, three focused local Chromium cases and 347 hosted browser cases. Squash merged as 15b0948dfb23b2f71cecfcdec2d83385c7d09404. [Main CI 52612798238](https://github.com/Do4ent/CADGUI/actions/runs/52612798238) started. P1-07 still open, packages 7/8 and reuse milestones 10/10.
+- Main CI 52612798238 passed after #173.
+
+## P1-07 · Tube clearance dimension and command plan
+
+- [PR #174](https://github.com/Do4ent/CADGUI/pull/174) on feat/tube-gap-dimension at 82f5a7caaca7c3ea4cfff5f94fd61c3827b254e2 from 15b0948dfb23b2f71cecfcdec2d83385c7d09404. UI 4f1bdb4 and QA c5cccfc integrated. Geometry tests passed. [CI 52619536206](https://github.com/Do4ent/CADGUI/actions/runs/52619536206). Packages 7/8 and reuse 10/10.
 
 ## Resume
 
-Run git fetch origin main and verify post-merge checks for #173. Next candidate is a dimension line showing the nearest points on the route preview.
+Run git fetch origin feat/tube-gap-dimension and verify #174 checks and base before merging.
