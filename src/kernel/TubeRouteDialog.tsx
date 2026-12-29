@@ -7,7 +7,7 @@ import './tubeDialog.css';
 
 type Bend = PlanarTubeRoute['bends'][number];
 type RouteDimensions = Omit<PlanarTubeRoute, 'bends'>;
-type Draft<T> = {[Key in keyof T]: string};
+type Draft<T> = {[Key in keyof T]-?: string};
 type Field = Pick<Parameters<typeof ParameterField>[0], 'label' | 'icon' | 'help' | 'unit'>;
 type DraftBend = {id: number; values: Draft<Bend>};
 
@@ -15,6 +15,7 @@ const routeFields = {
   diameter: {label: 'Наружный диаметр', icon: 'profile', help: 'Наружный диаметр по всему маршруту'},
   wall: {label: 'Толщина стенки', icon: 'thickness', help: 'Постоянная толщина стенки в радиальном направлении'},
   inlet: {label: 'Длина входного участка', icon: 'length', help: 'От входного торца до начала первого гиба'},
+  minClearance: {label: 'Минимальный зазор', icon: 'length', help: 'Требуемое расстояние между наружными поверхностями несоседних участков трубы'},
 } satisfies Record<keyof RouteDimensions, Field>;
 
 const bendFields = {
@@ -31,11 +32,13 @@ function draftBend(bend: Bend, id: number): DraftBend {
   return {id, values: {radius: String(bend.radius), angle: String(bend.angle), straight: String(bend.straight)}};
 }
 
-function parseDimension(text: string, angle = false) {
+function parseDimension(text: string, key?: string) {
   const normalized = text.trim().replace(',', '.');
   const value = Number(normalized);
-  let error = validateNumber(normalized, angle ? {min: -180, max: 180} : {min: 0.01, max: 100000});
-  if (angle && !error && Math.abs(value) < 1) error = 'Модуль угла гиба должен быть не меньше 1°';
+  const isAngle = key === 'angle';
+  const minimum = key === 'minClearance' ? 0 : 0.01;
+  let error = validateNumber(normalized, isAngle ? {min: -180, max: 180} : {min: minimum, max: 100000});
+  if (isAngle && !error && Math.abs(value) < 1) error = 'Модуль угла гиба должен быть не меньше 1°';
   return {value, error};
 }
 
@@ -47,7 +50,7 @@ function RouteFields<Key extends string>({fields, values, onChange}: {
   return (Object.keys(fields) as Key[]).map(key => {
     const field = fields[key];
     return <ParameterField key={key} {...field} unit={field.unit ?? 'мм'}
-      value={values[key]} error={parseDimension(values[key], key === 'angle').error}
+      value={values[key]} error={parseDimension(values[key], key).error}
       onChange={value => onChange(key, value)} />;
   });
 }
@@ -56,18 +59,20 @@ function readRoute(dimensions: Draft<RouteDimensions>, bends: DraftBend[]) {
   const diameter = parseDimension(dimensions.diameter);
   const wall = parseDimension(dimensions.wall);
   const inlet = parseDimension(dimensions.inlet);
+  const minClearance = parseDimension(dimensions.minClearance, 'minClearance');
   const parsedBends = bends.map(({values}) => ({
     radius: parseDimension(values.radius),
-    angle: parseDimension(values.angle, true),
+    angle: parseDimension(values.angle, 'angle'),
     straight: parseDimension(values.straight),
   }));
-  if (diameter.error || wall.error || inlet.error ||
+  if (diameter.error || wall.error || inlet.error || minClearance.error ||
     parsedBends.some(({radius, angle, straight}) => radius.error || angle.error || straight.error)) return {};
 
   const parameters: PlanarTubeRoute = {
     diameter: diameter.value,
     wall: wall.value,
     inlet: inlet.value,
+    ...(minClearance.value > 0 ? {minClearance: minClearance.value} : {}),
     bends: parsedBends.map(({radius, angle, straight}) => ({
       radius: radius.value, angle: angle.value, straight: straight.value,
     })),
@@ -94,6 +99,7 @@ export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
   const route = initial ?? defaultRoute;
   const [dimensions, setDimensions] = useState<Draft<RouteDimensions>>(() => ({
     diameter: String(route.diameter), wall: String(route.wall), inlet: String(route.inlet),
+    minClearance: String(route.minClearance ?? 0),
   }));
   const [bends, setBends] = useState(() => route.bends.map(draftBend));
   const nextBendId = useRef(route.bends.length);
@@ -107,8 +113,8 @@ export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
     confirmLabel={initial ? 'Сохранить' : 'Создать'}
     onConfirm={() => { if (canConfirm) onConfirm(parameters); }}>
     {parameters && inspection && <TubeRoutePreview diameter={parameters.diameter} {...inspection} />}
-    {conflict && <p className="bc-parameter-error tube-dialog-message" role="alert">
-      Самопересечение маршрута: {sectionLabel(conflict[0])} и {sectionLabel(conflict[1])}.
+    {inspection && conflict && <p className="bc-parameter-error tube-dialog-message" role="alert">
+      {inspection.clearance === 0 ? 'Самопересечение маршрута' : 'Недостаточный зазор'}: {sectionLabel(conflict[0])} и {sectionLabel(conflict[1])}.
     </p>}
     <fieldset className="tube-dialog-fields" disabled={busy} aria-label="Параметры маршрута трубы">
       <RouteFields fields={routeFields} values={dimensions}
@@ -132,11 +138,15 @@ export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
     {validationError && <p className="bc-parameter-error tube-dialog-message" role="alert">{validationError}</p>}
     {error && <p className="bc-parameter-error tube-dialog-message" role="alert">{error}</p>}
     {busy && <p className="tube-dialog-message" role="status">Построение детали…</p>}
-    <dl className="tube-dialog-metrics" aria-live="polite">
+    <dl className="tube-dialog-metrics tube-route-metrics" aria-live="polite">
       <dt>Длина реза по оси</dt>
       <dd>{metrics ? `${formatMetric.format(metrics.cutLength)} мм` : '—'}</dd>
       <dt>Объём материала</dt>
       <dd>{metrics ? `${formatMetric.format(metrics.volume)} мм³` : '—'}</dd>
+      <dt>Фактический зазор</dt>
+      <dd data-testid="tube-clearance">{inspection ? `${formatMetric.format(inspection.clearance)} мм` : '—'}</dd>
+      <dt>Ближайшие участки</dt>
+      <dd>{inspection ? inspection.closest.map(sectionLabel).join(' и ') : '—'}</dd>
     </dl>
   </Dialog>;
 }

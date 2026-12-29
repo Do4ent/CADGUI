@@ -31,6 +31,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.tube-route-metrics {
+  grid-template-columns: minmax(0, 1fr) fit-content(55%);
+}
+
 .tube-dialog-message { margin: 0; }
 
 @media (max-width: 420px) {
