@@ -692,7 +692,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - FreeCAD 1.0.0, SheetMetal fdb37c35 and NetworkX 3.4.2 verified the STEP Z profile. [PR #171](https://github.com/Do4ent/CADGUI/pull/171) on test/z-profile-freecad-reference at 9da6ab1f9c64d7e877341a43c0feb53eb3fe1314. [CI 52484496656](https://github.com/Do4ent/CADGUI/actions/runs/52484496656). Packages 7/8, reuse 10/10.
 - Main CI 52484316117 passed after #170. PR #171 passed 119 check suites, production build and 345 browser tests. Squash merged as d16ee876db49f8fe230fa4d7a4be57d108b35bcc. [Main CI 52490617517](https://github.com/Do4ent/CADGUI/actions/runs/52490617517) started. P1-07 still open, packages 7/8 and reuse milestones 10/10.
+- Main CI 52490617517 passed after #171.
+
+## P1-07 · Planar tube clearance
+
+- [PR #172](https://github.com/Do4ent/CADGUI/pull/172) on feat/route-clearance at 277e01bcb4df9bcd385615b6ab994c3c534bd868 from d16ee876db49f8fe230fa4d7a4be57d108b35bcc. UI 4318879, QA 40eb97e. [CI 52568949883](https://github.com/Do4ent/CADGUI/actions/runs/52568949883). Both focused Chromium tests passed against the local production build after a development server timeout on import. Packages 7/8 and reuse 10/10.
 
 ## Resume
 
-Run git fetch origin main and verify post-merge checks for #171. Next candidate is a planar tube route preview with clearance diagnostics for nonadjacent segments.
+Run git fetch origin feat/route-clearance and verify #172 checks and base before merging.
