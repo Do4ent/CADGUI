@@ -31,3 +31,8 @@ The drawing exporter uses [DXF Writer](https://github.com/dxfjs/writer) (`@tarik
 ## Workspace storage
 
 [idb 8.0.4](https://github.com/jakearchibald/idb) provides the IndexedDB promise API. [ISC license](public/licenses/idb.txt). Tests use fake-indexeddb 6.2.9 (Apache-2.0) as a development dependency.
+
+## Planar tube clearance
+
+- @flatten-js/core 1.7.2 ([MIT](public/licenses/flatten-core.txt)) for planar circular arcs, polygons and intersections.
+- @flatten-js/interval-tree 2.1.1 ([MIT](public/licenses/flatten-interval-tree.txt)) for the geometry library's spatial index.

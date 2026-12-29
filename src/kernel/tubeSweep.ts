@@ -63,11 +63,18 @@ export function planarTubeMetrics(p: PlanarTubeRoute) {
   return {cutLength, volume: Math.PI * p.wall * (p.diameter - p.wall) * cutLength};
 }
 
-function sweepRoute(k: OcctKernel, p: PlanarTubeRoute): ShapeHandle {
-  const start = {x: 0, y: 0, z: 0};
-  let point = {x: p.inlet, y: 0, z: 0};
+type XY = {x:number; y:number};
+export type RouteSegment = {
+  start: XY;
+  end: XY;
+  arc?: {center: XY; radius: number; sweep: number; arcStart: number};
+};
+
+/** The same ordered tangency points drive OCCT, clearance and the SVG view. */
+export function routeSegments(p: PlanarTubeRoute): RouteSegment[] {
+  let point = {x:p.inlet, y:0};
   let heading = 0;
-  const edges = [k.makeLineEdge(start, point)];
+  const segments: RouteSegment[] = [{start:{x:0,y:0}, end:point}];
 
   for (const {radius, angle, straight} of p.bends) {
     const sweep = angle * radiansPerDegree;
@@ -75,29 +82,33 @@ function sweepRoute(k: OcctKernel, p: PlanarTubeRoute): ShapeHandle {
     const center = {
       x: point.x - sign * radius * Math.sin(heading),
       y: point.y + sign * radius * Math.cos(heading),
-      z: 0,
     };
     // OCCT builds an increasing +Z arc. The wire connects a right bend
     // through its geometric end first and reverses the edge orientation.
     const lower = heading - sign * Math.PI / 2 + Math.min(0, sweep);
     const arcStart = (lower % turn + turn) % turn;
-    edges.push(k.makeCircleArc(center, {x: 0, y: 0, z: 1}, radius, arcStart, arcStart + Math.abs(sweep)));
+
 
     heading += sweep;
     const bendEnd = {
       x: center.x + sign * radius * Math.sin(heading),
       y: center.y - sign * radius * Math.cos(heading),
-      z: 0,
     };
+    segments.push({start:point, end:bendEnd, arc:{center, radius, sweep, arcStart}});
     point = {
       x: bendEnd.x + straight * Math.cos(heading),
       y: bendEnd.y + straight * Math.sin(heading),
-      z: 0,
     };
-    edges.push(k.makeLineEdge(bendEnd, point));
+    segments.push({start:bendEnd, end:point});
   }
+  return segments;
+}
 
-  return sweepAnnulus(k, start, k.makeWire(edges), p.diameter, p.wall);
+function sweepRoute(k: OcctKernel, p: PlanarTubeRoute): ShapeHandle {
+  const edges = routeSegments(p).map(({start,end,arc}) => arc
+    ? k.makeCircleArc({...arc.center,z:0}, {x:0,y:0,z:1}, arc.radius, arc.arcStart, arc.arcStart + Math.abs(arc.sweep))
+    : k.makeLineEdge({...start,z:0},{...end,z:0}));
+  return sweepAnnulus(k, {x:0,y:0,z:0}, k.makeWire(edges), p.diameter, p.wall);
 }
 
 /** Sweep a hollow circular section from +X along the signed route in XY. */
