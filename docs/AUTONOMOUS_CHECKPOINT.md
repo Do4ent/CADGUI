@@ -698,7 +698,12 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 
 - [PR #172](https://github.com/Do4ent/CADGUI/pull/172) on feat/route-clearance at 277e01bcb4df9bcd385615b6ab994c3c534bd868 from d16ee876db49f8fe230fa4d7a4be57d108b35bcc. UI 4318879, QA 40eb97e. [CI 52568949883](https://github.com/Do4ent/CADGUI/actions/runs/52568949883). Both focused Chromium tests passed against the local production build after a development server timeout on import. Packages 7/8 and reuse 10/10.
 - PR #172 passed local and hosted 120 check suites, production build and 346 hosted Chromium tests. Squash merged as 3d3ab514767a3b5573fce3fe12090a443c345217. [Main CI 52574611540](https://github.com/Do4ent/CADGUI/actions/runs/52574611540) started. P1-07 still open, packages 7/8 and reuse milestones 10/10.
+- Main CI 52574611540 passed after #172.
+
+## P1-07 · Minimum planar tube clearance
+
+- [PR #173](https://github.com/Do4ent/CADGUI/pull/173) on feat/min-tube-gap at 7ce7ec1a47527a31167802965065a0ffc5b14fee from 3d3ab514767a3b5573fce3fe12090a443c345217. UI 1e9b6fa and QA 75d1ee5 integrated. Focused geometry and document tests passed. [CI 52607385339](https://github.com/Do4ent/CADGUI/actions/runs/52607385339). Packages 7/8 and reuse 10/10.
 
 ## Resume
 
-Run git fetch origin main and verify post-merge checks for #172. Next candidate is an adjustable minimum clearance between nonadjacent runs with a measured gap readout.
+Run git fetch origin feat/min-tube-gap and verify #173 checks and base before merging.
