@@ -63,3 +63,12 @@ The existing OCCT validity and volume checks still run. A saved route
 that fails the new worker check cannot be verified on import. During
 recovery the application keeps the saved geometry and detaches unverified
 parameters using the existing recovery flow.
+
+### Clearance dimension
+
+A positive gap displays the shortest connecting segment with end ticks
+in the preview. The endpoints and numeric readout come from the same
+analytic distance calculation. The line remains visible below a positive
+minimum so that the operator can locate the narrow gap. At contact or
+overlap the conflicting sections are highlighted without a dimension.
+No drawing entity or extra document field is created.

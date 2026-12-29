@@ -106,13 +106,15 @@ export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
   const {parameters, metrics, error: validationError} = readRoute(dimensions, bends);
   const inspection = parameters && inspectRoute(parameters);
   const conflict = inspection?.conflict;
+  const clearanceLabel = inspection ? `${formatMetric.format(inspection.clearance)} мм` : undefined;
   const canConfirm = !busy && parameters && !conflict;
 
   return <Dialog open title={initial ? 'Редактировать маршрут трубы' : 'Создать маршрут трубы'}
     onCancel={onCancel} confirmDisabled={!canConfirm}
     confirmLabel={initial ? 'Сохранить' : 'Создать'}
     onConfirm={() => { if (canConfirm) onConfirm(parameters); }}>
-    {parameters && inspection && <TubeRoutePreview diameter={parameters.diameter} {...inspection} />}
+    {parameters && inspection && <TubeRoutePreview diameter={parameters.diameter} {...inspection}
+      clearanceLabel={clearanceLabel} />}
     {inspection && conflict && <p className="bc-parameter-error tube-dialog-message" role="alert">
       {inspection.clearance === 0 ? 'Самопересечение маршрута' : 'Недостаточный зазор'}: {sectionLabel(conflict[0])} и {sectionLabel(conflict[1])}.
     </p>}
@@ -144,7 +146,7 @@ export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
       <dt>Объём материала</dt>
       <dd>{metrics ? `${formatMetric.format(metrics.volume)} мм³` : '—'}</dd>
       <dt>Фактический зазор</dt>
-      <dd data-testid="tube-clearance">{inspection ? `${formatMetric.format(inspection.clearance)} мм` : '—'}</dd>
+      <dd data-testid="tube-clearance">{clearanceLabel ?? '—'}</dd>
       <dt>Ближайшие участки</dt>
       <dd>{inspection ? inspection.closest.map(sectionLabel).join(' и ') : '—'}</dd>
     </dl>

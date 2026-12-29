@@ -34,6 +34,26 @@ def assert_route_metrics(page, length):
     assert result['volume'] == pytest.approx(math.pi * 36 * length, rel=1e-6)
 
 
+def assert_clearance_dimension(preview, diameter, direction):
+    line = preview.locator('line[data-testid="tube-clearance-line"]')
+    label = preview.locator('text[data-testid="tube-clearance-label"]')
+    # A vertical SVG line can have a zero-width bounding box even with a visible stroke.
+    expect(preview).to_be_visible()
+    expect(line).to_have_count(1)
+    expect(line).to_have_css('visibility', 'visible')
+    assert line.evaluate('line => getComputedStyle(line).stroke') != 'none'
+    expect(label).to_be_visible()
+    expect(label).to_have_text(f'{80 - diameter} мм')
+
+    x1, y1, x2, y2 = (float(line.get_attribute(name)) for name in ('x1', 'y1', 'x2', 'y2'))
+    half_diameter = diameter / 2
+    expected_y = sorted((-direction * half_diameter, -direction * (80 - half_diameter)))
+    assert sorted((y1, y2)) == pytest.approx(expected_y)
+    assert x1 == pytest.approx(x2)
+    # Either endpoint order and any position along the overlapping runs are valid.
+    assert 20 - 1e-6 <= x1 <= 60 + 1e-6
+
+
 def test_tube_route_create_edit_undo_redo_reopen(page, tmp_path):
     prepare(page)
     dialog = route_dialog(page)
@@ -118,6 +138,8 @@ def test_tube_route_preview_rejects_self_intersection_and_recovers(page):
 
     angle.fill('0')
     expect(preview).to_have_count(0)
+    expect(dialog.get_by_test_id('tube-clearance-line')).to_have_count(0)
+    expect(dialog.get_by_test_id('tube-clearance-label')).to_have_count(0)
     expect(confirm).to_be_disabled()
     angle.fill('90')
     expect(preview).to_be_visible()
@@ -131,6 +153,9 @@ def test_tube_route_preview_rejects_self_intersection_and_recovers(page):
     expect(conflict_warning).to_be_visible()
     expect(conflict_warning).to_contain_text('4')
     expect(highlighted).to_have_count(2)
+    expect(dialog.get_by_test_id('tube-clearance')).to_have_text('0 мм')
+    expect(dialog.get_by_test_id('tube-clearance-line')).to_have_count(0)
+    expect(dialog.get_by_test_id('tube-clearance-label')).to_have_count(0)
     expect(confirm).to_be_disabled()
     expect(rows(page)).to_have_count(0)
 
@@ -148,23 +173,37 @@ def test_tube_route_preview_rejects_self_intersection_and_recovers(page):
 def test_tube_route_minimum_clearance_create_reopen_and_clear(page, tmp_path):
     prepare(page)
     dialog = route_dialog(page)
-    bend(dialog, 1).get_by_label('Угол гиба', exact=True).fill('180')
+    angle = bend(dialog, 1).get_by_label('Угол гиба', exact=True)
+    diameter = dialog.get_by_label('Наружный диаметр', exact=True)
     minimum = dialog.get_by_label('Минимальный зазор', exact=True)
     actual = dialog.get_by_test_id('tube-clearance')
+    preview = dialog.get_by_role('img', name='Предпросмотр маршрута трубы', exact=True)
     warning = dialog.get_by_text('Недостаточный зазор', exact=False)
     confirm = dialog.get_by_role('button', name='Создать', exact=True)
 
     # The parallel legs are 80 mm apart on center with a 20 mm outside diameter.
+    angle.fill('180')
     expect(actual).to_contain_text('60')
     expect(actual).to_contain_text('мм')
+    assert_clearance_dimension(preview, diameter=20, direction=1)
+    angle.fill('-180')
+    assert_clearance_dimension(preview, diameter=20, direction=-1)
+    diameter.fill('30')
+    expect(actual).to_have_text('50 мм')
+    assert_clearance_dimension(preview, diameter=30, direction=-1)
+
+    diameter.fill('20')
+    angle.fill('180')
     minimum.fill('60,1')
     expect(warning).to_be_visible()
+    assert_clearance_dimension(preview, diameter=20, direction=1)
     expect(confirm).to_be_disabled()
     expect(rows(page)).to_have_count(0)
 
     minimum.fill('60')
     expect(warning).to_have_count(0)
     expect(confirm).to_be_enabled()
+    assert_clearance_dimension(preview, diameter=20, direction=1)
     apply_tube(dialog)
     expect(rows(page)).to_have_count(1)
     saved = save_document(page, tmp_path, 'route-with-minimum-clearance.json')
