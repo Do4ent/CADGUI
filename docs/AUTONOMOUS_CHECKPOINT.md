@@ -709,7 +709,9 @@ Updated 2026-11-22. Verify branches, commits, and CI before resuming.
 ## P1-07 · Tube clearance dimension and command plan
 
 - [PR #174](https://github.com/Do4ent/CADGUI/pull/174) on feat/tube-gap-dimension at 82f5a7caaca7c3ea4cfff5f94fd61c3827b254e2 from 15b0948dfb23b2f71cecfcdec2d83385c7d09404. UI 4f1bdb4 and QA c5cccfc integrated. Geometry tests passed. [CI 52619536206](https://github.com/Do4ent/CADGUI/actions/runs/52619536206). Packages 7/8 and reuse 10/10.
+- Local 120 suites, production build and all three focused Chromium cases passed for #174.
+- [PR #175](https://github.com/Do4ent/CADGUI/pull/175) at 975a00cf310a5115dc2c450bbcef6f10e7fb903f on docs/solidworks-command-register contains a verified workbook and comparison of 71 names across the 43 SOLIDWORKS Design toolbar sections. The two documentation files are independent of the #174 changes.
 
 ## Resume
 
-Run git fetch origin feat/tube-gap-dimension and verify #174 checks and base before merging.
+Check CI for #174 and #175. Verify the tested heads and base before merging. Resume with git fetch origin main feat/tube-gap-dimension docs/solidworks-command-register.
