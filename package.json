@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@dagrejs/graphlib": "4.1.0",
+    "@flatten-js/core": "1.7.2",
     "@noble/hashes": "1.8.0",
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.17.10",

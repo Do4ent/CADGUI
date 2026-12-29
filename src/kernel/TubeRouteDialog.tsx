@@ -1,6 +1,8 @@
 import {useRef, useState} from 'react';
 import {Dialog, ParameterField, validateNumber} from '../components/dialog/index';
 import {planarTubeMetrics, type PlanarTubeRoute} from './tubeSweep';
+import {inspectRoute} from './tubeRouteGeometry';
+import {TubeRoutePreview} from './TubeRoutePreview';
 import './tubeDialog.css';
 
 type Bend = PlanarTubeRoute['bends'][number];
@@ -77,6 +79,11 @@ function readRoute(dimensions: Draft<RouteDimensions>, bends: DraftBend[]) {
   }
 }
 
+function sectionLabel(index: number) {
+  if (index === 0) return 'входной участок';
+  return index % 2 ? `гиб ${(index + 1) / 2}` : `прямой участок после гиба ${index / 2}`;
+}
+
 export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
   initial?: PlanarTubeRoute;
   onCancel: () => void;
@@ -91,11 +98,18 @@ export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
   const [bends, setBends] = useState(() => route.bends.map(draftBend));
   const nextBendId = useRef(route.bends.length);
   const {parameters, metrics, error: validationError} = readRoute(dimensions, bends);
+  const inspection = parameters && inspectRoute(parameters);
+  const conflict = inspection?.conflict;
+  const canConfirm = !busy && parameters && !conflict;
 
   return <Dialog open title={initial ? 'Редактировать маршрут трубы' : 'Создать маршрут трубы'}
-    onCancel={onCancel} confirmDisabled={busy || !parameters}
+    onCancel={onCancel} confirmDisabled={!canConfirm}
     confirmLabel={initial ? 'Сохранить' : 'Создать'}
-    onConfirm={() => { if (!busy && parameters) onConfirm(parameters); }}>
+    onConfirm={() => { if (canConfirm) onConfirm(parameters); }}>
+    {parameters && inspection && <TubeRoutePreview diameter={parameters.diameter} {...inspection} />}
+    {conflict && <p className="bc-parameter-error tube-dialog-message" role="alert">
+      Самопересечение маршрута: {sectionLabel(conflict[0])} и {sectionLabel(conflict[1])}.
+    </p>}
     <fieldset className="tube-dialog-fields" disabled={busy} aria-label="Параметры маршрута трубы">
       <RouteFields fields={routeFields} values={dimensions}
         onChange={(key, value) => setDimensions(previous => ({...previous, [key]: value}))} />

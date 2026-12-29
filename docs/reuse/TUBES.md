@@ -21,8 +21,28 @@ a nonempty array of bends. Each bend has a centerline radius, a signed angle
 in degrees and a straight length after the bend. The path starts along +X
 in XY. Positive angles turn left. Sum every straight and the absolute arc
 lengths for stock length. The annular section follows the tangent wire.
-OCCT validity and volume checks do not prove global clearance between
-nonadjacent segments. Keep routes clear of self-contact. In **Точная геометрия**, choose **Создать маршрут трубы** to add or
+In **Точная геометрия**, choose **Создать маршрут трубы** to add or
 remove bends and inspect the cut length and volume. Select the body and
 choose **Редактировать маршрут трубы** to update it in place. Schema 48
 stores the ordered bends as tubeRoute and verifies the BREP on reopen.
+
+### Preview and self-contact
+
+The preview shares XY tangent points and signed circular arcs with the
+OCCT sweep. The SVG displays the actual outside diameter at drawing scale.
+A highlighted pair identifies the first contact in route order. Adjust a
+length, radius or angle, or remove a bend, to clear the conflict.
+
+Both the dialog and the kernel worker check contact before building the
+solid. For each straight run the outer footprint is a rectangle with flat
+ends. For each bend it is an annular sector. Neighboring footprints share
+a cap by design. For all other pairs, bounding boxes filter candidates,
+then @flatten-js/core tests line and arc intersections and containment.
+This includes tangency at the outside diameter. No arc tessellation is
+needed. The check applies to a single planar route and does not measure
+clearance to other bodies or enforce a manufacturing margin.
+
+The existing OCCT validity and volume checks still run. A saved route
+that fails the new worker check cannot be verified on import. During
+recovery the application keeps the saved geometry and detaches unverified
+parameters using the existing recovery flow.

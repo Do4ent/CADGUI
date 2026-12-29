@@ -38,3 +38,17 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.tube-route-preview {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 128px;
+  border: 1px solid var(--line, #8994a3);
+  background: var(--bg, #f4f6f8);
+  stroke: var(--accent, #2778c9);
+}
+
+.tube-route-preview [data-conflict="true"] {
+  stroke: var(--dialog-error, #d52e39);
+}
