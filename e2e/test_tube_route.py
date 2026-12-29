@@ -169,6 +169,7 @@ def test_tube_route_minimum_clearance_create_reopen_and_clear(page, tmp_path):
     expect(rows(page)).to_have_count(1)
     saved = save_document(page, tmp_path, 'route-with-minimum-clearance.json')
     body, = tube_bodies(saved)
+    assert saved['schemaVersion'] == 49
     assert body['tubeRoute']['minClearance'] == 60
 
     page.get_by_label('Импорт документа JSON', exact=True).set_input_files({
@@ -183,7 +184,10 @@ def test_tube_route_minimum_clearance_create_reopen_and_clear(page, tmp_path):
     minimum.fill('0')
     apply_tube(dialog, edit=True)
 
-    cleared, = tube_bodies(save_document(page, tmp_path, 'route-without-minimum-clearance.json'))
+    reset = save_document(page, tmp_path, 'route-without-minimum-clearance.json')
+    assert reset['schemaVersion'] == 48
+    cleared, = tube_bodies(reset)
+    assert cleared['brep'] == body['brep']
     assert cleared['id'] == body['id']
     assert cleared['tubeRoute'] == {
         key: value for key, value in body['tubeRoute'].items() if key != 'minClearance'
