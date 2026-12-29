@@ -1,4 +1,6 @@
-# Single-bend reference measurements
+# Sheet metal reference measurements
+
+## Single bend
 
 BendCore builds a constant-width solid with two straight lengths measured to
 their tangent points. The inner radius is positive. The turn is 1–180 degrees.
@@ -31,6 +33,7 @@ The four cases share a 50 mm width, 2 mm thickness, 4 mm inner radius
 and 60 and 40 mm tangent lengths. The 90° case at K = 0.4 yields a
 107.539822 mm blank with the bend line 63.769911 mm from the inlet.
 The DXF has a closed CUT polyline and a BEND line in millimeters.
+
 ## Two-bend Z-profile
 
 The kernel request `sheet-z` accepts the same dimensions plus a positive
@@ -42,13 +45,15 @@ Changing K affects the blank only.
 For allowance A per bend, the blank is inlet + web + outlet + 2A.
 The BEND lines are at inlet + A/2 and inlet + web + 3A/2. With the
 90° case above and a 30 mm web the expected length is 145.079645 mm,
-with marks at 63.769911 and 101.309734 mm. These are analytical predictions.
+with marks at 63.769911 and 101.309734 mm. FreeCAD 1.0.0 confirmed both positions and the blank dimensions.
 
 The export script also writes z90.step, z90.json and z90.dxf. The FreeCAD
 script checks both bend lines, width, length and volume and writes
-z90-measured.json alongside the STEP on success. Independent FreeCAD
-verification of this new case is pending. CI checks the OCCT solid, its
-cylinder axes, volume and the parsed DXF.
+z90-measured.json alongside the STEP on success. Compare the output with
+[z90-reference.json](z90-reference.json) using the tolerances above.
+The fixture comes from the STEP export at commit 0566143. CI compares
+the analytical volume, blank length and both bend centers with the
+measurements and independently checks the DXF outline and both BEND lines.
 
 In **Точная геометрия**, choose **Создать Z-профиль**. The preview
 shows both bend zones and their centerlines. Select the body to edit it

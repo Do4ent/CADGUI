@@ -13,13 +13,13 @@ const {zSheetMetrics} = require('./sheetZ');
 const {sheetDxf, zSheetDxf} = require('./sheetDxf');
 const DxfParser = require('dxf-parser');
 const sheet = defaultSheet();
+const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, `${a} vs ${b}`);
 for (const ref of require('../../tests/sheet-metal/reference.json')) {
   const params = {...sheet, angle:ref.angle, kFactor:ref.kFactor};
   const {volume, flatLength, bendCenter} = sheetMetrics(params);
   const {entities} = new DxfParser().parseSync(sheetDxf(params));
   const outline = entities.find(e => e.layer === 'CUT');
   const bend = entities.find(e => e.layer === 'BEND');
-  const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, `${a} vs ${b}`);
   near(volume, ref.volume);
   near(flatLength, ref.flatLength);
   near(bendCenter, ref.bendCenter);
@@ -35,7 +35,6 @@ for (const kFactor of [0, 0.4, 1]) {
   const z = {...sheet, web:30, kFactor};
   const metrics = zSheetMetrics(z);
   const allowance = (4 + 2*kFactor) * Math.PI / 2;
-  const near = (a,b) => assert.ok(Math.abs(a-b)<1e-6, `${a} vs ${b}`);
   near(metrics.flatLength, 130 + 2*allowance);
   near(metrics.volume, 100*(130 + 5*Math.PI));
   const {entities} = new DxfParser().parseSync(zSheetDxf(z));
@@ -45,6 +44,19 @@ for (const kFactor of [0, 0.4, 1]) {
   near(outline.vertices[2].y, 50);
   const marks = entities.filter(e => e.layer === 'BEND');
   assert.equal(marks.length, 2);
+  if (kFactor === 0.4) {
+    const ref = require('../../tests/sheet-metal/z90-reference.json');
+    near(metrics.volume, ref.volume);
+    near(metrics.flatLength, ref.flatLength);
+    near(outline.vertices[2].x, ref.flatLength);
+    near(outline.vertices[2].y, ref.width);
+    assert.equal(ref.bendCenters.length, marks.length);
+    ref.bendCenters.forEach((center,i) => {
+      near(metrics.bendCenters[i], center);
+      near(marks[i].vertices[0].x, center);
+      near(marks[i].vertices[1].x, center);
+    });
+  }
   [60 + allowance/2, 90 + 1.5*allowance].forEach((x,i) => {
     near(marks[i].vertices[0].x,x);
     near(marks[i].vertices[1].x,x);
