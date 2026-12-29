@@ -65,3 +65,27 @@ test('nearest sections can change and self-contact takes priority over an earlie
     assert.throws(()=>checkRouteClearance(closed),/Самопересечение/);
   }
 });
+
+test('dimension endpoints lie on the two outside boundaries in model coordinates',()=>{
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} vs ${b}`);
+  for(const sign of [-1,1]){
+    for (const [angles,straights,pair,coords] of [
+      [[90],[],[0,2],[60,10,90,40]],
+      [[90,-90],[],[1,3],[110,40,110,80]],
+      [[90,90,90,90],[40,40,15,10],[0,7],[20,10,20,15]],
+    ]) {
+      const p=route(angles.map(angle=>sign*angle),straights);
+      const measured=inspectRoute(p);
+      assert.deepEqual(measured.closest,pair);
+      const [a,b]=measured.clearanceLine;
+      [a.x,a.y*sign,b.x,b.y*sign].forEach((value,i)=>near(value,coords[i]));
+      near(Math.hypot(a.x-b.x,a.y-b.y),measured.clearance);
+      const limited=inspectRoute({...p,minClearance:measured.clearance+1});
+      assert.deepEqual(limited.conflict,pair);
+      assert.deepEqual(limited.clearanceLine,measured.clearanceLine);
+    }
+    const loop=route(Array(4).fill(sign*90));
+    assert.equal(inspectRoute(loop).clearanceLine,undefined);
+    assert.equal(inspectRoute(route(Array(4).fill(sign*90),[40,40,20,10])).clearanceLine,undefined);
+  }
+});

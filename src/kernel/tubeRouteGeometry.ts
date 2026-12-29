@@ -21,7 +21,15 @@ function footprint({start,end,arc}:RouteSegment, half:number):Polygon {
 }
 
 type Pair = [number,number];
-type RouteInspection = {segments:RouteSegment[]; clearance:number; closest:Pair; conflict?:Pair};
+type XY = {x:number; y:number};
+type RouteInspection = {
+  segments:RouteSegment[];
+  clearance:number;
+  closest:Pair;
+  conflict?:Pair;
+  /** Endpoints of the same shortest segment used for the measured gap, in model mm. */
+  clearanceLine?:[XY,XY];
+};
 
 // Use the geometry library's default millimeter tolerance at the inclusive limit.
 const gapTolerance = 1e-6;
@@ -31,6 +39,7 @@ export function inspectRoute(p:PlanarTubeRoute):RouteInspection {
   const shapes = segments.map(segment => footprint(segment,p.diameter/2));
   const bounds = shapes.map(shape => shape.box);
   let clearance = Infinity;
+  let nearest:Segment | undefined;
   // Every valid route has at least an inlet, a bend and an outlet.
   let closest:Pair = [0,2];
   for (let j=2;j<shapes.length;j++) {
@@ -45,16 +54,22 @@ export function inspectRoute(p:PlanarTubeRoute):RouteInspection {
       if (u.intersect(v) && (a.intersect(b).length || a.contains(b.vertices[0]) || b.contains(a.vertices[0]))) {
         return {segments,clearance:0,closest:[i,j],conflict:[i,j]};
       }
-      const [distance] = a.distanceTo(b);
+      const [distance,line] = a.distanceTo(b);
       if (!Number.isFinite(distance)) throw Error('Не удалось измерить зазор трубы');
-      if (distance < clearance) {
+      if (!nearest || distance === 0 || distance < clearance - Number.EPSILON * 32 * Math.max(1, clearance)) {
         closest=[i,j];
         clearance=distance;
+        nearest=line;
       }
     }
   }
   const violation = clearance===0 || clearance + gapTolerance < (p.minClearance ?? 0);
-  return {segments,clearance,closest,conflict:violation?closest:undefined};
+  const result:RouteInspection = {segments,clearance,closest,conflict:violation?closest:undefined};
+  if (nearest && clearance>0) {
+    const {start,end}=nearest;
+    result.clearanceLine=[{x:start.x,y:start.y},{x:end.x,y:end.y}];
+  }
+  return result;
 }
 
 export function checkRouteClearance(p:PlanarTubeRoute) {
