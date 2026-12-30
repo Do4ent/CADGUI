@@ -1,3 +1,4 @@
+import {surfaceShape,surfaceArea,validateSurface} from './surface';
 import {stripMetrics,stripSolid} from './sheetStrip';
 import {sheetMetrics,validateSheet} from './sheetParameters';
 import {zSheetMetrics,zSheetSolid} from './sheetZ';
@@ -408,6 +409,13 @@ export class ExactKernelBackend{
         !(Math.abs(k.getSurfaceArea(surface)-area)<=area*1e-6))throw Error('Не удалось проверить наружную поверхность перехода');
      return k.exportStep(surface,{unit:'mm',schema:'AP214'});
     }
+    case 'surface':shape=surfaceShape(k,validateSurface(request.parameters));break;
+    case 'inspect-surface':shape=this.read(request.brep);break;
+    case 'export-surface':{
+     const skin=this.read(request.brep);
+     if(!k.isValid(skin)||(!k.isShell(skin)&&!k.isFace(skin)))throw Error('Нужна корректная поверхность');
+     return k.exportStep(skin,{unit:'mm',schema:'AP214'});
+    }
     case 'sheet-strip':shape=stripSolid(k,request.parameters);break;
     case 'sheet-z':shape=zSheetSolid(k,request.parameters);break;
     case 'sheet-metal':shape=sheetSolid(k,validateSheet(request.parameters));break;
@@ -425,14 +433,19 @@ export class ExactKernelBackend{
     case 'body-boolean':{const a=this.read(request.a),b=this.read(request.b);if(!k.isValid(a)||!k.isValid(b)||!this.solidOnly(a)||!this.solidOnly(b))throw Error('Некорректные операнды');if(request.kind!=='cut'&&request.kind!=='common')throw Error('Неизвестная булева операция');const overlap=k.common(a,b),solids=k.getSubShapes(overlap,'solid');if(!solids.some(s=>k.isValid(s)&&Number.isFinite(k.getVolume(s))&&k.getVolume(s)>0))throw Error('Операнды не имеют общего объёмного материала; документ не изменён');shape=request.kind==='common'?overlap:k.cut(a,b);break;}
     case 'boolean':{const a=this.read(request.a),b=this.read(request.b);if(!k.isValid(a)||!k.isValid(b))throw Error('Некорректный источник булевой операции');this.solidOnly(a);this.solidOnly(b);if(!['fuse','cut','common'].includes(request.kind))throw Error('Неизвестная булева операция');shape=k[request.kind](a,b);break;}
     case 'inspect':shape=this.read(request.brep);break;
+    case 'import-surface':
     case 'import-step':{if(typeof request.text!=='string'||request.text.length>MAX_BREP_LENGTH||!/^\s*ISO-10303-21\s*;/i.test(request.text))throw Error('Нужен STEP-файл ISO-10303-21 размером до 10 МБ');shape=k.importStep(request.text);break;}
     case 'export-step':{shape=this.read(request.brep);if(!k.isValid(shape)||!this.solidOnly(shape))throw Error('Некорректная геометрия STEP');return k.exportStep(shape,{unit:'mm',schema:'AP214'});}
     default:throw Error('Неизвестная операция геометрического ядра');
    }
    if(k.isNull(shape)||!k.isValid(shape))throw Error('Ядро отклонило некорректное тело');
-   const solids=this.solidOnly(shape);if(!solids||solids>100)throw Error('Операция должна содержать от 1 до 100 объёмных тел');
-   const volume=k.getVolume(shape),area=k.getSurfaceArea(shape),bounds=k.getBoundingBox(shape,{precise:true,useTriangulation:false}),center=k.getCenterOfMass(shape);
-   if(!Number.isFinite(volume)||volume<=0||!Number.isFinite(area)||area<=0||!Object.values(bounds).every(v=>Number.isFinite(v)&&Math.abs(v)<=MAX_COORDINATE)||!Object.values(center).every(Number.isFinite))throw Error('Не удалось получить корректные свойства объёмной геометрии');
+   const surface=request.op==='surface'||request.op==='inspect-surface'||request.op==='import-surface';
+   if(surface&&!k.isShell(shape)&&!k.isFace(shape))throw Error('Ожидалась грань или оболочка');
+   const solids=surface?0:this.solidOnly(shape);if(!surface&&(!solids||solids>100))throw Error('Операция должна содержать от 1 до 100 объёмных тел');
+   const volume=surface?0:k.getVolume(shape),area=k.getSurfaceArea(shape),bounds=k.getBoundingBox(shape,{precise:true,useTriangulation:false}),center=surface?k.getSurfaceCenterOfMass(shape):k.getCenterOfMass(shape);
+   if(request.op==='surface'&&Math.abs(area-surfaceArea(request.parameters))>area*1e-5)
+    throw Error('Не удалось подтвердить площадь поверхности');
+   if(!Number.isFinite(volume)||(!surface&&volume<=0)||!Number.isFinite(area)||area<=0||!Object.values(bounds).every(v=>Number.isFinite(v)&&Math.abs(v)<=MAX_COORDINATE)||!Object.values(center).every(Number.isFinite))throw Error('Не удалось получить корректные свойства объёмной геометрии');
    if(request.op==='sheet-metal'||request.op==='sheet-z'||request.op==='sheet-strip'){
     const expected=request.op==='sheet-strip'?stripMetrics(request.parameters).volume:
       request.op==='sheet-z'?zSheetMetrics(request.parameters).volume:sheetMetrics(request.parameters).volume;
@@ -445,7 +458,7 @@ export class ExactKernelBackend{
    const native=k.toBREP(shape);brep(native);
    // Creation replies are cached under the emitted BREP. Read that snapshot
    // back before meshing so its native ordinals are the ones the catalog uses.
-   const renderShape=request.op==='inspect'?shape:this.read(native);
+   const renderShape=request.op==='inspect'||request.op==='inspect-surface'?shape:this.read(native);
    const mesh=k.meshShape(renderShape,{linearDeflection:.05,angularDeflection:.2,relative:false});
    if(!mesh.triangleCount||mesh.triangleCount>MAX_TRIANGLES||mesh.positions.length!==mesh.normals.length||mesh.positions.length%3||mesh.indices.length!==mesh.triangleCount*3||!mesh.positions.every(Number.isFinite)||!mesh.normals.every(Number.isFinite)||!mesh.indices.every(index=>index<mesh.positions.length/3))throw Error('Неподдерживаемая или слишком сложная сетка отображения');
    const groups=mesh.faceGroups??new Int32Array();

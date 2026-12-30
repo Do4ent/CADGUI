@@ -28,7 +28,7 @@ export class ExactSelectionRuntime {
   const reference=this.session.captureBody(body.id),record:CanonicalInspection={bodyId:body.id,sourceBrep:body.brep,bodyRevision:reference.bodyRevision,generation:++this.generation,status:'loading'};
   this.records.set(body.id,record);this.publish();
   const current=()=>!this.closed&&this.records.get(body.id)===record&&this.session.resolve(reference).status==='valid';
-  Promise.resolve().then(()=>{if(!current())throw Error('Инспекция отменена');return this.execute({op:'inspect',brep:record.sourceBrep})}).then(result=>{
+  Promise.resolve().then(()=>{if(!current())throw Error('Инспекция отменена');return this.execute({op:body.surface?'inspect-surface':'inspect',brep:record.sourceBrep})}).then(result=>{
    if(!current())return;if(typeof result==='string')throw Error('Ядро не вернуло сетку BREP');validateInspectionMesh(result);
    if(!this.session.bindInspection(body.id,record.sourceBrep,result))return;
    this.records.set(body.id,{...record,status:'ready',result});this.publish();

@@ -99,3 +99,30 @@ test('schema 50 owns the ordered bends and verifies the active strip shape',asyn
   delete body.sheetStrip;
   assert.equal(validateDocument(doc).schemaVersion,49);
 });
+
+test('schema 51 checks surface parameters, snapshot identity and ownership',async()=>{
+  const doc=sample();
+  const body=doc.exactModel.bodies[0];
+  const surface={kind:'loft',radius:8,endRadius:20,length:60,keep:75,extension:12};
+  body.surface=surface;
+  doc.schemaVersion=51;
+  assert.throws(()=>validateDocument(doc),/два типа/);
+  delete body.sheetZ;
+  assert.throws(()=>validateDocument({...doc,schemaVersion:50}),/51/);
+  const copy=parseDocument(serializeDocument(doc));
+  assert.deepEqual(copy,doc);
+  const saved=copy.exactModel.bodies[0];
+  await verifyParametricBodies({bodies:[saved]},async request=>{
+    assert.deepEqual(request,{op:'surface',parameters:surface});
+    return {brep:body.brep};
+  });
+  await assert.rejects(verifyParametricBodies({bodies:[saved]},async()=>({brep:'wrong'})),/поверхности.*BREP/);
+  surface.keep=0;
+  assert.throws(()=>validateDocument(doc));
+  assert.equal(saved.surface.keep,75);
+  body.surface='snapshot';
+  assert.deepEqual(parseDocument(serializeDocument(doc)),doc);
+  await verifyParametricBodies({bodies:[body]},async()=>assert.fail('snapshot has no recipe'));
+  delete body.surface;
+  assert.equal(validateDocument(doc).schemaVersion,48);
+});

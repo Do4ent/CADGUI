@@ -28,7 +28,7 @@ const isDirty=(tab:EditorTab)=>tab.saved!==fingerprint(tab.document);
 
 function needsFeatureRebuild({document}:EditorTab):boolean{
  const {cuts,suppressedFeatures}=document.sketchModel;
- if(document.exactModel.bodies.some(body=>body.tube||body.sheetMetal||body.sheetZ||body.sheetStrip||body.tubeRoute))return true;
+ if(document.exactModel.bodies.some(body=>body.tube||body.sheetMetal||body.sheetZ||body.sheetStrip||body.surface||body.tubeRoute))return true;
  if(terminalModifiers(document.sketchModel).length)return true;
  return cuts?.some(cut=>cut.targetCap!==undefined&&!suppressedFeatures?.some(record=>record.featureId===cut.id))??false;
 }
@@ -419,15 +419,16 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
     const detail=error instanceof Error?error.message:'Неизвестная ошибка геометрического ядра.';
     const hasTubes=workspace.tabs.some(tab=>tab.document.exactModel.bodies.some(body=>body.tube||body.tubeRoute));
     const hasSheets=workspace.tabs.some(tab=>tab.document.exactModel.bodies.some(body=>body.sheetMetal||body.sheetZ||body.sheetStrip));
-    const reason=hasTubes||hasSheets?'Не удалось проверить восстановленную геометрию.'+
-     (hasTubes?' Параметры труб отключены.':'')+(hasSheets?' Параметры листовых деталей отключены.':''):
+    const hasSurfaces=workspace.tabs.some(tab=>tab.document.exactModel.bodies.some(body=>body.surface));
+    const reason=hasTubes||hasSheets||hasSurfaces?'Не удалось проверить восстановленную геометрию.'+
+     (hasTubes?' Параметры труб отключены.':'')+(hasSurfaces?' Параметры поверхностей отключены.':'')+(hasSheets?' Параметры листовых деталей отключены.':''):
      'Не удалось перестроить вырезания с опорой на грань выдавливания.';
     const message=reason+' Доступны сохранённые снимки; исходные записи сохранены, автосохранение отключено. '+detail;
     // The failed batch can include bodies we never reached. Keep snapshots usable
     // without enabling parametric edits from any unverified recipe.
-    const tabs=hasTubes||hasSheets?workspace.tabs.map(tab=>{
+    const tabs=hasTubes||hasSheets||hasSurfaces?workspace.tabs.map(tab=>{
      const exactModel=tab.document.exactModel;
-     const bodies=exactModel.bodies.map(({tube,sheetMetal,tubeRoute,sheetZ,sheetStrip,...snapshot})=>snapshot);
+     const bodies=exactModel.bodies.map(({tube,sheetMetal,tubeRoute,sheetZ,sheetStrip,surface,...snapshot})=>surface?{...snapshot,surface:'snapshot' as const}:snapshot);
      return {...tab,document:{...tab.document,schemaVersion:sceneSchema({...exactModel,bodies}),exactModel:{...exactModel,bodies}}};
     }):workspace.tabs;
     setWorkspace(current=>current===workspace?{...current,tabs,recoveryPending:false,recoveryCanResume:false,recoveryError:message}:current);
