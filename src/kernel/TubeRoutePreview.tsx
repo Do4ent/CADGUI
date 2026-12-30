@@ -49,12 +49,14 @@ function segmentCommand({end, arc}: RouteSegment) {
   return `A ${arc.radius} ${arc.radius} 0 ${Number(Math.abs(arc.sweep) > Math.PI)} ${Number(arc.sweep < 0)} ${end.x} ${-end.y}`;
 }
 
-export function TubeRoutePreview({segments, diameter, conflict, clearanceLine, clearanceLabel}: {
+export function TubeRoutePreview({segments, diameter, conflict, clearanceLine, clearanceLabel, selected, onSelectClosest}: {
   segments: RouteSegment[];
   diameter: number;
   conflict?: [number, number];
   clearanceLine?: [Point, Point];
   clearanceLabel?: string;
+  selected?: [number, number];
+  onSelectClosest?: () => void;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({width: 300, height: 126});
@@ -89,17 +91,24 @@ export function TubeRoutePreview({segments, diameter, conflict, clearanceLine, c
           d={`M ${segment.start.x} ${-segment.start.y} ${segmentCommand(segment)}`} />;
       })}
     </g>
+    {selected?.map(index => {
+      const segment = segments[index];
+      return <path key={index} data-selected="true" vectorEffect="non-scaling-stroke"
+        d={`M ${segment.start.x} ${-segment.start.y} ${segmentCommand(segment)}`} />;
+    })}
     {clearanceLine && clearanceLabel && <ClearanceDimension endpoints={clearanceLine} label={clearanceLabel}
-      x={x + width / 2} y={viewY + viewHeight - 7 * unitsPerPixel} scale={unitsPerPixel} />}
+      x={x + width / 2} y={viewY + viewHeight - 7 * unitsPerPixel} scale={unitsPerPixel}
+      onSelect={onSelectClosest} />}
   </svg>;
 }
 
-function ClearanceDimension({endpoints, label, x, y, scale}: {
+function ClearanceDimension({endpoints, label, x, y, scale, onSelect}: {
   endpoints: [Point, Point];
   label: string;
   x: number;
   y: number;
   scale: number;
+  onSelect?: () => void;
 }) {
   const [first, second] = endpoints;
   const dx = second.x - first.x;
@@ -107,7 +116,10 @@ function ClearanceDimension({endpoints, label, x, y, scale}: {
   const tickScale = 3 * scale / Math.hypot(dx, dy);
   const tickX = dy * tickScale;
   const tickY = dx * tickScale;
-  return <g className="tube-clearance-dimension">
+  return <g className={onSelect ? 'tube-clearance-dimension tube-clearance-selectable' : 'tube-clearance-dimension'}
+    onClick={onSelect}>
+    {onSelect && <line className="tube-clearance-hit-area" x1={first.x} y1={-first.y}
+      x2={second.x} y2={-second.y} vectorEffect="non-scaling-stroke" />}
     <line data-testid="tube-clearance-line" x1={first.x} y1={-first.y} x2={second.x} y2={-second.y}
       vectorEffect="non-scaling-stroke" />
     {endpoints.map((point, index) => <line key={index}

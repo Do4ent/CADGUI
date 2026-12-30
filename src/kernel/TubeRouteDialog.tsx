@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import {Dialog, ParameterField, validateNumber} from '../components/dialog/index';
 import {planarTubeMetrics, type PlanarTubeRoute} from './tubeSweep';
 import {inspectRoute} from './tubeRouteGeometry';
@@ -42,16 +42,22 @@ function parseDimension(text: string, key?: string) {
   return {value, error};
 }
 
-function RouteFields<Key extends string>({fields, values, onChange}: {
+function RouteFields<Key extends string>({fields, values, onChange, sections, selected}: {
+  sections: Partial<Record<Key, number>>;
+  selected?: number[];
   fields: Record<Key, Field>;
   values: Record<Key, string>;
   onChange: (key: Key, value: string) => void;
 }) {
   return (Object.keys(fields) as Key[]).map(key => {
     const field = fields[key];
-    return <ParameterField key={key} {...field} unit={field.unit ?? 'мм'}
-      value={values[key]} error={parseDimension(values[key], key).error}
-      onChange={value => onChange(key, value)} />;
+    const section = sections[key];
+    return <div key={key} data-route-section={section}
+      className={section !== undefined && selected?.includes(section) ? 'tube-selected-field' : undefined}>
+      <ParameterField {...field} unit={field.unit ?? 'мм'}
+        value={values[key]} error={parseDimension(values[key], key).error}
+        onChange={value => onChange(key, value)} />
+    </div>;
   });
 }
 
@@ -103,8 +109,37 @@ export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
   }));
   const [bends, setBends] = useState(() => route.bends.map(draftBend));
   const nextBendId = useRef(route.bends.length);
+  const fieldsRef = useRef<HTMLFieldSetElement>(null);
+  const pendingFocus = useRef<number | null>(null);
+  const [showClosest, setShowClosest] = useState(false);
+  function focusSection(section: number) {
+    const input = fieldsRef.current?.querySelector<HTMLInputElement>(`[data-route-section="${section}"] input`);
+    input?.focus({preventScroll: true});
+    input?.scrollIntoView({block: 'nearest'});
+  }
+  useLayoutEffect(() => {
+    if (pendingFocus.current !== null) focusSection(pendingFocus.current);
+    pendingFocus.current = null;
+  }, [bends]);
+
+  function updateOrder(next: DraftBend[], target: number) {
+    setShowClosest(false);
+    pendingFocus.current = 2 * target + 1;
+    setBends(next);
+  }
+  function insertBend(index: number) {
+    const bend = draftBend({...firstBend, angle: -firstBend.angle}, nextBendId.current++);
+    updateOrder([...bends.slice(0, index), bend, ...bends.slice(index)], index);
+  }
+  function moveBend(index: number, offset: -1 | 1) {
+    const target = index + offset;
+    const next = [...bends];
+    [next[index], next[target]] = [next[target], next[index]];
+    updateOrder(next, target);
+  }
   const {parameters, metrics, error: validationError} = readRoute(dimensions, bends);
   const inspection = parameters && inspectRoute(parameters);
+  const selected = showClosest ? inspection?.closest : undefined;
   const conflict = inspection?.conflict;
   const clearanceLabel = inspection ? `${formatMetric.format(inspection.clearance)} мм` : undefined;
   const canConfirm = !busy && parameters && !conflict;
@@ -114,28 +149,45 @@ export function TubeRouteDialog({initial, onCancel, onConfirm, busy, error}: {
     confirmLabel={initial ? 'Сохранить' : 'Создать'}
     onConfirm={() => { if (canConfirm) onConfirm(parameters); }}>
     {parameters && inspection && <TubeRoutePreview diameter={parameters.diameter} {...inspection}
-      clearanceLabel={clearanceLabel} />}
+      clearanceLabel={clearanceLabel} selected={selected}
+      onSelectClosest={busy ? undefined : () => setShowClosest(true)} />}
+    {inspection && <div className="tube-route-actions">
+      <button type="button" disabled={busy} aria-pressed={showClosest}
+        onClick={() => setShowClosest(!showClosest)}>Выбрать ближайшие участки</button>
+      {selected?.map(section => <button key={section} type="button" disabled={busy}
+        onClick={() => focusSection(section)} title={sectionLabel(section)}>
+        {section === 0 ? 'Перейти к входному участку' : `Перейти к гибу ${Math.ceil(section / 2)}`}
+      </button>)}
+    </div>}
     {inspection && conflict && <p className="bc-parameter-error tube-dialog-message" role="alert">
       {inspection.clearance === 0 ? 'Самопересечение маршрута' : 'Недостаточный зазор'}: {sectionLabel(conflict[0])} и {sectionLabel(conflict[1])}.
     </p>}
-    <fieldset className="tube-dialog-fields" disabled={busy} aria-label="Параметры маршрута трубы">
-      <RouteFields fields={routeFields} values={dimensions}
+    <fieldset ref={fieldsRef} className="tube-dialog-fields" disabled={busy} onChange={() => setShowClosest(false)} aria-label="Параметры маршрута трубы">
+      <RouteFields fields={routeFields} sections={{inlet: 0}} selected={selected} values={dimensions}
         onChange={(key, value) => setDimensions(previous => ({...previous, [key]: value}))} />
       {bends.map(({id, values}, index) =>
         <fieldset key={id} className="tube-dialog-fields">
           <legend>Гиб {index + 1}</legend>
-          <RouteFields fields={bendFields} values={values} onChange={(key, value) =>
+          <RouteFields fields={bendFields} sections={{radius: 2 * index + 1, angle: 2 * index + 1, straight: 2 * index + 2}}
+            selected={selected} values={values} onChange={(key, value) =>
             setBends(previous => previous.map(bend => bend.id === id
               ? {...bend, values: {...bend.values, [key]: value}}
               : bend))} />
-          <button type="button" disabled={bends.length <= 1}
-            onClick={() => setBends(previous => previous.filter(bend => bend.id !== id))}>Удалить гиб</button>
+          <div className="tube-route-actions">
+            <button type="button" title="Вставить перед текущим гибом"
+              onClick={() => insertBend(index)}>Вставить гиб</button>
+            <button type="button" disabled={index === 0} aria-label="Переместить гиб вверх"
+              onClick={() => moveBend(index, -1)}>↑ Вверх</button>
+            <button type="button" disabled={index === bends.length - 1} aria-label="Переместить гиб вниз"
+              onClick={() => moveBend(index, 1)}>↓ Вниз</button>
+            <button type="button" disabled={bends.length <= 1}
+              onClick={() => updateOrder(bends.filter(bend => bend.id !== id), Math.min(index, bends.length - 2))}>
+              Удалить гиб
+            </button>
+          </div>
         </fieldset>
       )}
-      <button type="button" onClick={() => {
-        const bend = draftBend({...firstBend, angle: -firstBend.angle}, nextBendId.current++);
-        setBends(previous => [...previous, bend]);
-      }}>Добавить гиб</button>
+      <button type="button" onClick={() => insertBend(bends.length)}>Добавить гиб</button>
     </fieldset>
     {validationError && <p className="bc-parameter-error tube-dialog-message" role="alert">{validationError}</p>}
     {error && <p className="bc-parameter-error tube-dialog-message" role="alert">{error}</p>}
