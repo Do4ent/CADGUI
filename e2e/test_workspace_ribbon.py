@@ -53,7 +53,7 @@ def test_model_ribbon_gives_reasons_for_disabled_commands(page):
     expect(extrude).to_have_attribute('title', re.compile('Выберите эскиз'))
     hole = ribbon_action(model, 'hole')
     expect(hole).to_be_disabled()
-    expect(hole).to_have_attribute('title', re.compile('Отдельная команда отверстия недоступна'))
+    expect(hole).to_have_attribute('title', re.compile('Создайте прямоугольное выдавливание'))
 
 
 def test_assembly_context_ribbon_toggles_section(page):
