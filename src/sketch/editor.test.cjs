@@ -73,3 +73,26 @@ assert.ok(Math.abs(sketchLabelFontSize([0,0,100,50],600,260)-12*50/260)<1e-12);a
 // Shape presets keep existing source-linked holes; assignments belong to their separate editor.
 for(const preset of ['Прямоугольник','Окружность','Дуга','Смешанный контур']){h=mount({...free,holes:['inner']});tree=h.render();button(tree,preset).props.onClick();assert.deepEqual(h.current.holes,['inner']);}
 console.log('PASS sketch editor actual solver handlers, rejected drafts/cancel, constraint values, millimetre pointer snapping/capture, locked drag and frame-preserving reset');
+
+// A temporary pin probes local mobility without changing the accepted sketch.
+{
+ const {pointMobility}=require('./SketchEditor.tsx');
+ const {solveSketch}=require('./model.ts');
+ const base=createRectangleSketch('probe-test');
+ const free={...base,constraints:[]};
+ const fixed={id:'probe1',kind:'fixed',pointId:'p1',x:0,y:0};
+ for(const constraint of [
+   {id:'h',kind:'horizontal',a:'p1',b:'p2'},
+   {id:'d',kind:'distance',a:'p1',b:'p2',value:20},
+ ]){
+   const source={...free,constraints:[fixed,constraint]};
+   const snapshot=structuredClone(source);
+   const result=solveSketch(source);
+   assert.equal(pointMobility(source,result,'p1'),0);
+   assert.equal(pointMobility(source,result,'p2'),1);
+   assert.equal(pointMobility(source,result,'p4'),2);
+   assert.equal(pointMobility(source,result,'missing'),undefined);
+   assert.deepEqual(source,snapshot);
+ }
+ assert.equal(pointMobility(base,solveSketch(base),'p1'),0);
+}

@@ -96,6 +96,7 @@ def test_solver_diagnostics_for_incompatible_triangle_angle(page, tmp_path):
     expect(dof).to_have_count(0)
     show_dof.click()
     expect(dof).to_have_attribute('data-sketch-dof', '5')
+    expect(dialog.locator('[data-sketch-point-dof]')).to_have_attribute('data-sketch-point-dof', '2')
     show_dof.click()
     expect(dof).to_have_count(0)
 
