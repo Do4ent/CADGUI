@@ -196,6 +196,7 @@ export function ChainInspector({featureId, state, exact, disabled, revision, onC
         ? <p>Для обработки требуется одно однозначно определённое ребро.</p>
         : <div style={{display: 'flex', gap: 4, flexWrap: 'wrap'}}>
           {(['fillet','chamfer'] as const).map(kind => <button type="button" key={kind}
+            data-workspace-action={kind}
             disabled={disabled || !body}
             onClick={() => setCommand({kind, snapshot, revision, row: selectedChainRow})}>
             {kind === 'fillet' ? 'Скругление ребра' : 'Фаска ребра'}

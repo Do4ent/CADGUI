@@ -1,6 +1,6 @@
 # BendCore CAD Pro — staged implementation roadmap
 
-Seven of eight roadmap packages have passed acceptance for their documented scope (87.5%). All ten reuse milestones have passed (100%). P1-07 remains open. These counts track deliveries. The [Project Completion Specification](PROJECT_COMPLETION_SPEC.md) separately estimates product maturity by weighted capability and records its assessment date.
+All eight roadmap packages have passed acceptance for their documented scope (100%). All ten reuse milestones have passed (100%). These counts track deliveries. The [Project Completion Specification](PROJECT_COMPLETION_SPEC.md) separately estimates product maturity by weighted capability and records its assessment date.
 
 Status: started 2026-11-02. Scope: a CAD prototype with a bounded Open CASCADE WASM exact-solid backend, separate legacy display components, and linear/nonlinear sketch constraints with polyline, circle and sector extrusion. The mixed line/arc stage supports connected contours; the inner-contour stage adds up to eight source-linked holes within one outer boundary, without nested islands. Source-linked revolutions add signed local U/V axes and angles; dependent cuts rebuild from their fresh results. This is not a complete parametric CAD system.
 
@@ -62,8 +62,8 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Single-opening shells use OCCT intersection joins and a named start or end cap of an extrusion. Schema 33 records the cap role, thickness and offset direction. History supports editing, undo and removal. Rebuild resolves the opening again when the profile or signed depth changes. The result is terminal. Multiple openings and side-wall selection remain outside this command.
 - Schema 34 adds signed draft on one named outer polygon wall. The selected neutral cap fixes the cross-section. Positive angles remove material toward the opposite end. History supports angle and cap edits, undo and removal. Rebuild uses a fresh face catalog for both references and rejects invalid geometry before committing. The result is terminal.
 
-### P1-07 — Workspaces
-- [Workspace command plan](WORKSPACE_COMMAND_PLAN.md) lists the proposed sequence, existing entry points and acceptance checks.
+### P1-07 — Workspaces [VERIFIED FOR DOCUMENTED SCOPE]
+- [Workspace command plan](WORKSPACE_COMMAND_PLAN.md) records the nine stages and the Ribbon audit. Thirteen former demos open existing workflows. Four unavailable commands explain their limitations.
 - Schema 37 stores editable single-bend sheet parameters. [FreeCAD reference measurements](../tests/sheet-metal/README.md) cover four angles, ANSI K calibration, flat length and DXF bend placement. The kernel also builds an equal-angle two-bend Z-profile and exports its rectangular blank with two bend marks. The Z-profile dialog previews both marks and supports edits. FreeCAD verified the 90° Z-profile blank, both bend centers and formed volume. General unfolding remains open.
 - [Drawing review](reuse/DRAWING_REVIEW.md) refreshes local assembly views across sheets in one edit, lists unresolved references and checks DXF omissions and degradation in both output modes.
 - [Mechanism preview](reuse/MECHANISMS.md) supports bounded drag, numeric and keyboard input, two-drive closure with world pose checks, and one-step undo using existing mate records.

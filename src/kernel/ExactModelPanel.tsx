@@ -84,7 +84,8 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  const invalid=!!mode&&(!values.name?.trim()||values.name.length>200||!/^#[\da-f]{6}$/i.test(values.color||'')||(mode==='boolean'? !values.a||!values.b||values.a===values.b||!state.bodies.some(b=>b.id===values.a)||!state.bodies.some(b=>b.id===values.b):['x','y','z',...dimensions].some(k=>!validExactNumber(values[k]||'',dimensions.includes(k)))));
  const confirm=()=>{if(invalid||busy||!mode)return;const origin=['x','y','z'].map(k=>Number(values[k])) as Vec3;if(mode==='box')void run({op:'box',origin,size:['sx','sy','sz'].map(k=>Number(values[k])) as Vec3},true);else if(mode==='cylinder')void run({op:'cylinder',origin,radius:Number(values.radius),height:Number(values.height)},true);else void run({op:'boolean',kind:values.kind as 'fuse'|'cut'|'common',a:state.bodies.find(b=>b.id===values.a)!.brep,b:state.bodies.find(b=>b.id===values.b)!.brep},true);};
  const field=(key:string,label:string,size=false)=><ParameterField key={key} label={label} icon="length" value={values[key]||''} onChange={v=>put(key,v)} unit="мм" error={validExactNumber(values[key]||'',size)?undefined:size?'Размер от 0,00001 до 1000000 мм':'Координата от −1000000 до 1000000 мм'}/>;
- const button=(label:string,action:()=>void,disabled=false)=><button type="button" onClick={action} disabled={disabled||busy}><span aria-hidden="true"><TechnicalIcon kind="profile" size={16}/></span>{label}</button>;
+ const button=(label:string,action:()=>void,disabled=false,workspaceAction?:'loft'|'sweep'|'measure')=>
+  <button type="button" data-workspace-action={workspaceAction} onClick={action} disabled={disabled||busy}><span aria-hidden="true"><TechnicalIcon kind="profile" size={16}/></span>{label}</button>;
  const surface=body?.surface;
  const openSurface=(mode:Parameters<typeof SurfaceDialog>[0]['mode'])=>{
   setError('');
@@ -96,8 +97,8 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  const fileRef=useRef<HTMLInputElement>(null);
  return <section className="exact-panel" aria-label="Точная геометрия"><h3>Точная геометрия</h3><p>Open CASCADE · миллиметры (мм)</p><p>STEP: только геометрия; дерево сборки, цвета и семантические PMI не переносятся. Несколько тел импортируются как одно составное тело с сохранением размещений. Экспортируется выбранное тело.</p><div className="exact-actions">
  {button('Создать точный параллелепипед',()=>start('box'))}{button('Создать точный цилиндр',()=>start('cylinder'))}{button('Булева операция',()=>start('boolean'),solids.length<2)}
- {button('Поверхность по сечениям',()=>openSurface('loft'))}
- {button('Поверхность по траектории',()=>openSurface('sweep'))}
+ {button('Поверхность по сечениям',()=>openSurface('loft'),false,'loft')}
+ {button('Поверхность по траектории',()=>openSurface('sweep'),false,'sweep')}
  {surface&&surface!=='snapshot'&&<>
   {button('Редактировать поверхность',()=>openSurface('edit'))}
   {button('Обрезать поверхность',()=>openSurface('trim'))}
@@ -127,7 +128,10 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
   if(body.tube?.kind==='reducer')void run({op:'export-reducer-surface',parameters:body.tube});
  })}
  {button('Импорт поверхности STEP',()=>{surfaceImport.current=true;fileRef.current?.click();})}
- {button('Импорт STEP',()=>{surfaceImport.current=false;fileRef.current?.click();})}{button('Экспорт STEP',()=>body&&void run({op:surface?'export-surface':'export-step',brep:body.brep}),!body)}{button('Проверить тело',()=>body&&void run({op:surface?'inspect-surface':'inspect',brep:body.brep}),!body)}{button('Удалить тело',()=>{if(body){onChange(removeExactBodies(state,[body.id]));onSelect(null);setInspection(null);}},!body)}
+ {button('Импорт STEP',()=>{surfaceImport.current=false;fileRef.current?.click();})}
+ {button('Экспорт STEP',()=>body&&void run({op:surface?'export-surface':'export-step',brep:body.brep}),!body)}
+ {button('Проверить тело',()=>body&&void run({op:surface?'inspect-surface':'inspect',brep:body.brep}),!body,'measure')}
+ {button('Удалить тело',()=>{if(body){onChange(removeExactBodies(state,[body.id]));onSelect(null);setInspection(null);}},!body)}
  </div><input ref={fileRef} type="file" accept=".step,.stp" aria-label="Файл STEP" onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(!/\.(step|stp)$/i.test(file.name)||file.size===0||file.size>10_000_000){setError('Выберите непустой STEP-файл размером до 10 МБ');return;}const importSkin=surfaceImport.current,snapshot=current.current,readGeneration=generation.current;try{const text=await file.text();if(readGeneration!==generation.current||!alive.current||current.current.state!==snapshot.state||current.current.documentId!==snapshot.documentId||current.current.revision!==snapshot.revision)return;void run({op:importSkin?'import-surface':'import-step',text},true,file.name.slice(0,200),'#2378e8');}catch(e){setError(String(e));}}}/>
  {choice&&pendingChoice.current===choice&&<SplitFaceDialog {...choice.request}
   onChoose={index=>{pendingChoice.current=null;setChoice(null);choice.resolve(index);}}
