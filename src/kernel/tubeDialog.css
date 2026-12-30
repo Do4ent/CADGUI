@@ -86,3 +86,18 @@
   stroke: transparent;
   stroke-width: 14;
 }
+
+.tube-route-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: min(460px, 82vw);
+}
+
+.tube-route-actions [aria-pressed="true"],
+.tube-selected-field {
+  box-shadow: inset 3px 0 var(--accent, #2778c9);
+  background: color-mix(in srgb, var(--accent, #2778c9) 12%, transparent);
+}
+
+.tube-selected-field { padding-inline-start: 6px; }

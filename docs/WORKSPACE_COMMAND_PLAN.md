@@ -8,8 +8,8 @@ specific behavior in the last column.
 
 | Stage | Available baseline | Proposed commands or delivery | Acceptance check |
 | --- | --- | --- | --- |
-| 1 · Tube dimension | Создать маршрут трубы, Редактировать маршрут трубы, Минимальный зазор | Automatic gap dimension in the preview, included in this delivery | The line joins the two measured outer points, follows changes and disappears at contact. |
-| 2 · Route editing | Добавить гиб, Удалить гиб | Выбрать ближайшие участки, Перейти к гибу, Вставить гиб, Переместить гиб | Select the correct rows from the dimension. Insert and reorder bends without losing their individual parameters. |
+| 1 · Tube dimension | Создать маршрут трубы, Редактировать маршрут трубы, Минимальный зазор | Automatic gap dimension in the preview (delivered in #174) | The line joins the two measured outer points, follows changes and disappears at contact. |
+| 2 · Route editing (included in this delivery) | Добавить гиб, Удалить гиб | Выбрать ближайшие участки, Перейти к гибу, Вставить гиб, Переместить гиб | Select the correct rows from the dimension. Insert and reorder bends without losing their individual parameters. |
 | 3 · Sheet metal | Создать листовую деталь, Создать Z-профиль, Развёртка DXF | Добавить сгиб, Редактировать сгиб, Развернуть деталь, Свернуть деталь, Экспортировать линии сгиба в DXF | Extend the existing single and two-bend cases to an ordered sequence. Compare stock length and every bend line with independent reference parts. |
 | 4 · Surfaces | Экспорт наружной поверхности STEP for a reducer | Поверхность по сечениям, Поверхность по траектории, Обрезать поверхность, Сшить поверхности | Check boundaries, continuity, area and STEP round trips. Report open seams. |
 | 5 · Sketch diagnostics | Automatic explanations for supported contradictions | Найти конфликтующие ограничения, Показать степени свободы, Выделить зависимые элементы | Isolate coupled nonlinear failures. Check explanations against a nearby solvable control. |
