@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Dialog, ParameterField, validateNumber, type NumberRules} from '../components/dialog';
+import {Dialog, ParameterField, validateNumber, type NumberRules} from '../components/dialog/index';
 import type {TechnicalIconKind} from '../components/icons/TechnicalIcon';
 import {surfaceArea, validateSurface, type SurfaceParameters} from './surface';
 import './surfaceDialog.css';
