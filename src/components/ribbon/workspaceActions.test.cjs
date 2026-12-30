@@ -4,7 +4,7 @@ require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(
 ).outputText,file);
 const {workspaceReason}=require('./workspaceActions.ts');
 const guarded=['hole','sketch','extrude','fillet','chamfer','shell','loft','sweep','measure'];
-const missing=['pattern','mirror','dimension'];
+const missing=['mirror','dimension'];
 const immediate=['sheet','section','weld'];
 const empty=new Set(),ready=new Set(guarded);
 for(const id of guarded){
@@ -13,6 +13,8 @@ for(const id of guarded){
 }
 for(const id of [...missing,'unknown'])assert.ok(workspaceReason(id,ready,true),id);
 for(const id of immediate)assert.equal(workspaceReason(id,empty,false),undefined,id);
+assert.equal(workspaceReason('pattern',empty,false,'empty assembly'),'empty assembly');
+assert.equal(workspaceReason('pattern',empty,true,undefined),undefined);
 assert.ok(workspaceReason('draft',ready,false));
 assert.equal(workspaceReason('draft',empty,true),undefined);
 assert.ok(workspaceReason('surface',empty,true));

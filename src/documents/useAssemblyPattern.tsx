@@ -1,0 +1,54 @@
+import {useCallback,useEffect,useMemo,useState} from 'react';
+import {AssemblyPatternDialog} from './AssemblyPatternDialog';
+import {linearPattern,type PatternParams} from './assemblyPattern';
+import {resolveAssemblyHierarchy} from './assemblyHierarchy';
+import {materializeAssemblyPlacement} from './assemblyMates';
+import type {AssemblyInstance} from './assemblyInstances';
+import type {CadDocument} from './documentModel';
+
+interface PatternSession {
+ source:CadDocument;
+ ids:string[];
+ params:PatternParams|null;
+ error:string;
+}
+
+export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:boolean,
+ apply:(next:AssemblyInstance[])=>void){
+ const [session,setSession]=useState<PatternSession|null>(null);
+ const count=doc.assemblyInstances?.length??0;
+ const reason=blocked?'Завершите текущую команду сборки':
+  !count?'Добавьте вхождение детали в сборку':
+  count>=100?'Достигнут предел в 100 вхождений':undefined;
+ const active=inAssembly&&session?.source===doc&&!reason?session:null;
+ useEffect(()=>{if(!active)setSession(null);},[active]);
+ function open(){
+  if(reason)return;
+  // Stable IDs keep preview meshes mounted while the pitch or axis changes.
+  const ids=Array.from({length:100-count},()=>crypto.randomUUID());
+  setSession({source:doc,ids,params:null,error:''});
+ }
+ const preview=useCallback((params:PatternParams|null)=>{
+  setSession(current=>current?{...current,params,error:''}:null);
+ },[]);
+ const result=useMemo(()=>{
+  if(!active?.params)return null;
+  try{
+   const groups=doc.assemblyGroups??[],mates=doc.assemblyFixedMates??[];
+   const next=linearPattern(doc.assemblyInstances??[],groups,mates,active.params,active.ids);
+   const {world}=resolveAssemblyHierarchy(next,groups,mates);
+   const copies=next.slice(count).map(item=>item.parentId===undefined?item:
+    {...item,...materializeAssemblyPlacement(item.id,world.get(item.id)!)});
+   return {next,copies};
+  }catch(error){return {error:error instanceof Error?error.message:String(error)};}
+ },[active,count,doc]);
+ const cancel=()=>setSession(null);
+ const confirm=()=>{
+  if(!active||!result?.next)return;
+  try{apply(result.next);cancel();}
+  catch(error){setSession({...active,error:error instanceof Error?error.message:String(error)});}
+ };
+ return {open,reason,copies:result?.copies,dialog:active&&doc.assemblyInstances?
+  <AssemblyPatternDialog instances={doc.assemblyInstances} error={active.error||result?.error||''}
+   onPreview={preview} onConfirm={confirm} onCancel={cancel}/>:null};
+}

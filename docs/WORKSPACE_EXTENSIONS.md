@@ -8,7 +8,7 @@ packages and from any estimate of product maturity.
 | Step | Command | Scope and acceptance | Status |
 | --- | --- | --- | --- |
 | 1 | Отверстие | Blind circular hole on a terminal rectangular XY extrusion. Check both cap roles, signed depth, volume, placement, cancellation, history and reopen. | Implemented |
-| 2 | Массив | Linear pattern of assembly occurrences. Reuse shared source bodies and occurrence transforms. Validate count, step, axis and names. Verify atomic undo and reopen. | Planned |
+| 2 | Массив | Linear pattern of assembly occurrences. Reuse shared source bodies and occurrence transforms. Validate count, step, axis and names. Verify atomic undo and reopen. | Implemented |
 | 3 | Зеркало | Mirror a sketch profile about a selected axis in the sketch plane. Validate geometry, winding, references, constraints and double reflection. | Planned |
 | 4 | Размер | Launch sketch dimension editing from the Ribbon. Reuse the constraint solver and show conflicts before commit. Test edits, cancellation, undo and reopen. | Planned |
 
@@ -40,3 +40,38 @@ and multiple holes on an already cut body are outside this first delivery.
 - Run `pytest -q e2e/test_hole.py e2e/test_workspace_ribbon.py` against the
   preview server. The 10 × 8 × 4 mm fixture with a 2 mm diameter hole
   2 mm deep must have a volume of 320 − 2π mm³ before and after reopen.
+
+## Linear assembly pattern
+
+Choose Сборка → Массив or Линейный массив in the occurrence panel.
+Select an occurrence, a world axis, total count, signed step in millimeters
+and a name prefix. Count includes the seed. For example, count 3 with
+step −10 along Y adds two copies at −10 and −20 mm relative to the seed.
+
+The preview affects only the assembly viewport. Confirm to add all copies
+in one edit. Cancel or Escape discards the preview. Undo removes all copies.
+Each copy shares the exact source body and stays in the same parent group.
+It takes the resolved pose of the seed, including any mate-driven motion at
+creation. Copies have independent placement and no inherited mates.
+There is no persistent pattern feature or collision check.
+
+The document limit is 100 occurrences. Names start at suffix 2 and cannot
+reuse an existing occurrence or group name. The command checks the local
+and world placement bounds before committing.
+
+Run `node src/documents/assemblyPattern.test.cjs` and
+`pytest -q e2e/test_assembly_pattern.py` against the preview server.
+
+## Accepted follow-up work
+
+These improvements are tracked separately from the four Ribbon entries.
+
+- Add a combined hole editor for center, diameter, cap and depth. Recheck
+  wall clearance and thickness on rebuild. Test invalid edits and rollback.
+- Extend hole types to through holes, countersinks, counterbores and threads.
+  Verify cut volume and distinguish thread annotations from modeled geometry.
+- Measure production bundle and first-load costs. Split optional modules at
+  actual load boundaries and check cold start and first command latency.
+- Add a lightweight CI path for documentation and skill-only changes. Test
+  rename, deletion, mixed changes and missing diff data. Preserve full
+  verification for application, test, build and workflow changes.

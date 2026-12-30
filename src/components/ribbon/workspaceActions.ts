@@ -13,7 +13,6 @@ const prerequisites:Record<string,string>={
 };
 const unavailable:Record<string,string>={
  mirror:'Зеркальное копирование пока недоступно',
- pattern:'Массив элементов пока недоступен',
  dimension:'Задавайте размеры в редакторе эскиза',
 };
 export type DrawingAction='sheet'|'draft'|'weld';
@@ -23,7 +22,8 @@ export interface WorkspaceActions {
  sectionActive:boolean;
 }
 
-export function workspaceReason(id:string,enabled:ReadonlySet<string>,canProject:boolean){
+export function workspaceReason(id:string,enabled:ReadonlySet<string>,canProject:boolean,patternReason?:string){
+ if(id==='pattern')return patternReason;
  if(Object.hasOwn(unavailable,id))return unavailable[id];
  if(Object.hasOwn(prerequisites,id))return enabled.has(id)?undefined:prerequisites[id];
  if(id==='draft')return canProject?undefined:'Добавьте в сборку вхождение точного тела';
