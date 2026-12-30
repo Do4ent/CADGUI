@@ -7,6 +7,7 @@ import './drawing.css';
 
 export interface CommandDialogProps {
   command: DrawingCommand;
+  weldOnly?: boolean;
   document: DrawingDocument;
   selection: string[];
   context: DrawingContext;
@@ -26,7 +27,7 @@ const align:Option[] = [['left','Слева'],['center','По центру'],['r
 const axis:Option[] = [['x','Горизонтально X'],['y','Вертикально Y']];
 
 /** Explicit field schemas map directly to typed operation arguments, never arbitrary JSON. */
-export function commandDialogFields({command,document,selection,context}:Omit<CommandDialogProps,'onConfirm'|'onCancel'>, values:Values={}):Field[] {
+export function commandDialogFields({command,document,selection,context,weldOnly}:Omit<CommandDialogProps,'onConfirm'|'onCancel'>, values:Values={}):Field[] {
   const n=Number(command.id.slice(4));
   const sheet=document.sheets.find(s=>s.id===document.activeSheetId)??document.sheets[0];
   const entities=document.sheets.flatMap(s=>s.entities);
@@ -82,7 +83,11 @@ export function commandDialogFields({command,document,selection,context}:Omit<Co
     case 45:case 46:return [text('options.top',n===45?'Числитель':'Верхнее отклонение','1',true),text('options.bottom',n===45?'Знаменатель':'Нижнее отклонение','2',true),...(n===45?[choice('options.kind','Тип дроби',[['fraction','Горизонтальная'],['diagonal','Диагональная']])]:[])];
     case 47:return [text('options.prefix','Префикс'),text('options.suffix','Суффикс')];
     case 48:return [choice('value','Тип обозначения',[['gdt','Геометрический допуск'],['datum','База']]),text('text','Значение обозначения','0.1',true),choice('options.symbol','Символ допуска',[['⌖','⌖ Позиция'],['⏤','⏤ Прямолинейность'],['⏥','⏥ Плоскостность'],['○','○ Круглость'],['∥','∥ Параллельность'],['⟂','⟂ Перпендикулярность'],['∠','∠ Угол']]),...xy()];
-    case 49:return [choice('value','Тип обозначения',[['surface','Шероховатость'],['weld','Сварка']]),text('text','Значение обозначения','Ra 3.2',true),...xy()];
+    case 49:return [
+      ...(weldOnly?[]:[choice('value','Тип обозначения',[['surface','Шероховатость'],['weld','Сварка']])]),
+      text('text','Значение обозначения',weldOnly?'':'Ra 3.2',true),
+      ...xy(),
+    ];
     case 51:return [choice('value','Действие ветви',[['add','Добавить'],['remove','Удалить']]),...(values.value==='remove'?[choice('sourceId','Ветвь выноски',(selected?.leaders??[]).map((b,i)=>[b.id,`Ветвь ${i+1}`]))]:xy())];
     case 52:return [choice('value','Форма выноски',[['polyline','Ломаная'],['arc','Дуга']])];
     case 53:return [choice('value','Наконечник',[['closed','Закрытая стрелка'],['open','Открытая стрелка'],['dot','Точка'],['none','Нет']]),num('number','Размер стрелки',2,0),num('options.landing','Длина полки',5,0)];
@@ -136,8 +141,9 @@ export function CommandDialog(props:CommandDialogProps) {
   const {command,document,selection,context,onConfirm,onCancel}=props;
   const [values,setValues]=useState<Values>({});
   const id=useId();
-  const fields=commandDialogFields({command,document,selection,context},values);
   const n=Number(command.id.slice(4));
+  const weldOnly=n===49&&props.weldOnly;
+  const fields=commandDialogFields({command,document,selection,context,weldOnly},values);
   const get=(field:Field)=>values[field.key]??field.initial;
   const fieldErrors=fields.map(field=>{
     const raw=String(get(field));
@@ -159,6 +165,7 @@ export function CommandDialog(props:CommandDialogProps) {
   const confirm=()=>{
     if(errors.length)return;
     const input=buildDrawingCommandInput(fields,values);
+    if(weldOnly)input.value='weld';
     if(n===7)input.options={...input.options,tsv:true};
     if(n===34&&input.value==='create'&&document.styles[0])input.style={...structuredClone(document.styles[0]),...input.options,id:`style-${crypto.randomUUID()}`,name:input.text??'Новый стиль'} as TextStyle;
     onConfirm(input);
@@ -170,9 +177,9 @@ export function CommandDialog(props:CommandDialogProps) {
     if(key==='styleId'&&n===34){const style=document.styles.find(s=>s.id===value);if(style){next['options.fontFamily']=style.fontFamily;next['options.height']=String(style.height);next['options.bold']=style.bold;next['options.italic']=style.italic;}}
     return next;
   });
-  return <Dialog open title={command.label} onCancel={onCancel} onConfirm={confirm} confirmDisabled={Boolean(errors.length)}>
+  return <Dialog open title={weldOnly?'Обозначение сварного шва':command.label} onCancel={onCancel} onConfirm={confirm} confirmDisabled={Boolean(errors.length)}>
     <div className="drawing-text-editor" data-command-id={command.id}>
-      <p>{command.description}</p>
+      {!weldOnly&&<p>{command.description}</p>}
       <div className="drawing-editor-grid">{fields.map((field,index)=>{
         const fieldId=`${id}-${index}`,error=fieldErrors[index];
         const icon:DrawingTextIconKind=field.icon??(field.key.startsWith('field.')?'field':field.key.includes('style')||field.key.includes('font')?'font':field.key.includes('angle')?'rotation':field.key.includes('source')?'leader':field.key.includes('rows')||field.key.includes('columns')?'paragraph':field.type==='number'?'position':field.type==='color'?'color':'text');
