@@ -1,9 +1,11 @@
-"""Review regressions for imported geometry, semantic leaders and font mappings."""
+"""Review regressions for drawing links, DXF preflight and imported entities."""
 import json
 import pytest
 from playwright.sync_api import expect
 from test_regression import browser, page
 from test_drawing import workspace, sheet, entities, command_dialog, save_document
+from test_drawing_assembly_view import projected_extent
+from test_kernel import create_box, prepare
 
 
 def import_drawing(page, drawing):
@@ -111,3 +113,146 @@ def test_imported_rich_run_uses_explicit_font_fallback_in_actual_svg(page, tmp_p
     mapped = entities(page).last.locator('tspan').filter(has_text='Mapped').first
     expect(mapped).to_have_attribute('font-family', 'DejaVu Sans')
     expect(sheet(page)).to_contain_text('Mapped')
+
+
+def test_review_refreshes_linked_views_across_sheets_and_reports_exchange_losses(page, tmp_path):
+    prepare(page)
+    create_box(page, size=(2, 3, 4))
+    workspace(page)
+    page.locator('.drawing-toolbar').get_by_role('button', name='Опорная линия', exact=True).click()
+    source = save_document(page, tmp_path, 'review-source.json')
+    body = source['exactModel']['bodies'][0]
+    body['visible'] = False
+    source['assemblyInstances'] = [{
+        'id': 'review-box', 'name': 'Корпус', 'sourceBodyId': body['id'],
+        'position': [0, 0, 0], 'rotation': [0, 0, 0],
+    }]
+    original_sheet_id = source['drawing']['activeSheetId']
+    nonprinting_line = source['drawing']['sheets'][0]['entities'][0]
+    nonprinting_line['overrides']['printable'] = False
+    source_file = tmp_path / 'review-assembly.json'
+    source_file.write_text(json.dumps(source, ensure_ascii=False), encoding='utf-8')
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    tab_count = tabs.count()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(source_file))
+    expect(tabs).to_have_count(tab_count + 1, timeout=120000)
+    workspace(page)
+
+    def insert_view(orientation):
+        page.get_by_role('button', name='Вид сборки', exact=True).click()
+        dialog = page.get_by_role('dialog', name='Вид сборки', exact=True)
+        dialog.get_by_label('Проекция', exact=True).select_option(orientation)
+        dialog.get_by_label('Масштаб', exact=True).fill('2')
+        dialog.get_by_role('button', name='Вставить', exact=True).click()
+        expect(sheet(page).locator(f'[data-assembly-view="{orientation}"]')).to_have_count(1, timeout=120000)
+
+    def read_drawing(name):
+        drawing = save_document(page, tmp_path, name)['drawing']
+        views = {
+            entity['assemblyView']['orientation']: entity
+            for drawing_sheet in drawing['sheets']
+            for entity in drawing_sheet['entities']
+            if entity.get('assemblyView')
+        }
+        return drawing, views
+
+    insert_view('front')
+    _, front_only = read_drawing('review-front.json')
+    front = front_only['front']
+    page.get_by_role('button', name='Размер ребра сборки', exact=True).click()
+
+    def click_paper(x, y):
+        client = sheet(page).evaluate(
+            '(svg,[x,y]) => {const p = new DOMPoint(x,y).matrixTransform(svg.getScreenCTM()); return [p.x,p.y]}',
+            [x, y],
+        )
+        page.mouse.click(*client)
+
+    click_paper(front['x'] + 2, front['y'])
+    click_paper(front['x'] + 2, front['y'] - 9)
+    graphic = sheet(page).locator('[data-dimension-kind="aligned"]')
+    expect(graphic).to_have_attribute('data-dimension-value', '2')
+
+    page.get_by_role('button', name='Добавить лист', exact=True).click()
+    expect(sheet(page)).not_to_have_attribute('data-sheet-id', original_sheet_id)
+    insert_view('right')
+    page.get_by_label('Лист чертежа', exact=True).select_option(original_sheet_id)
+    before, original_views = read_drawing('review-before.json')
+    (dimension,) = [
+        entity for entity in before['sheets'][0]['entities'] if entity.get('dimension', {}).get('assemblyEdge')
+    ]
+    assert projected_extent(original_views['front']) == pytest.approx([4, 6], abs=1e-6)
+    assert projected_extent(original_views['right']) == pytest.approx([8, 6], abs=1e-6)
+
+    lost_links = 'Найти потерянные привязки'
+    preflight = 'Проверить потери при экспорте DXF'
+
+    def open_review(name):
+        page.get_by_role('button', name=name, exact=True).click()
+        dialog = page.get_by_role('dialog', name=name, exact=True)
+        expect(dialog).to_be_visible()
+        return dialog
+
+    def close_review(dialog):
+        dialog.get_by_role('button', name='Закрыть', exact=True).click()
+        expect(dialog).not_to_be_visible()
+
+    dimension_row = f'li[data-entity-id="{dimension["id"]}"]'
+    links_dialog = open_review(lost_links)
+    expect(links_dialog.locator(dimension_row)).to_have_count(0)
+    close_review(links_dialog)
+
+    page.get_by_role('button', name='Сборка', exact=True).click()
+    page.locator('[data-assembly-occurrence="review-box"]').get_by_role(
+        'button', name='Изменить вхождение', exact=True,
+    ).click()
+    occurrence_dialog = page.get_by_role('dialog', name='Вхождение детали', exact=True)
+    occurrence_dialog.get_by_label('Поворот Z', exact=True).fill('90')
+    occurrence_dialog.get_by_role('button', name='ОК', exact=True).click()
+    expect(occurrence_dialog).not_to_be_visible()
+    workspace(page)
+    expect(graphic).to_have_attribute('data-dimension-value', '2')
+    stale, _ = read_drawing('review-stale.json')
+    assert stale == before
+
+    page.get_by_role('button', name='Обновить связанные виды', exact=True).click()
+    expect(page.get_by_text('Обновлено видов: 2', exact=False)).to_be_visible(timeout=120000)
+    error = sheet(page).locator(f'[data-drawing-id="{dimension["id"]}"] [data-dimension-error]')
+    expect(error).to_have_count(1)
+    updated, refreshed_views = read_drawing('review-refreshed.json')
+    assert projected_extent(refreshed_views['front']) == pytest.approx([6, 4], abs=1e-6)
+    assert projected_extent(refreshed_views['right']) == pytest.approx([8, 4], abs=1e-6)
+    for orientation, original in original_views.items():
+        refreshed = refreshed_views[orientation]
+        for field in ('id', 'x', 'y'):
+            assert refreshed[field] == original[field]
+    refreshed_dimension = next(entity for entity in updated['sheets'][0]['entities'] if entity['id'] == dimension['id'])
+    assert refreshed_dimension == dimension
+
+    links_dialog = open_review(lost_links)
+    expect(links_dialog.locator(dimension_row)).to_contain_text('Размер ребра сборки')
+    close_review(links_dialog)
+
+    downloads = []
+    page.on('download', downloads.append)
+    dxf_dialog = open_review(preflight)
+    expect(dxf_dialog.locator(
+        f'li[data-entity-id="{nonprinting_line["id"]}"][data-loss="omitted"]',
+    )).to_contain_text('Опорная линия')
+    expect(dxf_dialog.locator(
+        f'li[data-entity-id="{front["id"]}"][data-loss="degraded"]',
+    )).to_contain_text('Связь со сборкой теряется')
+    close_review(dxf_dialog)
+    assert not downloads
+    page.remove_listener('download', downloads.append)
+    reviewed, _ = read_drawing('review-after-preflight.json')
+    assert reviewed == updated
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    expect(graphic).to_have_attribute('data-dimension-value', '2')
+    undone, _ = read_drawing('review-undo.json')
+    assert undone == stale
+    links_dialog = open_review(lost_links)
+    expect(links_dialog.locator(dimension_row)).to_have_count(0)
+    close_review(links_dialog)
