@@ -25,6 +25,7 @@ export function linearPattern(
   if (!Number.isFinite(step) || step === 0) throw Error('Укажите ненулевой шаг в миллиметрах');
   const prefix = params.prefix.trim();
   if (!prefix) throw Error('Введите префикс имени');
+  if ((prefix + ' ' + count).length > 200) throw Error('Сократите префикс. Имя копии вместе с номером должно содержать не более 200 символов');
   if (ids.length < count - 1) throw Error('Недостаточно идентификаторов для копий');
 
   const {world} = resolveAssemblyHierarchy(instances, groups, mates);
@@ -42,6 +43,13 @@ export function linearPattern(
   });
   const sourceIds = new Set(instances.map(instance => instance.sourceBodyId));
   const result = validateAssemblyInstances([...instances, ...copies], sourceIds);
-  resolveAssemblyHierarchy(result, groups, mates);
+  const placed = resolveAssemblyHierarchy(result, groups, mates).world;
+  const coordinate = {X: 0, Y: 1, Z: 2}[axis];
+  let previous = world.get(sourceId)!.position[coordinate];
+  for (const copy of copies) {
+    const current = placed.get(copy.id)!.position[coordinate];
+    if ((current - previous) * Math.sign(step) <= 0) throw Error('Увеличьте шаг. Положения соседних вхождений неразличимы');
+    previous = current;
+  }
   return result;
 }

@@ -59,6 +59,8 @@ for (const invalid of [{sourceId: 'missing'}, {axis: 'W'}, {count: 1}, {count: 1
   {step: 0}, {step: Infinity}, {step: NaN}, {prefix: '  '}, {prefix: 'a'.repeat(199)}, {prefix: 'A\tB'}]) {
   assert.throws(() => linearPattern([seed], [], [], {...params, ...invalid}, ids));
 }
+assert.throws(() => linearPattern([seed], [], [], {...params, step: Number.MIN_VALUE}, ids), /шаг/);
+assert.throws(() => linearPattern([seed], [], [], {...params, prefix: 'a'.repeat(199)}, ids), /200/);
 for (const invalidIds of [[], ['seed', 'copy3'], ['copy2', 'copy2'], [' ', 'copy3'], ['outer', 'copy3']]) {
   assert.throws(() => linearPattern([seed], groups, [], params, invalidIds));
 }

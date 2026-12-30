@@ -94,7 +94,7 @@ export function CustomRibbon({workspace,tab,action,log,wire,setWire,grid,setGrid
  const disabled=(c:Entry)=>c.workspace?!!workspace.reason(c.id):!commandEnabled(c.action,commandContext);
  const buttonProps=(c:Entry)=>{
   const reason=c.workspace?workspace.reason(c.id):undefined;
-  const help:Record<string,string>={measure:'Проверить площадь, объём и габариты тела',weld:'Обозначение сварного шва на чертеже',
+  const help:Record<string,string>={pattern:'Линейный массив вхождений сборки',measure:'Проверить площадь, объём и габариты тела',weld:'Обозначение сварного шва на чертеже',
    draft:'Вставить вид сборки на чертёж',sheet:'Добавить лист чертежа',section:workspace.sectionActive?'Отключить сечение':'Включить сечение XY',
    loft:'Круговая поверхность по сечениям',sweep:'Круговая поверхность по траектории'};
   return {'data-ribbon-action':c.id,disabled:disabled(c),title:c.label+(reason?' — '+reason:help[c.id]?' — '+help[c.id]:''),
