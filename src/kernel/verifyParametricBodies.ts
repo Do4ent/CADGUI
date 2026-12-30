@@ -7,6 +7,7 @@ export async function verifyParametricBodies(
 ): Promise<void> {
   for (const body of model.bodies) {
     const request: KernelRequest | undefined = body.tubeRoute ? {op:'tube-route', parameters:body.tubeRoute}
+      : body.surface && body.surface !== 'snapshot' ? {op:'surface', parameters:body.surface}
       : body.sheetStrip ? {op:'sheet-strip', parameters:body.sheetStrip}
       : body.sheetZ ? {op:'sheet-z', parameters:body.sheetZ}
       : body.tube ? {op:'tube', parameters:body.tube}
@@ -14,7 +15,7 @@ export async function verifyParametricBodies(
     if (!request) continue;
     const rebuilt = await execute(request);
     if (typeof rebuilt === 'string' || rebuilt.brep !== body.brep) {
-      const name = body.tube || body.tubeRoute ? 'трубы' : 'листовой детали';
+      const name = body.surface ? 'поверхности' : body.tube || body.tubeRoute ? 'трубы' : 'листовой детали';
       throw Error(`Параметры ${name} не соответствуют сохранённой геометрии BREP`);
     }
   }

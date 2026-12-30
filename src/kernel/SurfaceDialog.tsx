@@ -53,8 +53,8 @@ function initialParameters(mode: SurfaceMode, initial?: SurfaceParameters): Surf
   switch (mode) {
     case 'loft': return {kind: 'loft', radius: 10, endRadius: 20, length: 60, keep: 100, extension: 0};
     case 'sweep': return {kind: 'sweep', radius: 10, pathRadius: 40, angle: 90, keep: 100, extension: 0};
-    case 'trim': return initial && {...initial, keep: 50};
-    case 'sew': return initial && {...initial, extension: 20};
+    case 'trim': return initial && {...initial, keep: initial.keep === 100 ? 50 : initial.keep};
+    case 'sew': return initial && {...initial, extension: initial.extension || 20};
     case 'edit': return initial;
   }
 }

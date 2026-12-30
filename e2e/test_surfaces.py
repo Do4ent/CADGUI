@@ -87,3 +87,13 @@ def test_open_surface_loft_trim_sew_step_reopen_and_sweep(page, tmp_path):
     assert sweep['surface'] == {
         'kind': 'sweep', 'radius': 10, 'pathRadius': 40, 'angle': 90, 'keep': 100, 'extension': 0,
     }
+
+    with page.expect_file_chooser() as picker:
+        panel(page).get_by_role('button', name='Импорт поверхности STEP', exact=True).click()
+    picker.value.set_files(step_path)
+    expect(rows(page)).to_have_count(3, timeout=60000)
+    check_area(page, sewn_area)
+    expect(panel(page).get_by_role('button', name='Редактировать поверхность')).to_have_count(0)
+    expect(panel(page).get_by_role('button', name='Булева операция', exact=True)).to_be_disabled()
+    imported = save_document(page, tmp_path, 'imported-shell.json')
+    assert imported['exactModel']['bodies'][-1]['surface'] == 'snapshot'

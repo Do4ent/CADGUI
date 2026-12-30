@@ -10,10 +10,11 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 50;
+export const DOCUMENT_SCHEMA_VERSION = 51;
 // Preserve compatibility with schema 47 readers when no extended recipe is present.
-export function sceneSchema(model: ExactModelState): 47 | 48 | 49 | 50 {
-  if (model.bodies.some(body => body.sheetStrip)) return DOCUMENT_SCHEMA_VERSION;
+export function sceneSchema(model: ExactModelState): 47 | 48 | 49 | 50 | 51 {
+  if (model.bodies.some(body => body.surface)) return DOCUMENT_SCHEMA_VERSION;
+  if (model.bodies.some(body => body.sheetStrip)) return 50;
   if (model.bodies.some(body => body.tubeRoute?.minClearance)) return 49;
   return model.bodies.some(body => body.sheetZ || body.tubeRoute) ? 48 : 47;
 }
@@ -87,6 +88,11 @@ export function validateDocument(value: unknown): CadDocument {
     if(sketchModel.edgeModifiers.some(feature => extrudedBodyIds.has(feature.sourceBodyId))) {
       throw new Error('Обработка рёбер выдавливания требует схему 35');
     }
+  }
+  if(sceneSchema(exactModel)===51){
+    if(value.schemaVersion<51)throw Error('Поверхности требуют схему 51');
+    const owned=new Set(ownedSketchBodyIds(sketchModel));
+    if(exactModel.bodies.some(body=>body.surface&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть поверхностью');
   }
   if(sceneSchema(exactModel)===50 && value.schemaVersion<50)throw Error('Многосгибная деталь требует схему 50');
   if(sceneSchema(exactModel)===49 && value.schemaVersion<49)throw Error('Минимальный зазор трубы требует схему 49');

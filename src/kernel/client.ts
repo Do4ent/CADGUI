@@ -22,7 +22,7 @@ export class KernelClient{
    return result;
   });
   if(request.op==='inspect')this.remember(request.brep,pending);
-  void pending.then(result=>{if(typeof result!=='string'&&request.op!=='inspect')this.remember(result.brep,Promise.resolve(result));},()=>{if(request.op==='inspect'&&this.inspections.get(request.brep)===pending)this.inspections.delete(request.brep);});
+  void pending.then(result=>{if(typeof result!=='string'&&request.op!=='surface'&&request.op!=='inspect-surface'&&request.op!=='import-surface'&&request.op!=='inspect')this.remember(result.brep,Promise.resolve(result));},()=>{if(request.op==='inspect'&&this.inspections.get(request.brep)===pending)this.inspections.delete(request.brep);});
   return pending;
  }
  async inspectBooleanTopology(request: BooleanTopologyRequest): Promise<BooleanTopologyInspection> {

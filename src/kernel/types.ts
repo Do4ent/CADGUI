@@ -1,3 +1,4 @@
+import type {SurfaceParameters} from './surface';
 import type {StripParameters} from './sheetStrip';
 import type {ZSheetParameters} from './sheetZ';
 import type {SheetParameters} from './sheetParameters';
@@ -5,7 +6,7 @@ import type {PlanarTubeRoute} from './tubeSweep';
 import type {TubeParameters} from './tubeParameters';
 import type {SketchPlane,SketchCurveProfile,SketchMixedEdge,SketchRegion} from '../sketch/types';
 export type Vec3=[number,number,number];
-export type ExactBody={id:string;name:string;brep:string;color:string;visible:boolean;tube?:TubeParameters;sheetMetal?:SheetParameters;sheetStrip?:StripParameters;sheetZ?:ZSheetParameters;tubeRoute?:PlanarTubeRoute};
+export type ExactBody={id:string;name:string;brep:string;color:string;visible:boolean;tube?:TubeParameters;sheetMetal?:SheetParameters;surface?:SurfaceParameters|'snapshot';sheetStrip?:StripParameters;sheetZ?:ZSheetParameters;tubeRoute?:PlanarTubeRoute};
 export type ExactModelState={version:1;kernel:'occt-wasm';kernelVersion:'5.27.0';units:'mm';bodies:ExactBody[]};
 export type KernelMesh={positions:Float32Array;normals:Float32Array;indices:Uint32Array;faceGroups:Int32Array;planarFaceIndices?:Int32Array;cylinderFaceIndices?:Int32Array};
 export type KernelBodyResult={brep:string;mesh:KernelMesh;lines:Float32Array;volume:number;area:number;bounds:[Vec3,Vec3];center:Vec3;topology:{solids:number;faces:number;edges:number;vertices:number}};
@@ -22,6 +23,9 @@ export type PlanarFaceInspection={
 export type KernelRequest=
  |{op:'tube-route';parameters:PlanarTubeRoute}
  |{op:'tube';parameters:TubeParameters}
+ |{op:'surface';parameters:SurfaceParameters}
+ |{op:'inspect-surface';brep:string}
+ |{op:'export-surface';brep:string}
  |{op:'sheet-strip';parameters:StripParameters}
  |{op:'sheet-z';parameters:ZSheetParameters}
  |{op:'sheet-metal';parameters:SheetParameters}
@@ -41,6 +45,7 @@ export type KernelRequest=
  |{op:'body-boolean';kind:'common'|'cut';a:string;b:string}
  |{op:'boolean';kind:'fuse'|'cut'|'common';a:string;b:string}
  |{op:'inspect';brep:string}
+ |{op:'import-surface';text:string}
  |{op:'import-step';text:string}
  |{op:'export-step';brep:string};
 export type KernelOutput=KernelBodyResult|string;
