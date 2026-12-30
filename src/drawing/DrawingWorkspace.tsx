@@ -495,6 +495,15 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
      onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,filter:'all',order:'saved',query:''});}}>
      <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
     </button>
+   </section>
+   <section aria-label="Проверка чертежа">
+    <h3>Проверка чертежа</h3>
+   <button type="button" disabled={busy||!canProject||!linkedCount||!!activeBomPlacement||!!activeEdgePlacement}
+    title="Перестроить все незаблокированные виды текущей сборки на всех листах" onClick={updateLinkedViews}>Обновить связанные виды</button>
+   <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
+    onClick={()=>setReview('links')}>{reviewTitles.links}</button>
+   <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
+    onClick={()=>setReview('dxf')}>{reviewTitles.dxf}</button>
    </section><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
    {drawingCommandGroups.map(group=><section key={group.id} data-drawing-group={group.id}><h3>{group.label}</h3>{group.commands.filter(filtered).map(definition=>{const reason=blockReason(definition);return <button key={definition.id} type="button" data-drawing-command={definition.id} aria-label={`${definition.id} ${definition.label}`} disabled={busy||Boolean(reason)} title={reason??definition.description} onClick={()=>open(definition.id)}><TechnicalIcon kind={definition.icon} size={18}/><span>{definition.label}<small>{definition.id}</small></span>{unavailable[definition.id]&&<span aria-label="Недоступно">⊘</span>}</button>})}</section>)}
   </div><div hidden={toolMode!=='dimensions'}><DimensionTools document={doc} selection={selection} onSelect={onSelect} onChange={(next,label,ids)=>commit(next,label,ids)} onError={fail} onExport={type=>{if(type==='svg')exportSvg();else if(type==='dxf')exportDxf();else void exportPdf()}} onImport={()=>chooseFile('json')} onUndo={onUndo} onRedo={onRedo} openRequest={dimensionRequest} editEntityId={dimensionEdit} onEditorClose={()=>setDimensionEdit(undefined)}/></div></aside>
@@ -518,10 +527,6 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
    <button type="button" disabled={busy||!!bomSourceReason||!!activeBomPlacement||!!activeEdgePlacement}
     aria-label="Перейти к строке спецификации" title={bomSourceReason??'Перейти к строке спецификации'}
     style={{padding:'5px 3px'}} onClick={viewBomSource}><TableProperties size={16} aria-hidden="true" style={{display:'block'}}/></button><button type="button" onClick={()=>setAssemblyViewDialog({})} disabled={busy||!canProject||!!activeBomPlacement||!!activeEdgePlacement}>Вид сборки</button>
-   <button type="button" disabled={busy||!canProject||!linkedCount||!!activeBomPlacement||!!activeEdgePlacement}
-    title="Перестроить все незаблокированные виды текущей сборки на всех листах" onClick={updateLinkedViews}>Обновить связанные виды</button>
-   <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
-    onClick={()=>setReview('links')}>{reviewTitles.links}</button>
    <button type="button" disabled={busy||!canProject||!selectedAssemblyView||selectedAssemblyView.locked||!!activeBomPlacement||!!activeEdgePlacement}
     onClick={()=>{const view=selectedAssemblyView?.assemblyView;if(view)generateAssemblyView(view.orientation,view.scale,selectedAssemblyView);}}>Обновить вид сборки</button><button type="button" disabled={busy||!canProject||!selectedAssemblyView||selectedAssemblyView.locked||!!activeBomPlacement||!!activeEdgePlacement}
     onClick={()=>{if(selectedAssemblyView&&!selectedAssemblyView.locked)setAssemblyViewDialog({existing:selectedAssemblyView});}}>Настроить вид сборки</button><button type="button" disabled={busy||!canDimensionEdge||!!activeBomPlacement||!!activeEdgePlacement}
@@ -531,8 +536,6 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     onClick={()=>{if(selectedEdgeDimension)beginEdgeRelink(selectedEdgeDimension.id,sheet);}}
     >Перепривязать размер ребра</button><button onClick={addReferenceLine}>Опорная линия</button><button onClick={()=>addRound()}>Окружность</button><button onClick={()=>addRound(true)}>Дуга</button><button onClick={()=>openDimension()}>Размеры</button><button onClick={addDimension} disabled={!selected.some(e=>e.geometry?.type==='line')}>Размер линии</button>
    <button onClick={onUndo} disabled={!historyCount}>Отменить чертёж</button><button onClick={onRedo} disabled={!futureCount}>Повторить чертёж</button><button onClick={duplicate} disabled={!selection.length}>Копия</button><button onClick={remove} disabled={!selection.length}>Удалить текст</button>
-   <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
-    onClick={()=>setReview('dxf')}>{reviewTitles.dxf}</button>
    <button onClick={exportSvg}>Экспорт SVG</button><button onClick={()=>exportDxf()}>Экспорт DXF</button><button onClick={()=>void exportPdf()} disabled={busy}>Экспорт PDF</button><button onClick={()=>chooseFile('dxf')}>Импорт DXF</button>
    <button onClick={()=>download(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}),'чертёж.json')}>JSON чертежа</button><button onClick={()=>chooseFile('json')}>Импорт чертежа JSON</button>
   </div>

@@ -1,6 +1,6 @@
 # Drawing review and exchange
 
-All three commands are in the sheet toolbar in Чертёж.
+All three commands are in the Проверка чертежа section of the side panel in Чертёж.
 
 ## Обновить связанные виды
 
