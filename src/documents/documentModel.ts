@@ -10,10 +10,11 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 51;
-// Preserve compatibility with schema 47 readers when no extended recipe is present.
-export function sceneSchema(model: ExactModelState): 47 | 48 | 49 | 50 | 51 {
-  if (model.bodies.some(body => body.surface)) return DOCUMENT_SCHEMA_VERSION;
+export const DOCUMENT_SCHEMA_VERSION = 52;
+// Preserve compatibility with schema 47 readers when no newer recipe or mate is present.
+export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[]): 47 | 48 | 49 | 50 | 51 | 52 {
+  if (mates?.some(mate => 'coaxial' in mate && mate.cylinderFaces !== undefined)) return 52;
+  if (model.bodies.some(body => body.surface)) return 51;
   if (model.bodies.some(body => body.sheetStrip)) return 50;
   if (model.bodies.some(body => body.tubeRoute?.minClearance)) return 49;
   return model.bodies.some(body => body.sheetZ || body.tubeRoute) ? 48 : 47;
@@ -164,12 +165,18 @@ export function validateDocument(value: unknown): CadDocument {
   if (value.schemaVersion < 45 && assemblyFixedMates?.some(mate => 'angularLimits' in mate)) {
     throw Error('Ограничение угла поворота требует схему 45');
   }
+  const faceSources = {instances:assemblyInstances??[], bodies:exactModel.bodies};
   for (const mate of assemblyFixedMates??[]) {
-    if (!('leaderFace' in mate)) continue;
-    if (value.schemaVersion < 22) throw Error('Совмещение плоских граней требует схему 22');
-    const faceSources = {instances:assemblyInstances??[], bodies:exactModel.bodies};
-    assertAssemblyPlanarFaceSource(faceSources,mate.leaderFace);
-    assertAssemblyPlanarFaceSource(faceSources,mate.followerFace);
+    if ('leaderFace' in mate) {
+      if (value.schemaVersion < 22) throw Error('Совмещение плоских граней требует схему 22');
+      assertAssemblyPlanarFaceSource(faceSources,mate.leaderFace);
+      assertAssemblyPlanarFaceSource(faceSources,mate.followerFace);
+    }
+    if ('coaxial' in mate && mate.cylinderFaces) {
+      if (value.schemaVersion < 52) throw Error('Ссылки на цилиндрические грани требуют схему 52');
+      assertAssemblyPlanarFaceSource(faceSources,mate.cylinderFaces.leader,'cylindrical');
+      assertAssemblyPlanarFaceSource(faceSources,mate.cylinderFaces.follower,'cylindrical');
+    }
   }
   resolveAssemblyHierarchy(assemblyInstances??[],assemblyGroups??[],assemblyFixedMates??[]);
   const drawing = value.schemaVersion === 1 ? createDrawingDocument() : validateDrawingDocument(value.drawing);
@@ -185,7 +192,7 @@ export function validateDocument(value: unknown): CadDocument {
   if(value.schemaVersion<25 && hasAssemblyDrawingView(drawing,'hideOccluded'))throw Error('Скрытие рёбер вида требует схему 25');
   if(value.schemaVersion<24 && hasAssemblyDrawingView(drawing))throw Error('Виды сборки требуют схему 24');
   if(value.schemaVersion<23 && hasDrawingBomMetadata(drawing))throw Error('Позиции спецификации требуют схему 23');
-  return {schemaVersion: sceneSchema(exactModel), ...(hasGroups ? {assemblyGroups}:{}), ...(hasMates ? {assemblyFixedMates}:{}), ...(hasAssembly ? {assemblyInstances}:{}), sketchModel, exactModel, modelAnnotations, drawing, id: value.id, name: value.name, items, modifiedAt: value.modifiedAt};
+  return {schemaVersion: sceneSchema(exactModel,assemblyFixedMates), ...(hasGroups ? {assemblyGroups}:{}), ...(hasMates ? {assemblyFixedMates}:{}), ...(hasAssembly ? {assemblyInstances}:{}), sketchModel, exactModel, modelAnnotations, drawing, id: value.id, name: value.name, items, modifiedAt: value.modifiedAt};
 }
 /** Legacy bendcore-items arrays require explicit metadata to avoid identity loss. */
 export function parseDocument(json: string, legacy?: LegacyDocumentMetadata): CadDocument {

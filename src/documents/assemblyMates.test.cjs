@@ -6,7 +6,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
   {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}},
 ).outputText, file);
 
-const {angularAssemblyMateFromPoses,createFixedAssemblyMate, distanceAssemblyMateFromPoses, resolveAssemblyPoses, materializeAssemblyPlacement} = require('./assemblyMates.ts');
+const {angularAssemblyMateFromPoses,createFixedAssemblyMate, distanceAssemblyMateFromPoses, resolveAssemblyPoses, materializeAssemblyPlacement, validateAssemblyMates} = require('./assemblyMates.ts');
 const make = (id, position, rotation = [0, 0, 0]) => ({id, position, rotation});
 const near = (actual, expected) => {
   assert.equal(actual.length, expected.length);
@@ -89,3 +89,33 @@ for (const angle of [-180, -37, 0, 55, 180]) {
 const vertical = resolveAssemblyPoses([make('leader', [0, 0, 0]), make('follower', [0, 0, 0], [0, 90, 0])], []);
 assert.throws(() => angularAssemblyMateFromPoses(vertical, 'leader', 'follower', 20), /параллельна/);
 console.log('PASS signed angular mates retain offset and captured tilt/roll, reject vertical projected axes');
+
+const reference = occurrenceId => ({version: 1, occurrenceId, sourceBodyId: 'source', snapshotDigest: 'f'.repeat(64), faceIndex: 0});
+const cylinderFaces = {leader: reference(ab.leaderId), follower: reference(ab.followerId)};
+const drivenMate = {...ab, coaxial: true, coaxialAxis: [0, 0, 1], axialOffset: -2, coaxialPivot: [0, 1, 2], coaxialAngle: 30};
+const linkedMate = {...drivenMate, cylinderFaces};
+assert.deepEqual(validateAssemblyMates([linkedMate]), [linkedMate]);
+assert.deepEqual(resolveAssemblyPoses(source, [linkedMate]), resolveAssemblyPoses(source, [drivenMate]));
+const partialDrives = ['coaxialAxis', 'axialOffset', 'coaxialPivot', 'coaxialAngle'].map(key => {
+  const partialMate = {...linkedMate};
+  delete partialMate[key];
+  return partialMate;
+});
+for (const invalid of [
+  ...partialDrives,
+  {...ab, cylinderFaces},
+  {...distanceMate, cylinderFaces},
+  {...ab, sliderAxis: 'X', sliderOffset: 1, cylinderFaces},
+  {...ab, hingeAxis: 'X', hingeAngle: 1, cylinderFaces},
+  {...ab, angle: 1, cylinderFaces},
+  {...ab, leaderFace: cylinderFaces.leader, followerFace: cylinderFaces.follower, cylinderFaces},
+  {...linkedMate, cylinderFaces: undefined},
+  {...linkedMate, cylinderFaces: {leader: cylinderFaces.leader}},
+  {...linkedMate, cylinderFaces: {...cylinderFaces, extra: true}},
+  {...linkedMate, cylinderFaces: {leader: cylinderFaces.follower, follower: cylinderFaces.leader}},
+  {...linkedMate, cylinderFaces: {...cylinderFaces, follower: {...cylinderFaces.follower, snapshotDigest: 'F'.repeat(64)}}},
+]) {
+  assert.throws(() => validateAssemblyMates([invalid]), /сопряжение|ссылки|гран/);
+  assert.throws(() => resolveAssemblyPoses(source, [invalid]), /сопряжение|ссылки|гран/);
+}
+console.log('PASS strict linked coaxial face-pair validation and driven pose parity');
