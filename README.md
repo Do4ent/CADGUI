@@ -120,3 +120,11 @@ BENDCORE_URL=http://127.0.0.1:4173 python -m pytest e2e/ -v
 `CHROMIUM_PATH` selects an existing Chromium executable. Run the full `e2e/` directory to include new suites. `npm test` covers static, functional and module checks; it does not replace browser tests.
 
 The original CI baseline was [`920fe95`, CI 41439426314](https://github.com/Do4ent/CADGUI/actions/runs/41439426314). Later verification is recorded per delivery; passing an older commit does not verify a newer head. Required checks must pass before integration.
+
+### Workspace command coverage
+
+The [workspace audit](docs/WORKSPACE_COMMAND_PLAN.md#ribbon-audit-for-stage-9)
+lists the 17 former Ribbon demos. Thirteen use existing operations. Hole,
+pattern, mirror and standalone sketch dimension are disabled with guidance.
+The roadmap tracks acceptance of the documented prototype scope. General CAD
+feature coverage is assessed separately.

@@ -1,6 +1,6 @@
 # P1-07 · Workspace command plan
 
-This is a proposed sequence within [Workspaces](IMPLEMENTATION_ROADMAP.md#p1-07--workspaces).
+This sequence records the nine stages in [Workspaces](IMPLEMENTATION_ROADMAP.md#p1-07--workspaces-verified-for-documented-scope).
 It does not change the eight roadmap packages or the product maturity estimate.
 Russian labels in the proposed column are working names. Entries can be dialog
 actions, automatic feedback or menu commands. Acceptance applies to the
@@ -20,22 +20,38 @@ specific behavior in the last column.
 
 ## Ribbon audit for stage 9
 
-At base 15b0948, [CustomRibbon.tsx](../src/CustomRibbon.tsx) marks these 17
-entries as demo. The flag describes that Ribbon entry only. Some workflows
-already have working commands in a dedicated panel. Check those paths before
-implementing a new command.
+At base 15b0948, the Ribbon marked 17 entries as demos. Thirteen now
+route to existing operations under their normal prerequisites. Four are
+disabled with explanations. Command availability is shared by the main
+Ribbon, its menu, quick access and the contextual strip. Saved layouts keep
+their existing command IDs.
 
-| Group | Entry labels |
+| Entry | Action and limits |
 | --- | --- |
-| Построение | Эскиз, Выдавливание, Отверстие, Скругление, Фаска, Оболочка, Массив, Зеркало |
-| Сборка | Сечение |
-| Эскиз | Размер |
-| Чертёж | Лист, Виды |
-| Поверхности | Поверхность, Лофт, По траектории |
-| Сварка | Сварной шов |
-| Анализ | Измерить |
+| Эскиз | Open the sketch editor with the standard rectangle draft. Escape discards the draft. |
+| Выдавливание | Open extrusion for the selected sketch. The editor validates the profile. |
+| Отверстие | Disabled. A sketch cut is available separately. |
+| Скругление | Select an unambiguous linked edge in the Boolean history inspector. |
+| Фаска | Use the same edge selection to open chamfer parameters. |
+| Оболочка | Select a resolved extrusion cap in the history inspector. |
+| Массив | Disabled. No standalone pattern command. |
+| Зеркало | Disabled. No standalone mirror command. |
+| Сечение | Toggle viewport clipping between XY and off. Use the viewport selector to change planes. |
+| Размер | Disabled as a standalone sketch command. Use the sketch editor for dimensional constraints. |
+| Лист | Switch to the drawing and add one sheet in drawing history. |
+| Виды | Open assembly projection settings when an occurrence has an exact body. |
+| Поверхность | Choose a circular loft or sweep. |
+| Лофт | Open circular loft parameters. |
+| По траектории | Open circular sweep parameters. |
+| Сварной шов | Place a manual weld annotation on the drawing. No weld geometry is generated. |
+| Измерить | Inspect the selected exact body's area, bounds and solid volume where applicable. |
 
-Stages 3, 4 and 5 can proceed independently of route editing with separate
-file ownership. Stage 7 depends on stable reference handling from stage 6.
-Run the applicable stage 9 checks on each delivery as well as on the
-integrated workspace.
+Use the Сборка context strip for Лист and Виды. Drawing commands use
+the drawing toolbar while the drawing is active. The model commands reuse
+the enabled controls of the mounted sketch and exact-body panels. A hidden
+or unavailable panel can make its actions unavailable.
+
+The acceptance suite covers the availability policy, keyboard launch,
+cancellation, sections, surface dialogs, weld annotations, sheet undo/redo
+and JSON reopen. See [Chromium cases](../e2e/test_workspace_ribbon.py)
+and [policy checks](../src/components/ribbon/workspaceActions.test.cjs).
