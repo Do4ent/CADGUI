@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useMemo,useSyncExternalStore} from 'react';
+import {useContext,useEffect,useLayoutEffect,useMemo,useSyncExternalStore} from 'react';
 import {Html,useBounds} from '@react-three/drei';
 import * as THREE from 'three';
 import type {ExactBody,ExactModelState,ExactSelection,KernelBodyResult} from './types';
@@ -7,6 +7,7 @@ import type {CanonicalInspection} from './selection';
 import {exactFaceRange,exactFaceAtTriangle,matchesFacePickSource,type AssemblyFaceHighlight,type AssemblyViewportFacePick} from '../documents/assemblyViewportFacePick';
 import type {AssemblyInstance} from '../documents/assemblyInstances';
 import {attachExactPickBVH,visiblePickRaycast} from './exactPickRaycast';
+import {MechanismDragContext,useMechanismPointerDown} from './MechanismDrag';
 
 export {visiblePickRaycast} from './exactPickRaycast';
 const bodyRaycast=visiblePickRaycast([]);
@@ -38,7 +39,9 @@ function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,se
  const result=record.result!;
  const geometry=useMemo(()=>createBodyGeometry(result),[result]);
  useLayoutEffect(()=>attachExactPickBVH(geometry,result),[geometry,result]);
- const bounds=useBounds();useLayoutEffect(()=>{bounds.refresh().clip().fit();},[bounds,geometry]);
+ const bounds=useBounds();
+ const mechanismActive=!!useContext(MechanismDragContext);
+ useLayoutEffect(()=>{if(!mechanismActive)bounds.refresh().clip().fit();},[bounds,geometry,mechanismActive]);
  const lines=useMemo(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(result.lines,3));return g},[result]);
  const valid=runtime.validate(selected),active=valid?.reference.bodyId===body.id&&runtime.matches(body);
  const face=runtime.selectedFace(body,record,selected);
@@ -85,7 +88,10 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
  const planes=useMemo(()=>exactClippingPlanes(section,sectionOffset),[section,sectionOffset]);
  const pickRaycast=useMemo(()=>visiblePickRaycast(planes),[planes]);
  const bounds=useBounds();
- useLayoutEffect(()=>{if(geometry)bounds.refresh().clip().fit();},[bounds,geometry,instance.position,instance.rotation]);
+ const mechanismDrag=useContext(MechanismDragContext);
+ const mechanismActive=!!mechanismDrag;
+ const startDrag=useMechanismPointerDown(geometry&&!facePick&&mechanismDrag?.followerId===instance.id?mechanismDrag:null);
+ useLayoutEffect(()=>{if(geometry&&!mechanismActive)bounds.refresh().clip().fit();},[bounds,geometry,instance.position,instance.rotation,mechanismActive]);
  useEffect(()=>()=>geometry?.dispose(),[geometry]);
  if(!geometry)return record?.status==='error'&&!body.visible?
   <Html position={instance.position}>
@@ -94,7 +100,7 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
  const [x,y,z]=instance.rotation.map(angle=>angle*Math.PI/180);
  const worldQuaternion=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ')).toArray();
  return <group position={instance.position} rotation={[x,y,z,'XYZ']} userData={{modelGeometry:true}}>
-  <mesh geometry={geometry} dispose={null} raycast={facePick?pickRaycast:()=>{}} onClick={facePick?event=>{
+  <mesh geometry={geometry} dispose={null} raycast={facePick||startDrag?pickRaycast:()=>{}} onPointerDown={startDrag} onClick={facePick?event=>{
    event.stopPropagation();
    if(event.delta>4)return;
    if(!matchesFacePickSource(facePick,instance.id,body)){
@@ -106,7 +112,7 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
    const faceIndex=event.faceIndex==null?undefined:exactFaceAtTriangle(result.mesh,event.faceIndex,facePick.surface);
    if(faceIndex===undefined){facePick.report(facePick.surface==='cylinder'?'Выберите цилиндрическую грань указанного вхождения.':'Однозначная плоская грань не найдена.');return;}
    facePick.accept(faceIndex);
-  }:undefined} castShadow receiveShadow>
+  }:startDrag?event=>event.stopPropagation():undefined} castShadow receiveShadow>
    <meshStandardMaterial color={body.color} wireframe={wire} clippingPlanes={planes} side={THREE.DoubleSide}/>
   </mesh>
   {highlight&&selection&&<>
