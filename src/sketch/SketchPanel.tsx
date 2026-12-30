@@ -1403,8 +1403,9 @@ export function SketchPanel({
     action: () => void,
     disabled = false,
     curve?: "circle" | "arc" | "mixed",
+    workspaceAction?: "sketch" | "extrude",
   ) => (
-    <button type="button" disabled={disabled || busy} onClick={action}>
+    <button type="button" data-workspace-action={workspaceAction} disabled={disabled || busy} onClick={action}>
       <i aria-hidden="true">
         {curve ? (
           <svg
@@ -1588,8 +1589,12 @@ export function SketchPanel({
         CAD пока не поддерживается.
       </p>
       <div className="sketch-actions">
-        {button("Создать эскиз", () =>
-          edit(createRectangleSketch(crypto.randomUUID(), 20, 20)),
+        {button(
+          "Создать эскиз",
+          () => edit(createRectangleSketch(crypto.randomUUID(), 20, 20)),
+          false,
+          undefined,
+          "sketch",
         )}
         {button(
           "Создать окружность",
@@ -1611,7 +1616,7 @@ export function SketchPanel({
         )}
         {button("Создать кольцевой профиль", ring, false, "circle")}
         {button("Редактировать эскиз", () => sketch && edit(sketch), !sketch)}
-        {button("Выдавить эскиз", () => extrude(), !sketch)}
+        {button("Выдавить эскиз", () => extrude(), !sketch, undefined, "extrude")}
         {button(
           "Изменить выдавливание",
           () => feature && extrude(feature),

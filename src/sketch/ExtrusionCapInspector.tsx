@@ -98,7 +98,7 @@ export function ExtrusionCapInspector({featureId, state, exact, onShell, onDraft
         : descriptions[resolution.reason]}</p>
     </div>}
     {onShell && role && resolution?.status === 'resolved' &&
-      <button type="button" onClick={() => onShell(role, resolution.bodyId)}>Оболочка</button>}
+      <button type="button" data-workspace-action="shell" onClick={() => onShell(role, resolution.bodyId)}>Оболочка</button>}
     {onDraft && selectedEdge && resolution?.status === 'resolved' &&
       <button type="button" onClick={() => onDraft(selectedEdge, resolution.bodyId)}>Уклон</button>}
   </section>;
