@@ -63,7 +63,8 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Schema 34 adds signed draft on one named outer polygon wall. The selected neutral cap fixes the cross-section. Positive angles remove material toward the opposite end. History supports angle and cap edits, undo and removal. Rebuild uses a fresh face catalog for both references and rejects invalid geometry before committing. The result is terminal.
 
 ### P1-07 — Workspaces [VERIFIED FOR DOCUMENTED SCOPE]
-- [Workspace command plan](WORKSPACE_COMMAND_PLAN.md) records the nine stages and the Ribbon audit. Thirteen former demos open existing workflows. Four unavailable commands explain their limitations.
+- [Workspace command plan](WORKSPACE_COMMAND_PLAN.md) records the nine stages and the Ribbon audit. At acceptance, thirteen former demos opened existing workflows and four unavailable commands explained their limitations.
+- [Workspace extensions](WORKSPACE_EXTENSIONS.md) track those four commands separately. The blind hole command uses a circular sketch and a cap-supported cut.
 - Schema 37 stores editable single-bend sheet parameters. [FreeCAD reference measurements](../tests/sheet-metal/README.md) cover four angles, ANSI K calibration, flat length and DXF bend placement. The kernel also builds an equal-angle two-bend Z-profile and exports its rectangular blank with two bend marks. The Z-profile dialog previews both marks and supports edits. FreeCAD verified the 90° Z-profile blank, both bend centers and formed volume. General unfolding remains open.
 - [Drawing review](reuse/DRAWING_REVIEW.md) refreshes local assembly views across sheets in one edit, lists unresolved references and checks DXF omissions and degradation in both output modes.
 - [Mechanism preview](reuse/MECHANISMS.md) supports bounded drag, numeric and keyboard input, two-drive closure with world pose checks, and one-step undo using existing mate records.
