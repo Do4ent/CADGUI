@@ -1,5 +1,6 @@
+import {updateCylinderMate} from './cylinderMateLinks';
 import type {KernelClient} from '../kernel/client';
-import type {ExactModelState, PlanarFaceInspection, PlanarFaceDescriptor} from '../kernel/types';
+import type {ExactModelState, CylinderFaceDescriptor, PlanarFaceInspection, PlanarFaceDescriptor} from '../kernel/types';
 import type {SketchModelState} from '../sketch/types';
 import {rebindPlanarFace} from '../sketch/rebindPlanarFace';
 import {assertAssemblyPlanarFaceSource, captureAssemblyPlanarFaceReference,
@@ -13,6 +14,7 @@ export interface SplitFaceRequest {
   partner: string;
   body: string;
   originalIndex: number;
+  cylinders?: readonly CylinderFaceDescriptor[];
   faces: readonly PlanarFaceDescriptor[];
 }
 export type ChooseSplitFace = (request: SplitFaceRequest) => Promise<number>;
@@ -72,6 +74,11 @@ export async function rebuildPlanarMates(
 
   const result: AssemblyMate[] = [];
   for (const mate of mates) {
+    if ('coaxial' in mate && mate.cylinderFaces &&
+        (changed(mate.cylinderFaces.leader) || changed(mate.cylinderFaces.follower))) {
+      result.push(await updateCylinderMate(mate, old, next, client.inspectPlanarFaces, choose));
+      continue;
+    }
     if (!('leaderFace' in mate) || (!changed(mate.leaderFace) && !changed(mate.followerFace))) {
       result.push(mate);
       continue;

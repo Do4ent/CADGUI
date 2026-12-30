@@ -272,7 +272,7 @@ def test_pick_and_link_both_cylinders_in_3d(page, tmp_path):
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+z')
     undone = save_document(page, tmp_path, 'linked-undo.json')
-    assert undone['assemblyFixedMates'] == []
+    assert undone.get('assemblyFixedMates', []) == before.get('assemblyFixedMates', []) == []
     assert undone['schemaVersion'] == before['schemaVersion']
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+y')

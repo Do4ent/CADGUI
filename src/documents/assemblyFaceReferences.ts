@@ -53,10 +53,11 @@ export function exactBodySnapshotDigest(body: ExactBody): string {
   return digest;
 }
 
-export function assertAssemblyPlanarFaceSource(sources: FaceSources, reference: AssemblyPlanarFaceReference): void {
+export function assertAssemblyPlanarFaceSource(sources: FaceSources, reference: AssemblyPlanarFaceReference, kind: 'planar'|'cylindrical' = 'planar'): void {
   const occurrence = sources.instances.find(item => item.id === reference.occurrenceId);
   const body = sources.bodies.find(item => item.id === reference.sourceBodyId);
   if (!body || occurrence?.sourceBodyId !== reference.sourceBodyId || exactBodySnapshotDigest(body) !== reference.snapshotDigest) {
+    if (kind === 'cylindrical') throw Error('Геометрия цилиндрической грани изменилась.');
     throw Error('Геометрия плоской грани изменилась. Сначала отсоедините сопряжение.');
   }
 }
