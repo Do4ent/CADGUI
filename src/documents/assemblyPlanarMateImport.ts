@@ -1,3 +1,4 @@
+import {updateCylinderMate} from './cylinderMateLinks';
 import {resolveAssemblyPlanarFaceReference,type InspectPlanarFaces} from './assemblyFaceReferences';
 import {planarMateTransformMatches} from './planarMateTransform';
 import type {CadDocument} from './documentModel';
@@ -14,6 +15,9 @@ export async function verifyImportedPlanarMates(document: CadDocument, inspect: 
     return pending;
   };
   for (const mate of document.assemblyFixedMates??[]) {
+    if ('coaxial' in mate && mate.cylinderFaces) {
+      await updateCylinderMate(mate,sources,sources,inspectSnapshot);
+    }
     if (!('leaderFace' in mate)) continue;
     const leader = await resolveAssemblyPlanarFaceReference(sources,mate.leaderFace,inspectSnapshot);
     const follower = await resolveAssemblyPlanarFaceReference(sources,mate.followerFace,inspectSnapshot);

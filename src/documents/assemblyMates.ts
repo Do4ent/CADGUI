@@ -47,6 +47,7 @@ export interface CoaxialAssemblyMate extends FixedAssemblyMate {
   coaxialPivot?: Triple;
   coaxialAngle?: number;
   angularLimits?: AngularLimits;
+  cylinderFaces?: {leader: AssemblyPlanarFaceReference; follower: AssemblyPlanarFaceReference};
 }
 export interface PlanarAssemblyMate extends FixedAssemblyMate {
   leaderFace: AssemblyPlanarFaceReference;
@@ -136,6 +137,20 @@ export const validHingePivot = (pivot: unknown): pivot is Triple =>
   Array.isArray(pivot) && pivot.length === 3 && Array.from(pivot).every(coordinate =>
     typeof coordinate === 'number' && Math.abs(coordinate) <= MAX_HINGE_PIVOT_COORDINATE);
 
+function validateCylinderFaces(value: unknown, leaderId: string, followerId: string): NonNullable<CoaxialAssemblyMate['cylinderFaces']> {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 ||
+      !Object.hasOwn(value, 'leader') || !Object.hasOwn(value, 'follower')) {
+    throw Error('Некорректные ссылки на цилиндрические грани');
+  }
+  const pair = value as Record<string, unknown>;
+  const leader = validateAssemblyPlanarFaceReference(pair.leader);
+  const follower = validateAssemblyPlanarFaceReference(pair.follower);
+  if (leader.occurrenceId !== leaderId || follower.occurrenceId !== followerId) {
+    throw Error('Ссылки на цилиндрические грани не соответствуют вхождениям сопряжения');
+  }
+  return {leader, follower};
+}
+
 /** Evaluate a validated mate in its leader frame without modifying its zero pose. */
 export function drivenLocalPose(mate: AssemblyMate) {
   const offset = 'distance' in mate
@@ -199,24 +214,27 @@ export function resolveAssemblyPoses(
     const hasAngularLimits = 'angularLimits' in mate;
     const hasHinge = 'hingeAngle' in mate || 'hingeAxis' in mate || 'hingePivot' in mate;
     const hasSlider = 'sliderAxis' in mate || 'sliderOffset' in mate;
+    const hasCylinderFaces = 'cylinderFaces' in mate;
     if (hasSlider) {
       if (!('sliderAxis' in mate) || !('sliderOffset' in mate) ||
           'coaxial' in mate || 'distance' in mate || 'direction' in mate || 'angle' in mate ||
-          'leaderFace' in mate || 'followerFace' in mate || hasHinge || hasAxialDrive || hasSpin ||
+          'leaderFace' in mate || 'followerFace' in mate || hasHinge || hasAxialDrive || hasSpin || hasCylinderFaces ||
           hasAngularLimits || !validHingeAxis(mate.sliderAxis) || !validAxialOffset(mate.sliderOffset) ||
           (hasAxialLimits && !validAxialLimits(mate.axialLimits, mate.sliderOffset))) {
         throw new Error('Некорректное поступательное сопряжение');
       }
-    } else if ('coaxial' in mate || hasAxialDrive || hasAxialLimits || hasSpin || (hasAngularLimits && !hasHinge)) {
+    } else if ('coaxial' in mate || hasAxialDrive || hasAxialLimits || hasSpin || hasCylinderFaces || (hasAngularLimits && !hasHinge)) {
       if (!('coaxial' in mate) || mate.coaxial !== true || 'distance' in mate || 'direction' in mate ||
           'angle' in mate || 'leaderFace' in mate || 'followerFace' in mate || hasHinge ||
           (hasAxialDrive && (!validCoaxialAxis(mate.coaxialAxis) || !validAxialOffset(mate.axialOffset))) ||
           (hasAxialLimits && (!hasAxialDrive || !validAxialLimits(mate.axialLimits, mate.axialOffset))) ||
           (hasSpin && (!hasAxialDrive || !validHingePivot(mate.coaxialPivot) ||
             !validMateAngle(mate.coaxialAngle))) ||
+          (hasCylinderFaces && (!hasAxialDrive || !hasSpin)) ||
           (hasAngularLimits && (!hasSpin || !validAngularLimits(mate.angularLimits, mate.coaxialAngle)))) {
         throw new Error('Некорректное сопряжение соосности');
       }
+      if (hasCylinderFaces) validateCylinderFaces(mate.cylinderFaces, leaderId, followerId);
     }
     if (hasHinge) {
       if (!('hingeAngle' in mate) || !('hingeAxis' in mate) ||
@@ -388,6 +406,8 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     if ((isCoaxial || isSlider) && hasAxialLimits) keys.push('axialLimits');
     const hasSpin = Object.hasOwn(raw, 'coaxialPivot') || Object.hasOwn(raw, 'coaxialAngle');
     if (isCoaxial && hasSpin) keys.push('coaxialPivot', 'coaxialAngle');
+    const hasCylinderFaces = Object.hasOwn(raw, 'cylinderFaces');
+    if (isCoaxial && hasCylinderFaces) keys.push('cylinderFaces');
     const hasAngularLimits = Object.hasOwn(raw, 'angularLimits');
     if ((isCoaxial || isHinge) && hasAngularLimits) keys.push('angularLimits');
     if ((isCoaxial && raw.coaxial !== true) ||
@@ -399,6 +419,7 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
     if ((hasAxialDrive && (!isCoaxial || !validCoaxialAxis(raw.coaxialAxis) || !validAxialOffset(raw.axialOffset))) ||
         (isCoaxial && hasAxialLimits && (!hasAxialDrive || !validAxialLimits(raw.axialLimits, raw.axialOffset))) ||
         (hasSpin && (!hasAxialDrive || !validHingePivot(raw.coaxialPivot) || !validMateAngle(raw.coaxialAngle))) ||
+        (hasCylinderFaces && (!hasAxialDrive || !hasSpin)) ||
         (isCoaxial && hasAngularLimits && (!hasSpin || !validAngularLimits(raw.angularLimits, raw.coaxialAngle)))) {
       throw Error('Некорректное сопряжение соосности');
     }
@@ -433,6 +454,7 @@ export function validateAssemblyMates(value: unknown): AssemblyMate[] {
       ...(hasAxialDrive ? {coaxialAxis: [...raw.coaxialAxis]} : {}),
       ...(hasAxialLimits ? {axialLimits: [raw.axialLimits[0], raw.axialLimits[1]]} : {}),
       ...(hasSpin ? {coaxialPivot: [...raw.coaxialPivot]} : {}),
+      ...(hasCylinderFaces ? {cylinderFaces: validateCylinderFaces(raw.cylinderFaces, raw.leaderId, raw.followerId)} : {}),
       ...(hasAngularLimits ? {angularLimits: [raw.angularLimits[0], raw.angularLimits[1]]} : {}),
     };
   });

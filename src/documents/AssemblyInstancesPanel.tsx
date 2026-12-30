@@ -1,3 +1,4 @@
+import {updateCylinderMate} from './cylinderMateLinks';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {ExactBody,Vec3} from '../kernel/types';
@@ -44,6 +45,21 @@ type Props = {
 
 export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,world,mates,bodies,inspectPlanarFaces,onViewportPick,onFaceHighlights,creationPickActive,canCreateMate,onCreateMate,onDetach,onEditParameter,onChange,onGroupsChange}:Props) {
  const [draft,setDraft]=useState<{id:string;sourceBodyId:string;name:string;parentId:string;values:string[]}|null>(null);
+ const [verified,setVerified]=useState<AssemblyMate|null>(null);
+ const [checking,setChecking]=useState<AssemblyMate|null>(null);
+ const verification=useRef(0);
+ useEffect(()=>()=>{verification.current++;},[mates,instances,bodies]);
+ const refresh=async(mate:CoaxialAssemblyMate)=>{
+  const ticket=++verification.current;
+  setChecking(mate);setVerified(null);setError('');
+  const sources={instances,bodies};
+  try{
+   await updateCylinderMate(mate,sources,sources,inspectPlanarFaces);
+   if(ticket===verification.current)setVerified(mate);
+  }catch(issue){
+   if(ticket===verification.current)setError(issue instanceof Error?issue.message:String(issue));
+  }finally{setChecking(previous=>previous===mate?null:previous);}
+ };
  const [removing,setRemoving]=useState<AssemblyInstance|null>(null);
  const [bomOpen,setBomOpen]=useState(false);
  const [error,setError]=useState('');
@@ -199,6 +215,11 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
     <button type="button" disabled={!source||!!leader} onClick={()=>open(instances.find(item=>item.id===instance.id))}>Изменить вхождение</button>
     {leader&&mate&&<>
      <p>{'coaxial' in mate ? mateParameterDetails.coaxial.title : details&&parameter ? `${details.title}${parameter.axis ? ` · ось ${formatHingeAxis(parameter.axis)}` : ''} · ${parameter.value} ${details.unit}` : 'leaderFace' in mate ? 'Совмещение плоских граней' : 'Фиксированное сопряжение'} · {leader.name}</p>
+     {'coaxial' in mate&&mate.cylinderFaces&&<>
+      <p>Ось привязана к граням №{mate.cylinderFaces.leader.faceIndex+1} и №{mate.cylinderFaces.follower.faceIndex+1}</p>
+      <button type="button" disabled={!!checking} onClick={()=>void refresh(mate)}>Обновить привязку</button>
+      {verified===mate&&<p role="status">Привязка проверена</p>}
+     </>}
      {parameter?.kind==='coaxial'&&<p>Осевое смещение {String(parameter.value).replace('.', ',')} мм</p>}
      {parameter?.axialLimits&&<p>Осевой ход от {String(parameter.axialLimits[0]).replace('.', ',')} до {String(parameter.axialLimits[1]).replace('.', ',')} мм</p>}
      {parameter?.coaxialAngle!==undefined&&<p>Угол поворота {String(parameter.coaxialAngle).replace('.', ',')}°</p>}

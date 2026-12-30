@@ -1,3 +1,5 @@
+import {SplitFaceDialog} from '../sketch/SplitFaceDialog';
+import type {ChooseSplitFace,SplitFaceRequest} from '../documents/rebuildPlanarMates';
 import {SurfaceDialog} from './SurfaceDialog';
 import {StripDialog} from './StripDialog';
 import {stripMetrics} from './sheetStrip';
@@ -19,7 +21,7 @@ import {removeExactBodies,upsertExactBody} from './model';
 import type {ExactModelState,ExactSelection,KernelRequest,KernelOutput,KernelBodyResult,Vec3} from './types';
 import {ExactSelectionRuntime} from './selection';
 import './exactModel.css';
-export interface ExactModelPanelProps {runtime:ExactSelectionRuntime;onSelectBody:(bodyId:string)=>void;state:ExactModelState;onChange:(state:ExactModelState)=>void;selected:ExactSelection|null;onSelect:(selection:ExactSelection|null)=>void;documentId:string;revision?:object}
+export interface ExactModelPanelProps {runtime:ExactSelectionRuntime;onSelectBody:(bodyId:string)=>void;state:ExactModelState;onChange:(state:ExactModelState,label?:string,current?:()=>boolean,choose?:ChooseSplitFace)=>void|Promise<void>;selected:ExactSelection|null;onSelect:(selection:ExactSelection|null)=>void;documentId:string;revision?:object}
 export function validExactNumber(value:string,size=false){const n=Number(value);return value.trim()!==''&&Number.isFinite(n)&&(size?n>=1e-5&&n<=1e6:Math.abs(n)<=1e6);}
 export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSelectBody,documentId,revision=state}:ExactModelPanelProps){
  const [surfaceDraft,setSurfaceDraft]=useState<{
@@ -28,6 +30,13 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  const [sheetDraft,setSheetDraft]=useState<{z?:boolean;strip?:boolean;target?:ExactModelState['bodies'][number]}|null>(null);
  const [tubeDraft,setTubeDraft]=useState<{route?:boolean;target?:ExactModelState['bodies'][number]}|null>(null);
  const [mode,setMode]=useState<'box'|'cylinder'|'boolean'|null>(null),[values,setValues]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[inspection,setInspection]=useState<{id:string;brep:string;result:KernelBodyResult}|null>(null);
+ type Choice={request:SplitFaceRequest;resolve:(index:number)=>void;cancel:()=>void};
+ const [choice,setChoice]=useState<Choice|null>(null);
+ const pendingChoice=useRef<Choice|null>(null);
+ useEffect(()=>()=>{
+  pendingChoice.current?.cancel();
+  pendingChoice.current=null;
+ },[documentId,revision]);
  const alive=useRef(true),generation=useRef(0),current=useRef({state,documentId,onChange,revision});current.current={state,documentId,onChange,revision};
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;};},[]);
  useEffect(()=>{generation.current++;setMode(null);setTubeDraft(null);setSheetDraft(null);setSurfaceDraft(null);setBusy(false);setInspection(null);setError('');},[documentId]);
@@ -56,7 +65,16 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
           request.op==='sheet-strip'?{sheetStrip:request.parameters}:
           request.op==='tube-route'?{tubeRoute:request.parameters}:request.op==='sheet-z'?{sheetZ:request.parameters}:
           request.op==='tube'?{tube:request.parameters}:request.op==='sheet-metal'?{sheetMetal:request.parameters}:{})};
-     change(upsertExactBody(base,created));
+     const choose:ChooseSplitFace=request=>new Promise((resolve,reject)=>{
+      const cancel=()=>reject(Error('Замена грани отменена. Геометрия и положение сохранены.'));
+      if(!fresh()){cancel();return;}
+      const prompt={request,resolve,cancel};
+      pendingChoice.current=prompt;
+      setChoice(prompt);
+     });
+     const update=change(upsertExactBody(base,created),undefined,fresh,choose);
+     if(update)await update;
+     if(!alive.current||token!==generation.current)return;
      onSelectBody(id);setInspection({id,brep:created.brep,result});setMode(null);setTubeDraft(null);setSheetDraft(null);setSurfaceDraft(null);
     }else if(body)setInspection({id:body.id,brep:body.brep,result});}
   }catch(e){if(fresh())setError(e instanceof Error?e.message:String(e));}finally{if(alive.current&&token===generation.current)setBusy(false);}
@@ -111,6 +129,9 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  {button('Импорт поверхности STEP',()=>{surfaceImport.current=true;fileRef.current?.click();})}
  {button('Импорт STEP',()=>{surfaceImport.current=false;fileRef.current?.click();})}{button('Экспорт STEP',()=>body&&void run({op:surface?'export-surface':'export-step',brep:body.brep}),!body)}{button('Проверить тело',()=>body&&void run({op:surface?'inspect-surface':'inspect',brep:body.brep}),!body)}{button('Удалить тело',()=>{if(body){onChange(removeExactBodies(state,[body.id]));onSelect(null);setInspection(null);}},!body)}
  </div><input ref={fileRef} type="file" accept=".step,.stp" aria-label="Файл STEP" onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(!/\.(step|stp)$/i.test(file.name)||file.size===0||file.size>10_000_000){setError('Выберите непустой STEP-файл размером до 10 МБ');return;}const importSkin=surfaceImport.current,snapshot=current.current,readGeneration=generation.current;try{const text=await file.text();if(readGeneration!==generation.current||!alive.current||current.current.state!==snapshot.state||current.current.documentId!==snapshot.documentId||current.current.revision!==snapshot.revision)return;void run({op:importSkin?'import-surface':'import-step',text},true,file.name.slice(0,200),'#2378e8');}catch(e){setError(String(e));}}}/>
+ {choice&&pendingChoice.current===choice&&<SplitFaceDialog {...choice.request}
+  onChoose={index=>{pendingChoice.current=null;setChoice(null);choice.resolve(index);}}
+  onCancel={()=>{pendingChoice.current=null;setChoice(null);choice.cancel();}}/>}
  {busy&&<div role="status">Вычисление точной геометрии… <button type="button" onClick={cancel}>Отменить вычисление</button></div>}{error&&!tubeDraft&&!sheetDraft&&!surfaceDraft&&<div role="alert">{error}</div>}
  <ul aria-label="Точные тела">{state.bodies.map(b=><li key={b.id} data-exact-body-row={b.id} data-exact-body-id={b.id}><button type="button" aria-pressed={validSelection?.reference.bodyId===b.id} onClick={()=>{onSelectBody(b.id);setInspection(null);}}>{b.name}</button><label><input type="checkbox" aria-label={`Показывать тело ${b.name}`} checked={b.visible} disabled={busy} onChange={()=>onChange(upsertExactBody(state,{...b,visible:!b.visible}))}/>Видимость</label><input type="color" aria-label={`Цвет тела ${b.name}`} value={b.color} disabled={busy} onChange={e=>onChange(upsertExactBody(state,{...b,color:e.target.value}))}/></li>)}</ul>
  {inspection&&inspection.id===body?.id&&inspection.brep===body.brep&&<dl>{!surface&&<><dt>Объём, мм³</dt><dd data-exact-volume={inspection.result.volume}>{inspection.result.volume}</dd></>}<dt>Площадь, мм²</dt><dd data-exact-area={inspection.result.area}>{inspection.result.area}</dd><dt>Границы, мм</dt><dd data-exact-bounds={JSON.stringify(inspection.result.bounds)}>{inspection.result.bounds.map(p=>p.join(', ')).join(' → ')}</dd><dt>Топология</dt><dd data-exact-solids={inspection.result.topology.solids}>Тел: {inspection.result.topology.solids}; граней: {inspection.result.topology.faces}; рёбер: {inspection.result.topology.edges}; вершин: {inspection.result.topology.vertices}</dd></dl>}

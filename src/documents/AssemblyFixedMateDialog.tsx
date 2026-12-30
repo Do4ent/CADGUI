@@ -101,7 +101,7 @@ type Props = {
  paths: ReadonlyMap<string, readonly string[]>;
  bodies: readonly ExactBody[];
  inspectPlanarFaces: InspectPlanarFaces;
- onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial',axialOffset?:number,coaxialAngle?:number,axialLimits?:AxialLimits,angularLimits?:AngularLimits)=>Promise<void>;
+ onAttachFaceMate: (leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind?:'planar'|'coaxial',axialOffset?:number,coaxialAngle?:number,axialLimits?:AxialLimits,angularLimits?:AngularLimits,linkCylinders?:boolean)=>Promise<void>;
  onAttach: (leaderId: string, followerId: string, parameter?: MateParameter) => void;
  onClose: () => void;
  onViewportPick: (request:AssemblyViewportFacePick|null) => void;
@@ -202,6 +202,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const [kind,setKind]=useState<'fixed'|'planar'|MateParameter['kind']>('fixed');
  const [value,setValue]=useState('');
  const [coaxialAngleInput,setCoaxialAngleInput]=useState('0');
+ const [linkCylinders,setLinkCylinders]=useState(false);
  const [axialLimitsInput,setAxialLimitsInput]=useState(()=>coaxialLimitsInput());
  const [angularLimitsInput,setAngularLimitsInput]=useState(()=>coaxialLimitsInput());
  const [axisSource,setAxisSource]=useState<MateAxisSource>('manual');
@@ -335,7 +336,9 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
   if(faceMate){
    const controller=new AbortController();
    pending.current=controller;setBusy(true);setError('');
-   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,kind,axialOffset,coaxialAngle,axialLimits??undefined,angularLimits??undefined)
+   void onAttachFaceMate(leaderId,followerId,Number(leaderIndex),Number(followerIndex),inspectPlanarFaces,controller.signal,
+    kind,axialOffset,coaxialAngle,axialLimits??undefined,angularLimits??undefined,
+    ...(kind==='coaxial'&&linkCylinders?[true] as const:[]))
     .then(()=>{if(!controller.signal.aborted)onClose();})
     .catch(error=>{if(!controller.signal.aborted)setError(String(error));})
     .finally(()=>{if(!controller.signal.aborted){pending.current=null;setBusy(false);}});
@@ -348,7 +351,7 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  }}>
   <label>Тип сопряжения <select aria-label="Тип сопряжения" disabled={busy} value={kind} onChange={event=>{
    const next=event.target.value;
-   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'||next==='slider'){setKind(next);setPivotOffset(undefined);setAxisSource('manual');setAxisReversed(false);setValue(next==='coaxial'||next==='slider'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
+   if(next==='fixed'||next==='angular'||next==='distance'||next==='planar'||next==='coaxial'||next==='hinge'||next==='slider'){setKind(next);setLinkCylinders(false);setPivotOffset(undefined);setAxisSource('manual');setAxisReversed(false);setValue(next==='coaxial'||next==='slider'?'0':'');setCoaxialAngleInput('0');setAxialLimitsInput(coaxialLimitsInput());setAngularLimitsInput(coaxialLimitsInput());setError('');setLeaderFace(undefined);setFollowerFace(undefined);}
   }}>
    <option value="fixed">Фиксированное</option>
    <option value="distance">По расстоянию</option>
@@ -401,6 +404,15 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
     disabled={busy} onSelect={index=>setFollowerFace(followerBody&&{sourceBodyId:followerBody.id,brep:followerBody.brep,index})}
     onPick={button=>beginPick('follower',button)} pickLabel="Выбрать цилиндрическую грань ведомого в 3D"
     emptyMessage="У ведомого вхождения нет цилиндрических граней."/>
+   <label style={{display:'flex',alignItems:'center',gap:6}}>
+    <span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>
+    <input type="checkbox" checked={linkCylinders} disabled={busy}
+     onChange={event=>{setLinkCylinders(event.target.checked);setError('');}}/>
+    Привязать ось к граням
+   </label>
+   <p>{linkCylinders
+    ?'При перестроении ось обновляется по привязанным граням. Для потерянной опорной грани потребуется выбрать замену.'
+    :'Ось сохраняется в положении на момент создания сопряжения. Изменения граней не обновляют сохранённую ось.'}</p>
    <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minInlineSize:0}}>
     <MateParameterField kind={kind} value={value} onChange={value=>{setValue(value);setError('');}}/>
     <CoaxialAngleField value={coaxialAngleInput} onChange={value=>{setCoaxialAngleInput(value);setError('');}}/>

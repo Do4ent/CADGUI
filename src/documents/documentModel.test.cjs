@@ -268,6 +268,26 @@ assert.throws(()=>validateDocument({...planarDocument,exactModel:{...planarDocum
 assert.throws(()=>validateDocument({...planarDocument,assemblyFixedMates:[{...planarMate,leaderFace:planarMate.followerFace}]}),/не соответствуют вхождениям/);
 assert.throws(()=>validateDocument({...planarDocument,assemblyFixedMates:[{...planarMate,angle:30}]}),/Некорректное сопряжение/);
 
+const {leaderFace:leaderCylinder,followerFace:followerCylinder,...coaxialPose}=planarMate;
+const drivenCoaxial={...coaxialPose,coaxial:true,coaxialAxis:[0,0,1],axialOffset:0,coaxialPivot:[0,0,0],coaxialAngle:0};
+const linkedCoaxial={...drivenCoaxial,cylinderFaces:{leader:leaderCylinder,follower:followerCylinder}};
+const linkedCoaxialDocument={...planarDocument,schemaVersion:52,assemblyFixedMates:[linkedCoaxial]};
+assert.deepEqual(plain(parseDocument(serializeDocument(linkedCoaxialDocument))),plain(linkedCoaxialDocument));
+assert.throws(()=>validateDocument({...linkedCoaxialDocument,schemaVersion:51}),/схему 52/);
+assert.throws(()=>validateDocument({...linkedCoaxialDocument,exactModel:{...linkedCoaxialDocument.exactModel,bodies:[changedPlanarSource]}}),/Геометрия цилиндрической грани изменилась/);
+const wrongCylinderSource={...leaderCylinder,sourceBodyId:'missing'};
+assert.throws(()=>validateDocument({...linkedCoaxialDocument,assemblyFixedMates:[
+ {...linkedCoaxial,cylinderFaces:{...linkedCoaxial.cylinderFaces,leader:wrongCylinderSource}},
+]}),/Геометрия цилиндрической грани изменилась/);
+const validatedCoaxial=validateDocument(linkedCoaxialDocument).assemblyFixedMates[0];
+assert.notEqual(validatedCoaxial.cylinderFaces,linkedCoaxial.cylinderFaces);
+assert.notEqual(validatedCoaxial.cylinderFaces.leader,leaderCylinder);
+assert.notEqual(validatedCoaxial.cylinderFaces.follower,followerCylinder);
+const canonicalCoaxial=validateDocument({...linkedCoaxialDocument,assemblyFixedMates:[drivenCoaxial]});
+assert.equal(canonicalCoaxial.schemaVersion,47);
+assert.deepEqual(plain(canonicalCoaxial.assemblyFixedMates),[drivenCoaxial]);
+console.log('PASS schema52 linked coaxial records, source validation, round trip and canonical snapshot schema');
+
 assert.ok(!Object.hasOwn(validateDocument({...document,schemaVersion:14}),'assemblyInstances'));
 assert.throws(()=>validateDocument({...assemblyDocument,schemaVersion:14}),/схему 15/);
 for (const instances of [[occurrence,occurrence],[{...occurrence,sourceBodyId:'missing'}],[{...occurrence,rotation:[0,0,361]}]]) {
@@ -277,7 +297,7 @@ const detachedAssembly = validateDocument(assemblyDocument);
 detachedAssembly.assemblyInstances[0].position[0]=99;
 assert.equal(occurrence.position[0],1);
 assert.deepEqual(plain(parseDocument(serializeDocument(document))), plain(document));
-for (const value of [null, [], 42, {}, {...document,schemaVersion:52}, {...document,name:' '}, {...document,id:''}, {...document,modifiedAt:'bad'}, {...document,items:[item,item]}]) assert.throws(() => validateDocument(value));
+for (const value of [null, [], 42, {}, {...document,schemaVersion:53}, {...document,name:' '}, {...document,id:''}, {...document,modifiedAt:'bad'}, {...document,items:[item,item]}]) assert.throws(() => validateDocument(value));
 const group = {id:'module',name:'Module',position:[10,0,0],rotation:[0,0,90]};
 const subgroup = {id:'stage',name:'Stage',parentId:group.id,position:[2,0,0],rotation:[0,0,90]};
 const nestedPart = {...occurrence,parentId:subgroup.id,position:[3,0,0],rotation:[0,0,0]};

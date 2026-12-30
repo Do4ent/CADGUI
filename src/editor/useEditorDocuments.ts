@@ -1,3 +1,4 @@
+import {cylinderReference} from '../documents/cylinderMateLinks';
 import {verifyParametricBodies} from '../kernel/verifyParametricBodies';
 import {terminalModifiers} from '../sketch/cutGraph';
 import type {ChooseSplitFace} from '../documents/rebuildPlanarMates';
@@ -28,6 +29,7 @@ const isDirty=(tab:EditorTab)=>tab.saved!==fingerprint(tab.document);
 
 function needsFeatureRebuild({document}:EditorTab):boolean{
  const {cuts,suppressedFeatures}=document.sketchModel;
+ if(document.assemblyFixedMates?.some(m=>'coaxial' in m&&m.cylinderFaces))return true;
  if(document.exactModel.bodies.some(body=>body.tube||body.sheetMetal||body.sheetZ||body.sheetStrip||body.surface||body.tubeRoute))return true;
  if(terminalModifiers(document.sketchModel).length)return true;
  return cuts?.some(cut=>cut.targetCap!==undefined&&!suppressedFeatures?.some(record=>record.featureId===cut.id))??false;
@@ -141,6 +143,10 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
    validateAssemblyMates(assemblyFixedMates);
    const faceSources = {instances:assemblyInstances??[],bodies:exactModel.bodies};
    for (const mate of assemblyFixedMates) {
+    if ('coaxial' in mate && mate.cylinderFaces) {
+     assertAssemblyPlanarFaceSource(faceSources,mate.cylinderFaces.leader,'cylindrical');
+     assertAssemblyPlanarFaceSource(faceSources,mate.cylinderFaces.follower,'cylindrical');
+    }
     if (!('leaderFace' in mate)) continue;
     assertAssemblyPlanarFaceSource(faceSources,mate.leaderFace);
     assertAssemblyPlanarFaceSource(faceSources,mate.followerFace);
@@ -178,7 +184,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
     : createMate(world,leaderId,followerId,parameter.value);
   commitScene(items,modelAnnotations,exactModel,sketchModel,assemblyInstances,[...assemblyFixedMates,mate]);
  };
- const attachAssemblyFaceMate=async(leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind:'planar'|'coaxial'='planar',axialOffset=0,coaxialAngle=0,axialLimits?:AxialLimits,angularLimits?:AngularLimits)=>{
+ const attachAssemblyFaceMate=async(leaderId:string,followerId:string,leaderFaceIndex:number,followerFaceIndex:number,inspect:InspectPlanarFaces,signal:AbortSignal,kind:'planar'|'coaxial'='planar',axialOffset=0,coaxialAngle=0,axialLimits?:AxialLimits,angularLimits?:AngularLimits,linkCylinders=false)=>{
   const {items,modelAnnotations,exactModel,sketchModel,assemblyInstances,assemblyGroups,assemblyFixedMates=[]}=active.document;
   const sources = {instances:assemblyInstances??[],bodies:exactModel.bodies};
   const inspections = new Map<string, ReturnType<InspectPlanarFaces>>();
@@ -195,8 +201,9 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
    const body=sources.bodies.find(item=>item.id===instance?.sourceBodyId);
    if(!body || !Number.isSafeInteger(index) || index<0) throw Error('Цилиндрическая грань недоступна');
    const catalog=await inspectSnapshot(body.brep);
-   const face=catalog.cylinders?.find(item=>item.faceIndex===index);
-   if(catalog.brep!==body.brep || !face) throw Error('Цилиндрическая грань недоступна');
+   const matches=catalog.cylinders?.filter(item=>item.faceIndex===index);
+   const face=matches?.length===1?matches[0]:undefined;
+   if(catalog.kind!=='planar-faces'||catalog.brep!==body.brep || !face) throw Error('Цилиндрическая грань недоступна');
    return face;
   };
   let mate:AssemblyMate;
@@ -214,7 +221,11 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
    // The geometric solver may flip its target for the shortest rotation.
    // Preserve the leader's original direction for signed offset edits.
    mate={leaderId,followerId,coaxial:true,...pose,coaxialAxis:[...first.direction],axialOffset,
-    coaxialPivot:[...first.origin],coaxialAngle,...stops};
+    coaxialPivot:[...first.origin],coaxialAngle,...stops,
+    ...(linkCylinders?{cylinderFaces:{
+     leader:cylinderReference(sources,leaderId,leaderFaceIndex),
+     follower:cylinderReference(sources,followerId,followerFaceIndex),
+    }}:{})};
   }else{
    const [leaderFace,followerFace] = await Promise.all([
     captureAssemblyPlanarFaceReference(sources,leaderId,leaderFaceIndex,inspectSnapshot),
@@ -296,8 +307,11 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   const {assemblyInstances:instances=[],assemblyFixedMates:mates=[],assemblyGroups:groups=[]}=doc;
   const bodies=new Map(exact.bodies.map(body=>[body.id,body.brep]));
   const changed=new Set(doc.exactModel.bodies.filter(body=>bodies.get(body.id)!==body.brep).map(body=>body.id));
-  if(!mates.some(mate=>'leaderFace' in mate &&
-    (changed.has(mate.leaderFace.sourceBodyId)||changed.has(mate.followerFace.sourceBodyId)))){
+  if(!mates.some(mate=>{
+   if('leaderFace' in mate)return changed.has(mate.leaderFace.sourceBodyId)||changed.has(mate.followerFace.sourceBodyId);
+   if('coaxial' in mate&&mate.cylinderFaces)return changed.has(mate.cylinderFaces.leader.sourceBodyId)||changed.has(mate.cylinderFaces.follower.sourceBodyId);
+   return false;
+  })){
    return commitScene(doc.items,doc.modelAnnotations,exact,sketch);
   }
   const sources=assemblySources(exact,sketch);
@@ -320,7 +334,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   ...(state.cuts??[]).map(feature=>({id:feature.id,inputs:[feature.targetBodyId]})),
   ...[...(state.fusions??[]),...(state.bodyBooleans??[])].map(feature=>({id:feature.id,inputs:[feature.aBodyId,feature.bBodyId]}))
  ];
- const setExactModel=(next:ExactModelState,_label?:string)=>{
+ const setExactModel=(next:ExactModelState,_label?:string,current=()=>true,choose?:ChooseSplitFace)=>{
   let exact=validateExactModelState(next);
   const remaining=new Set(exact.bodies.map(body=>body.id));
   const owned=new Set(ownedSketchBodyIds(active.document.sketchModel));
@@ -338,6 +352,15 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
   const consumedTargets=new Set(bodyDependencies(sketch).filter(feature=>!suppressed.has(feature.id)).flatMap(feature=>feature.inputs));
   const revealTargets=new Set(bodyDependencies(active.document.sketchModel).filter(feature=>!previouslySuppressed.has(feature.id)&&!retainedFeatures.has(feature.id)).flatMap(feature=>feature.inputs).filter(id=>!consumedTargets.has(id)));
   exact={...exact,bodies:exact.bodies.filter(body=>!owned.has(body.id)||retainedOwned.has(body.id)).map(body=>revealTargets.has(body.id)?{...body,visible:true}:body)};
+  const linkedChange=active.document.assemblyFixedMates?.some(mate=>
+   'coaxial' in mate&&mate.cylinderFaces&&[mate.cylinderFaces.leader,mate.cylinderFaces.follower].some(ref=>{
+    const body=exact.bodies.find(item=>item.id===ref.sourceBodyId);
+    return body&&body.brep!==active.document.exactModel.bodies.find(item=>item.id===ref.sourceBodyId)?.brep;
+   }));
+  if(linkedChange)return setSketchModel(sketch,exact,_label,()=>{
+   if(!current())throw Error('Документ изменился. Повторите перестроение.');
+   return true;
+  },choose);
   validateSketchReferences(sketch,exact);commitScene(active.document.items,active.document.modelAnnotations,exact,sketch);
  };
  // Compatibility for old split-history scene callers. New code uses changeScene/modelUndo/modelRedo.
@@ -357,7 +380,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
  const restoreScene=(document:CadDocument,snapshot:SceneSnapshot):CadDocument=>{
   const {assemblyGroups: _oldGroups,assemblyInstances: _oldInstances,assemblyFixedMates: _oldMates,...previous}=document;
   const {assemblyGroups,assemblyInstances,assemblyFixedMates,...replacement}=snapshot;
-  return {...previous,...replacement,schemaVersion:sceneSchema(replacement.exactModel),...(assemblyGroups===undefined?{}:{assemblyGroups}),...(assemblyInstances===undefined?{}:{assemblyInstances}),...(assemblyFixedMates===undefined?{}:{assemblyFixedMates}),modifiedAt:new Date().toISOString()};
+  return {...previous,...replacement,schemaVersion:sceneSchema(replacement.exactModel,assemblyFixedMates),...(assemblyGroups===undefined?{}:{assemblyGroups}),...(assemblyInstances===undefined?{}:{assemblyInstances}),...(assemblyFixedMates===undefined?{}:{assemblyFixedMates}),modifiedAt:new Date().toISOString()};
  };
  const modelUndo=()=>guardScene(tab=>{
   const previous=tab.history.at(-1);if(!previous)return tab;
@@ -429,7 +452,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
     const tabs=hasTubes||hasSheets||hasSurfaces?workspace.tabs.map(tab=>{
      const exactModel=tab.document.exactModel;
      const bodies=exactModel.bodies.map(({tube,sheetMetal,tubeRoute,sheetZ,sheetStrip,surface,...snapshot})=>surface?{...snapshot,surface:'snapshot' as const}:snapshot);
-     return {...tab,document:{...tab.document,schemaVersion:sceneSchema({...exactModel,bodies}),exactModel:{...exactModel,bodies}}};
+     return {...tab,document:{...tab.document,schemaVersion:sceneSchema({...exactModel,bodies},tab.document.assemblyFixedMates),exactModel:{...exactModel,bodies}}};
     }):workspace.tabs;
     setWorkspace(current=>current===workspace?{...current,tabs,recoveryPending:false,recoveryCanResume:false,recoveryError:message}:current);
    });
