@@ -65,6 +65,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 ### P1-07 — Workspaces
 - [Workspace command plan](WORKSPACE_COMMAND_PLAN.md) lists the proposed sequence, existing entry points and acceptance checks.
 - Schema 37 stores editable single-bend sheet parameters. [FreeCAD reference measurements](../tests/sheet-metal/README.md) cover four angles, ANSI K calibration, flat length and DXF bend placement. The kernel also builds an equal-angle two-bend Z-profile and exports its rectangular blank with two bend marks. The Z-profile dialog previews both marks and supports edits. FreeCAD verified the 90° Z-profile blank, both bend centers and formed volume. General unfolding remains open.
+- [Drawing review](reuse/DRAWING_REVIEW.md) refreshes local assembly views across sheets in one edit, lists unresolved references and checks DXF omissions and degradation in both output modes.
 - [Mechanism preview](reuse/MECHANISMS.md) supports bounded drag, numeric and keyboard input, two-drive closure with world pose checks, and one-step undo using existing mate records.
 - Schema 52 adds [optional links from coaxial mates to cylindrical faces](reuse/CYLINDER_LINKS.md). Single-cylinder replacements update automatically. Ambiguous changes require a choice before committing.
 - Schema 51 adds [open circular loft and sweep surfaces](reuse/SURFACES.md), parametric length trimming, cylindrical extensions, seam checks and single-shell STEP exchange.

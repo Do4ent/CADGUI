@@ -1,3 +1,5 @@
+import {linkedViewCount,refreshAssemblyViews} from './refreshAssemblyViews';
+import {DrawingReviewDialog,reviewTitles,type ReviewKind} from './DrawingReviewDialog';
 import {ChartNoAxesColumn,Link2,ListChecks,MapPinPlus,SkipForward,TableProperties} from 'lucide-react';
 import {AssemblyDrawingViewDialog} from './AssemblyDrawingViewDialog';
 import {assemblyViewEdgeMode,buildAssemblyDrawingView,type AssemblyDrawingSource} from './assemblyDrawingView';
@@ -104,6 +106,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
  const bomVisiblePositions=bomCoverageTable?countVisibleBomPositions(doc,sheet,bomCoverageTable.id):undefined;
  const bomRowSelectionReason=!selectedBom?'Выберите одну таблицу спецификации':!selectedBom.bom?.rows.length?'В спецификации нет строк':undefined;
  const selectedAssemblyView=selected.length===1&&selected[0].assemblyView?selected[0]:undefined;
+ const [review,setReview]=useState<ReviewKind|null>(null);
+ const linkedCount=useMemo(()=>linkedViewCount(doc,context.documentId),[doc,context.documentId]);
  const canProject=assemblyViewSource?.instances.some(instance=>assemblyViewSource.bodies.some(body=>body.id===instance.sourceBodyId));
  const refreshStale=!!bomRefresh&&(bomRefresh.document!==doc||bomRefresh.rows!==assemblyBom);
  const activeEdgePlacement=edgePlacement?.sheetId===sheet.id&&(edgePlacement.mode==='create'||edgePlacement.document)?edgePlacement:undefined;
@@ -355,6 +359,25 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
   }catch(error){fail(error);}
  };
  const busyTask=async(task:()=>Promise<void>)=>{const request=++epoch.current;setBusy(true);setError('');try{await task();}catch(e){if(alive.current&&epoch.current===request)fail(e);}finally{if(alive.current&&epoch.current===request)setBusy(false);}};
+ const updateLinkedViews=()=>{
+  if(!assemblyViewSource||generatingAssemblyView.current||!linkedCount)return;
+  generatingAssemblyView.current=true;
+  const verify=()=>{
+   if(!alive.current||latest.current!==doc||latestAssemblyViewSource.current!==assemblyViewSource){
+    throw Error('Сборка или чертёж изменились. Повторите обновление.');
+   }
+  };
+  void busyTask(async()=>{
+   try{
+    const batch=await refreshAssemblyViews(doc,assemblyViewSource,
+     brep=>kernelClient.execute({op:'inspect',brep}),verify);
+    verify();
+    commit(batch.document,`Обновлено видов: ${batch.count}. Пропущено заблокированных или внешних: ${batch.skipped}.`);
+    setReport(batch.warnings);
+    setWatchAssemblyLinkDiagnostics(true);
+   }finally{generatingAssemblyView.current=false;}
+  });
+ };
  const generateAssemblyView=(orientation:AssemblyViewOrientation,scale:number,existing?:DrawingEntity,edgeMode:AssemblyViewEdgeMode=assemblyViewEdgeMode(existing?.assemblyView))=>{
   if(!assemblyViewSource||generatingAssemblyView.current)return;
   const source=assemblyViewSource;
@@ -472,6 +495,15 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
      onClick={()=>{if(selectedBom)setBomCoverage({tableId:selectedBom.id,filter:'all',order:'saved',query:''});}}>
      <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
     </button>
+   </section>
+   <section aria-label="Связи и экспорт">
+    <h3>Связи и экспорт</h3>
+   <button type="button" disabled={busy||!canProject||!linkedCount||!!activeBomPlacement||!!activeEdgePlacement}
+    title="Перестроить все незаблокированные виды текущей сборки на всех листах" onClick={updateLinkedViews}>Обновить связанные виды</button>
+   <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
+    onClick={()=>setReview('links')}>{reviewTitles.links}</button>
+   <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
+    onClick={()=>setReview('dxf')}>{reviewTitles.dxf}</button>
    </section><div hidden={toolMode!=='text'}><h2>Текст и аннотации</h2><label>Поиск инструмента<input aria-label="Поиск текстовых команд" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Название или TXT-001"/></label><small>{drawingCommands.length} команды · 12 групп</small>
    {drawingCommandGroups.map(group=><section key={group.id} data-drawing-group={group.id}><h3>{group.label}</h3>{group.commands.filter(filtered).map(definition=>{const reason=blockReason(definition);return <button key={definition.id} type="button" data-drawing-command={definition.id} aria-label={`${definition.id} ${definition.label}`} disabled={busy||Boolean(reason)} title={reason??definition.description} onClick={()=>open(definition.id)}><TechnicalIcon kind={definition.icon} size={18}/><span>{definition.label}<small>{definition.id}</small></span>{unavailable[definition.id]&&<span aria-label="Недоступно">⊘</span>}</button>})}</section>)}
   </div><div hidden={toolMode!=='dimensions'}><DimensionTools document={doc} selection={selection} onSelect={onSelect} onChange={(next,label,ids)=>commit(next,label,ids)} onError={fail} onExport={type=>{if(type==='svg')exportSvg();else if(type==='dxf')exportDxf();else void exportPdf()}} onImport={()=>chooseFile('json')} onUndo={onUndo} onRedo={onRedo} openRequest={dimensionRequest} editEntityId={dimensionEdit} onEditorClose={()=>setDimensionEdit(undefined)}/></div></aside>
@@ -623,6 +655,12 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
     }}/>}
   {edit&&<TextEditor entity={edit.entity} styles={doc.styles} onCancel={()=>setEdit(null)} onConfirm={entity=>{try{const result=executeDrawingCommand(doc,edit.selection,edit.command,{entity},context);commit(result.document,edit.command==='TXT-003'?'Изменён текст':'Добавлен текст',result.selection);setEdit(null)}catch(e){fail(e)}}}/>}
   {command&&<CommandDialog key={command.id} command={command} document={doc} selection={selection} context={context} onCancel={()=>setCommand(null)} onConfirm={input=>execute(command.id,input)}/>}
+  {review&&<DrawingReviewDialog kind={review} doc={doc} context={context} available={canProject}
+   close={()=>setReview(null)} locate={(sheetId,id)=>{
+    setReview(null);
+    if(sheetId===sheet.id)onSelect([id]);
+    else commit({...doc,activeSheetId:sheetId},'Выбран лист',[id]);
+   }}/>}
   {special&&<Dialog open title={special==='font'?'Шрифты чертежа':special==='spelling'?'Проверка орфографии':special==='native'?'Направление текста':special==='outlines'?(specialId==='TXT-089'?'Обмен DXF / DWG':'Текст в контуры'):'Распознавание и проверка текста'} onCancel={()=>{controller.current?.abort();epoch.current++;setBusy(false);setSpecial(null)}} onConfirm={confirmSpecial} confirmDisabled={busy||(special==='review'&&!recognized.trim())} confirmLabel={special==='ocr'?'Распознать':special==='review'?'Вставить проверенный текст':'ОК'}>
    {error&&<p role="alert">{error}</p>}{busy&&<label>Распознавание <progress aria-label="Прогресс OCR" value={progress} max={1}/></label>}
    {special==='native'&&<><p>Нативная SVG-вёрстка браузера. Метрики/переносы приближённые; экспорт зависит от выбранного движка.</p><label>Направление<select aria-label="Направление текста" value={choice} onChange={e=>setChoice(e.target.value)}>{(specialId==='TXT-017'?[['horizontal','Горизонтально'],['vertical','Вертикально']]:[['ltr','Слева направо'],['rtl','Справа налево']]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></>}
