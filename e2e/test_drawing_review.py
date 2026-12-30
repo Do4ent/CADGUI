@@ -234,7 +234,10 @@ def test_review_refreshes_linked_views_across_sheets_and_reports_exchange_losses
     close_review(links_dialog)
 
     downloads = []
-    page.on('download', downloads.append)
+    def record_download(download):
+        downloads.append(download)
+
+    page.on('download', record_download)
     dxf_dialog = open_review(preflight)
     expect(dxf_dialog.locator(
         f'li[data-entity-id="{nonprinting_line["id"]}"][data-loss="omitted"]',
@@ -244,7 +247,7 @@ def test_review_refreshes_linked_views_across_sheets_and_reports_exchange_losses
     )).to_contain_text('Связь со сборкой теряется')
     close_review(dxf_dialog)
     assert not downloads
-    page.remove_listener('download', downloads.append)
+    page.remove_listener('download', record_download)
     reviewed, _ = read_drawing('review-after-preflight.json')
     assert reviewed == updated
 
