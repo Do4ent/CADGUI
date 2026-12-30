@@ -24,6 +24,7 @@ function isDrivenCoaxial(mate: AssemblyMate): mate is CoaxialAssemblyMate & Requ
 }
 
 type Props = {
+ renderDrive?: (mate:AssemblyMate)=>React.ReactNode;
  instances: readonly AssemblyInstance[];
  displayInstances: readonly AssemblyInstance[];
  groups: readonly AssemblyGroup[];
@@ -43,7 +44,7 @@ type Props = {
  onGroupsChange: (next: AssemblyGroup[]) => void;
 };
 
-export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,world,mates,bodies,inspectPlanarFaces,onViewportPick,onFaceHighlights,creationPickActive,canCreateMate,onCreateMate,onDetach,onEditParameter,onChange,onGroupsChange}:Props) {
+export function AssemblyInstancesPanel({renderDrive,instances,displayInstances,groups,paths,world,mates,bodies,inspectPlanarFaces,onViewportPick,onFaceHighlights,creationPickActive,canCreateMate,onCreateMate,onDetach,onEditParameter,onChange,onGroupsChange}:Props) {
  const [draft,setDraft]=useState<{id:string;sourceBodyId:string;name:string;parentId:string;values:string[]}|null>(null);
  const [verified,setVerified]=useState<AssemblyMate|null>(null);
  const [checking,setChecking]=useState<AssemblyMate|null>(null);
@@ -220,6 +221,7 @@ export function AssemblyInstancesPanel({instances,displayInstances,groups,paths,
       <button type="button" disabled={!!checking} onClick={()=>void refresh(mate)}>Обновить привязку</button>
       {verified===mate&&<p role="status">Привязка проверена</p>}
      </>}
+     {renderDrive?.(mate)}
      {parameter?.kind==='coaxial'&&<p>Осевое смещение {String(parameter.value).replace('.', ',')} мм</p>}
      {parameter?.axialLimits&&<p>Осевой ход от {String(parameter.axialLimits[0]).replace('.', ',')} до {String(parameter.axialLimits[1]).replace('.', ',')} мм</p>}
      {parameter?.coaxialAngle!==undefined&&<p>Угол поворота {String(parameter.coaxialAngle).replace('.', ',')}°</p>}

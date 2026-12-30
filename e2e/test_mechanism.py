@@ -114,3 +114,51 @@ def test_slider_drive_previews_stops_cancels_and_commits_one_undo_step(page, tmp
     assert_world_pose(page, follower, [5, 0, 0], 120)
     page.keyboard.press('Control+y')
     assert_world_pose(page, follower, [0, 0, 0], 120)
+
+
+def test_hinge_closure_holds_output_and_undo_restores_both_drives(page, tmp_path):
+    prepare(page)
+    page.get_by_title('Новый документ', exact=True).click()
+    create_box(page)
+    source = save_document(page, tmp_path, 'hinge-source.json')['exactModel']['bodies'][0]['id']
+    rows(page).locator('input[type="checkbox"]').uncheck()
+    page.get_by_role('button', name='Сборка', exact=True).click()
+    names = ['Основание', 'Ротор', 'Выход']
+    for name in names:
+        add_occurrence(page, source, name, [0, 0, 0], [0, 0, 0])
+    occurrences = save_document(page, tmp_path, 'rotors.json')['assemblyInstances']
+    ids = {item['name']: item['id'] for item in occurrences}
+    base, rotor, output = [ids[name] for name in names]
+    panel = page.get_by_role('region', name='Вхождения деталей', exact=True)
+    for leader, follower in [(base, rotor), (rotor, output)]:
+        panel.get_by_role('button', name='Создать сопряжение', exact=True).click()
+        page.get_by_label('Тип сопряжения', exact=True).select_option('hinge')
+        dialog = page.get_by_role('dialog', name='Шарнир', exact=True)
+        dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
+        dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
+        dialog.get_by_label('Угол шарнира (°)', exact=True).fill('0')
+        dialog.get_by_role('button', name='ОК', exact=True).click()
+        expect(dialog).not_to_be_visible()
+
+    row = panel.locator(f'[data-assembly-occurrence="{rotor}"]')
+    row.get_by_role('button', name='Перетащить компонент', exact=True).click()
+    angle = panel.get_by_label('Значение перемещения', exact=True)
+    angle.fill('181')
+    expect(panel.get_by_role('button', name='Применить перемещение', exact=True)).to_be_disabled()
+    angle.fill('')
+    angle.press_sequentially('-45')
+    assert_world_pose(page, rotor, [0, 0, 0], -45)
+    angle.fill('90')
+    assert_world_pose(page, output, [0, 0, 0], 90)
+    panel.get_by_label('Замкнуть кинематическую цепь').check()
+    assert_world_pose(page, rotor, [0, 0, 0], 90)
+    assert_world_pose(page, output, [0, 0, 0], 0)
+    panel.get_by_role('button', name='Проверить механизм', exact=True).click()
+    expect(panel.locator('[data-mechanism-check="ok"]')).to_contain_text('Невязка замыкания')
+    panel.get_by_role('button', name='Применить перемещение', exact=True).click()
+    applied = save_document(page, tmp_path, 'closed.json')['assemblyFixedMates']
+    assert [round(m['hingeAngle'], 6) for m in applied] == [90, -90]
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    restored = save_document(page, tmp_path, 'restored.json')['assemblyFixedMates']
+    assert [m['hingeAngle'] for m in restored] == [0, 0]
