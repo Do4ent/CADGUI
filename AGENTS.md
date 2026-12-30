@@ -22,6 +22,10 @@ Repository: Do4ent/CADGUI. This is a React/TypeScript/Three.js/Vite CAD UI proto
 7. Do not disable tests or type checking to mask failures.
 8. No fabricated CAD geometry functionality: distinguish UI preview from precise kernel operations.
 
+## Incidental findings
+
+Apply [Incidental findings](.agents/skills/incidental-findings/SKILL.md) alongside the primary workflow on every task. Workers pass their observations to the orchestrator. End the user-facing answer with one bullet per finding and its proposed action or completed fix whenever findings exist.
+
 ## Model and context budget
 
 - For lead engineering and parallel specialist work, apply the [CADGUI engineering skill](.agents/skills/cadgui-engineering/SKILL.md).
