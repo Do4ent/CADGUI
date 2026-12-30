@@ -59,3 +59,20 @@ In **Точная геометрия**, choose **Создать Z-профиль
 shows both bend zones and their centerlines. Select the body to edit it
 or choose **Развёртка DXF**. Schema 48 stores the dimensions as sheetZ. Arbitrary
 unfolding, reliefs and automatic K selection remain outside this scope.
+
+## Ordered strip
+
+The same commands export and independently unfold mixed.step. Compare
+mixed-measured.json with [mixed-reference.json](mixed-reference.json). The
+50 × 2 mm strip has an inlet of 60 mm, followed by turns of +90°, −60° and
++45° with inside radii of 4, 6 and 3 mm and outgoing tangents of 30, 40 and
+25 mm. FreeCAD 1.0.0 with the pinned SheetMetal revision above measured the
+formed volume, developed length, width and all three bend centers. The DXF
+test reads the CUT outline and BEND entities in both editing states.
+
+The recipe covers a constant-width strip with 1–16 parallel bends. The
+geometric mid-thickness determines the formed volume. ANSI K determines
+stock length and therefore blank volume. For K other than 0.5 the two
+volumes differ. The worker checks the formed section for contact even when
+the user edits a blank. Arbitrary STEP unfolding, reliefs and intersecting
+bend axes are outside this command.

@@ -1,3 +1,5 @@
+import {validateStrip} from './sheetStrip';
+import {checkStripClearance} from './stripClearance';
 import {checkRouteClearance} from './tubeRouteGeometry';
 import {OcctKernel,type OcctModuleFactory} from 'occt-wasm';
 // Separate replaceable assets: Vite emits both at the configured application base.
@@ -12,6 +14,7 @@ self.onmessage=(event:MessageEvent<{id:number;request:KernelWorkerRequest}>)=>{
  const {id,request}=event.data;
  queue=queue.then(async()=>{
   try{
+   if(request.op==='sheet-strip')checkStripClearance(validateStrip(request.parameters));
    if(request.op==='tube-route')checkRouteClearance(request.parameters);
    const kernel=await backend();
    const result = request.op === 'planar-faces' ? kernel.inspectPlanarFaces(request.brep, request.includeEdges)

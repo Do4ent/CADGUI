@@ -19,5 +19,14 @@ const {defaultSheet,sheetMetrics}=require('../../src/kernel/sheetParameters.ts')
  fs.writeFileSync(prefix+'.step',k.exportStep(zSheetSolid(k,z),{unit:'mm',schema:'AP214'}));
  fs.writeFileSync(prefix+'.dxf',zSheetDxf(z));
  fs.writeFileSync(prefix+'.json',JSON.stringify({...z,...zSheetMetrics(z)}));
+ const {stripSolid,stripMetrics}=require('../../src/kernel/sheetStrip.ts');
+ const {stripDxf}=require('../../src/kernel/sheetDxf.ts');
+ const strip={width:50,thickness:2,inlet:60,kFactor:0.4,flat:false,bends:[
+  {radius:4,angle:90,straight:30},{radius:6,angle:-60,straight:40},{radius:3,angle:45,straight:25},
+ ]};
+ const mixed=require('node:path').join(process.argv[2],'mixed');
+ fs.writeFileSync(mixed+'.step',k.exportStep(stripSolid(k,strip),{unit:'mm',schema:'AP214'}));
+ fs.writeFileSync(mixed+'.dxf',stripDxf(strip));
+ fs.writeFileSync(mixed+'.json',JSON.stringify({...strip,...stripMetrics(strip)}));
  k[Symbol.dispose]();
 })()

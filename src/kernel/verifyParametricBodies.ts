@@ -7,6 +7,7 @@ export async function verifyParametricBodies(
 ): Promise<void> {
   for (const body of model.bodies) {
     const request: KernelRequest | undefined = body.tubeRoute ? {op:'tube-route', parameters:body.tubeRoute}
+      : body.sheetStrip ? {op:'sheet-strip', parameters:body.sheetStrip}
       : body.sheetZ ? {op:'sheet-z', parameters:body.sheetZ}
       : body.tube ? {op:'tube', parameters:body.tube}
       : body.sheetMetal ? {op:'sheet-metal', parameters:body.sheetMetal} : undefined;
