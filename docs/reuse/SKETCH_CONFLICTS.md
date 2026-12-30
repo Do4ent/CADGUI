@@ -44,3 +44,34 @@ other implicit arc relations and conflicts outside the selected cycles. Evidence
 may cover multiple contradictions. The UI makes no claim of a globally
 minimal set. The existing solver message remains available when no supported
 explanation is found. PlaneGCS remains a separate [comparison](../../tests/planegcs/README.md).
+
+## On-demand checks for rejected drafts
+
+**Найти конфликтующие ограничения** runs the existing sketch solver in a
+short-lived browser worker on the rejected candidate. It removes one row
+at a time while the reduced system still fails. For the resulting set it
+checks that removing each remaining row individually allows convergence
+from the same coordinates. A failed trial with an invalid or singular
+control cannot establish the group. This reports solver behavior at one
+starting configuration, not a proof of geometric impossibility.
+
+The search accepts up to 10 points, 16 constraints and 16 mixed segments.
+It uses at most 33 distinct solves and times out after 15 seconds. Cancelling
+the edit, changing candidates or closing the editor discards stale results.
+The original analytical diagnostics remain available for larger sketches.
+
+**Показать степени свободы** displays global DOF for the last accepted draft
+and the selected point's local mobility. A temporary copy pins that point
+at its solved coordinates. The rank increase is the number of independent
+directions of motion lost, between zero and two. Local counts are not additive.
+At the constraint limit only the global count may be available.
+
+**Выделить зависимые элементы** follows constraint references transitively,
+including circle and arc relations. A plain line without a constraint does
+not couple its endpoints. Highlighting indicates connectivity rather than
+a prediction that all highlighted points will move together.
+
+The Chromium fixture constrains a triangle to lengths 2, 3 and √13 mm.
+The three dimensions and a 60° turn form the failing group. The same
+lengths admit a 90° turn. The fourth point stays independent and cancelling
+the dialog preserves the saved document.
