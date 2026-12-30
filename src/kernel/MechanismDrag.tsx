@@ -18,7 +18,7 @@ export function useMechanismPointerDown(drag:MechanismDrag|null){
 
  return (event:ThreeEvent<PointerEvent>)=>{
   const {pointerId,clientX,button,target:eventTarget}=event.nativeEvent;
-  if(button!==0||release.current||!(eventTarget instanceof Element))return;
+  if(button!==0||release.current||!(eventTarget instanceof HTMLElement))return;
   const target=eventTarget;
   event.stopPropagation();
   // Hit-test on the mesh, then follow native capture as the preview moves the mesh.
