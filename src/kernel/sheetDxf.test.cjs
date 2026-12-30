@@ -38,3 +38,29 @@ verifyFlatPattern({...defaults, width: 23, inlet: 75, outlet: 27, angle: 180, kF
 assert.throws(() => sheetDxf({...defaults, kFactor: 1.1}), /K-фактор/);
 assert.throws(() => sheetDxf({...defaults, width: NaN}), /параметры/);
 console.log('PASS sheet flat-pattern DXF units, cut outline, bend center, K-factor and validation');
+
+const {stripDxf} = require('./sheetDxf');
+const {stripMetrics} = require('./sheetStrip');
+const reference = require('../../tests/sheet-metal/mixed-reference.json');
+const strip = {width:50, thickness:2, inlet:60, kFactor:0.4, flat:false, bends:[
+  {radius:4, angle:90, straight:30}, {radius:6, angle:-60, straight:40}, {radius:3, angle:45, straight:25},
+]};
+const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-6, `${a} vs ${b}`);
+near(stripMetrics(strip).volume, reference.volume);
+for (const flat of [false,true]) {
+  const drawing = new DxfParser().parseSync(stripDxf({...strip,flat}));
+  const [cut,...marks] = drawing.entities;
+  assert.equal(cut.layer,'CUT');
+  assert.equal(cut.shape,true);
+  near(cut.vertices[2].x,reference.flatLength);
+  near(cut.vertices[2].y,reference.width);
+  assert.equal(marks.length,reference.bendCenters.length);
+  marks.forEach(({layer,vertices},i) => {
+    assert.equal(layer,'BEND');
+    near(vertices[0].x,reference.bendCenters[i]);
+    near(vertices[1].x,reference.bendCenters[i]);
+    near(vertices[0].y,0);
+    near(vertices[1].y,reference.width);
+  });
+}
+console.log('PASS mixed strip DXF against FreeCAD SheetMetal measurements in both states');

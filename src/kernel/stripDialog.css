@@ -1,0 +1,12 @@
+.sheet-dialog-fields.strip-dialog-bend {
+  border: 1px solid var(--line, #8994a3);
+  padding: 8px;
+}
+
+.strip-dialog-bend legend {
+  padding-inline: 4px;
+}
+
+.strip-dialog-list-action {
+  justify-self: start;
+}

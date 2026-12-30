@@ -10,10 +10,11 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 49;
+export const DOCUMENT_SCHEMA_VERSION = 50;
 // Preserve compatibility with schema 47 readers when no extended recipe is present.
-export function sceneSchema(model: ExactModelState): 47 | 48 | 49 {
-  if (model.bodies.some(body => body.tubeRoute?.minClearance)) return DOCUMENT_SCHEMA_VERSION;
+export function sceneSchema(model: ExactModelState): 47 | 48 | 49 | 50 {
+  if (model.bodies.some(body => body.sheetStrip)) return DOCUMENT_SCHEMA_VERSION;
+  if (model.bodies.some(body => body.tubeRoute?.minClearance)) return 49;
   return model.bodies.some(body => body.sheetZ || body.tubeRoute) ? 48 : 47;
 }
 export type CadItem = {
@@ -87,6 +88,7 @@ export function validateDocument(value: unknown): CadDocument {
       throw new Error('Обработка рёбер выдавливания требует схему 35');
     }
   }
+  if(sceneSchema(exactModel)===50 && value.schemaVersion<50)throw Error('Многосгибная деталь требует схему 50');
   if(sceneSchema(exactModel)===49 && value.schemaVersion<49)throw Error('Минимальный зазор трубы требует схему 49');
   if(sceneSchema(exactModel)===48 && value.schemaVersion<48)throw Error('Z-профили и маршруты труб требуют схему 48');
   if(exactModel.bodies.some(body=>body.tube||body.tubeRoute)){
@@ -94,10 +96,10 @@ export function validateDocument(value: unknown): CadDocument {
     const owned=new Set(ownedSketchBodyIds(sketchModel));
     if(exactModel.bodies.some(body=>(body.tube||body.tubeRoute)&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть параметрической трубой');
   }
-  if(exactModel.bodies.some(body=>body.sheetMetal||body.sheetZ)){
+  if(exactModel.bodies.some(body=>body.sheetMetal||body.sheetZ||body.sheetStrip)){
     if(value.schemaVersion<37)throw Error('Листовые детали требуют схему 37');
     const owned=new Set(ownedSketchBodyIds(sketchModel));
-    if(exactModel.bodies.some(body=>(body.sheetMetal||body.sheetZ)&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть листовой деталью');
+    if(exactModel.bodies.some(body=>(body.sheetMetal||body.sheetZ||body.sheetStrip)&&owned.has(body.id)))throw Error('Тело эскиза не может одновременно быть листовой деталью');
   }
   validateSketchReferences(sketchModel,exactModel);
   const hasAssembly = Object.hasOwn(value,'assemblyInstances');

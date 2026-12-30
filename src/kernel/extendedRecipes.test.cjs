@@ -74,3 +74,28 @@ test('only positive route clearances require schema 49',()=>{
   assert.equal(restored.schemaVersion,48);
   assert.deepEqual(restored.exactModel.bodies[1].tubeRoute,tubeRoute);
 });
+
+test('schema 50 owns the ordered bends and verifies the active strip shape',async()=>{
+  const doc=sample();
+  const body=doc.exactModel.bodies[0];
+  const strip={width:50,thickness:2,inlet:60,kFactor:0.4,flat:true,
+    bends:[{radius:4,angle:90,straight:30},{radius:6,angle:-60,straight:40}]};
+  body.sheetStrip=strip;
+  doc.schemaVersion=50;
+  assert.throws(()=>validateDocument(doc),/два типа/);
+  delete body.sheetZ;
+  doc.exactModel.bodies[1].tubeRoute.minClearance=2;
+  assert.throws(()=>validateDocument({...doc,schemaVersion:49}),/50/);
+  const copy=parseDocument(serializeDocument(doc));
+  assert.deepEqual(copy,doc);
+  const saved=copy.exactModel.bodies[0];
+  await verifyParametricBodies({bodies:[saved]},async request=>{
+    assert.deepEqual(request,{op:'sheet-strip',parameters:strip});
+    return {brep:body.brep};
+  });
+  await assert.rejects(verifyParametricBodies({bodies:[saved]},async()=>({brep:'wrong'})),/BREP/);
+  strip.bends[0].angle=75;
+  assert.equal(saved.sheetStrip.bends[0].angle,90);
+  delete body.sheetStrip;
+  assert.equal(validateDocument(doc).schemaVersion,49);
+});

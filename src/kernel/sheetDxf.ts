@@ -1,3 +1,4 @@
+import {stripMetrics, type StripParameters} from './sheetStrip';
 import {Colors, DxfWriter, LWPolylineFlags, point2d, point3d, Units} from '@tarikjabiri/dxf';
 import {zSheetMetrics, type ZSheetParameters} from './sheetZ';
 import {sheetMetrics, type SheetParameters} from './sheetParameters';
@@ -9,6 +10,11 @@ export function sheetDxf(parameters: SheetParameters): string {
 
 export function zSheetDxf(parameters: ZSheetParameters): string {
   const {flatLength, bendCenters} = zSheetMetrics(parameters);
+  return flatDxf(parameters.width, flatLength, bendCenters);
+}
+
+export function stripDxf(parameters: StripParameters): string {
+  const {flatLength, bendCenters} = stripMetrics(parameters);
   return flatDxf(parameters.width, flatLength, bendCenters);
 }
 
