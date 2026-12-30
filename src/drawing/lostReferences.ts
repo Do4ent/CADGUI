@@ -17,7 +17,7 @@ export function findLostReferences(
   context?: DrawingContext,
   assemblyAvailable?: boolean,
 ): LostReference[] {
-  const issues = diagnoseDrawing(doc, context).filter((issue): issue is LostReference =>
+  const issues = diagnoseDrawing(doc, context, 'references').filter((issue): issue is LostReference =>
     !!issue.sheetId && !!issue.entityId && issue.severity === 'error' &&
     (referenceCodes.has(issue.code) || isDrawingAssemblyLinkDiagnostic(issue)),
   );
