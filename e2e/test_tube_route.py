@@ -109,6 +109,37 @@ def test_tube_route_create_edit_undo_redo_reopen(page, tmp_path):
     dialog.get_by_role('button', name='Отмена', exact=True).click()
 
 
+def test_tube_route_insert_and_reorder_bends(page):
+    prepare(page)
+    dialog = route_dialog(page)
+    labels = ('Радиус гиба', 'Угол гиба', 'Длина прямого участка')
+    original = ('45', '-60', '35,5')
+    for label, value in zip(labels, original):
+        bend(dialog, 1).get_by_label(label, exact=True).fill(value)
+
+    def assert_bend_values(number, values):
+        for label, value in zip(labels, values):
+            expect(bend(dialog, number).get_by_label(label, exact=True)).to_have_value(value)
+
+    bend(dialog, 1).get_by_role('button', name='Вставить гиб', exact=True).click()
+    inserted_fields = [bend(dialog, 1).get_by_label(label, exact=True) for label in labels]
+    inserted = tuple(field.input_value() for field in inserted_fields)
+    assert inserted != original
+    assert_bend_values(2, original)
+    expect(bend(dialog, 3)).to_have_count(0)
+
+    up = 'Переместить гиб вверх'
+    down = 'Переместить гиб вниз'
+    expect(bend(dialog, 1).get_by_role('button', name=up, exact=True)).to_be_disabled()
+    expect(bend(dialog, 2).get_by_role('button', name=down, exact=True)).to_be_disabled()
+    bend(dialog, 2).get_by_role('button', name=up, exact=True).click()
+    assert_bend_values(1, original)
+    assert_bend_values(2, inserted)
+    bend(dialog, 1).get_by_role('button', name=down, exact=True).click()
+    assert_bend_values(1, inserted)
+    assert_bend_values(2, original)
+
+
 def test_tube_route_preview_rejects_self_intersection_and_recovers(page):
     prepare(page)
     dialog = route_dialog(page)
@@ -186,7 +217,20 @@ def test_tube_route_minimum_clearance_create_reopen_and_clear(page, tmp_path):
     expect(actual).to_contain_text('60')
     expect(actual).to_contain_text('мм')
     assert_clearance_dimension(preview, diameter=20, direction=1)
+    selected_paths = preview.locator('path[data-selected="true"]')
+    expect(selected_paths).to_have_count(0)
+    preview.get_by_test_id('tube-clearance-label').click()
+    expect(selected_paths).to_have_count(2)
+    go_to_bend = dialog.get_by_role('button', name='Перейти к гибу 1', exact=True)
+    go_to_inlet = dialog.get_by_role('button', name='Перейти к входному участку', exact=True)
+    expect(go_to_bend).to_be_visible()
+    expect(go_to_inlet).to_be_visible()
+    go_to_bend.click()
+    expect(bend(dialog, 1).get_by_label('Длина прямого участка', exact=True)).to_be_focused()
+    go_to_inlet.click()
+    expect(dialog.get_by_label('Длина входного участка', exact=True)).to_be_focused()
     angle.fill('-180')
+    expect(selected_paths).to_have_count(0)
     assert_clearance_dimension(preview, diameter=20, direction=-1)
     diameter.fill('30')
     expect(actual).to_have_text('50 мм')
