@@ -50,21 +50,27 @@ export function holeCenter(sketch: Sketch): {x: number; y: number} {
 }
 
 export function holeTargets(state: SketchModelState): SketchExtrusion[] {
+  return eligibleTargets(state);
+}
+
+function eligibleTargets(state: SketchModelState, onlyId?: string): SketchExtrusion[] {
+  const profiles = new Map(state.sketches.map(sketch => [sketch.id, sketch]));
   const suppressed = new Set((state.suppressedFeatures ?? []).map(item => item.featureId));
   const used = new Set([
     ...orderedSketchBodyFeatures(state).flatMap(featureInputs),
     ...terminalModifiers(state).map(feature => feature.sourceBodyId),
   ]);
   return state.extrusions.filter(feature =>
+    (onlyId === undefined || feature.id === onlyId) &&
     !suppressed.has(feature.id) && !used.has(feature.bodyId) && Math.abs(feature.depth) > MIN_DEPTH &&
-    rectangle(state.sketches.find(sketch => sketch.id === feature.sketchId)) !== undefined,
+    rectangle(profiles.get(feature.sketchId)) !== undefined,
   );
 }
 
 function holePlacement(source: SketchModelState, params: HoleParams) {
   const {featureId, role, x, y, diameter, depth} = params;
   if (role !== 'start-cap' && role !== 'end-cap') throw Error('Выберите грань выдавливания.');
-  const extrusion = holeTargets(source).find(feature => feature.id === featureId);
+  const extrusion = eligibleTargets(source, featureId)[0];
   if (!extrusion) throw Error('Отверстие требует исходное прямоугольное выдавливание в плоскости XY.');
   const radius = diameter / 2;
   if (!Number.isFinite(diameter) || radius < MIN_RADIUS) throw Error('Диаметр отверстия должен быть от 0.00002 мм.');

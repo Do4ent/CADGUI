@@ -1,3 +1,5 @@
+import {HoleDialog} from './HoleDialog';
+import {createHole,holeTargets,holeCenter,validateHole,type HoleParams} from './hole';
 import {kernelClient} from '../kernel/client';
 import type {KernelBodyResult} from '../kernel/types';
 import {resolveShell} from './shell';
@@ -80,6 +82,7 @@ type Baseline = {
   revision: object;
 };
 type Session =
+  | { kind: "hole"; draft: {id:string;sketchId:string;bodyId:string}; base: Baseline }
   | { kind: "sketch"; draft: Sketch; base: Baseline }
   | { kind: "extrusion"; draft: SketchExtrusion; base: Baseline }
   | { kind: "ring"; outer: Sketch; inner: Sketch; base: Baseline }
@@ -560,6 +563,27 @@ export function SketchPanel({
     state.extrusions.find(
       (f) => f.id === featureId && f.sketchId === sketch?.id,
     ) || state.extrusions.find((f) => f.sketchId === sketch?.id);
+  const holeOptions = useMemo(() => {
+    const bodies = new Map(exactModel.bodies.map(body => [body.id, body]));
+    const profiles = new Map(state.sketches.map(item => [item.id, item]));
+    return holeTargets(state).flatMap((target,index) => {
+      const body = bodies.get(target.bodyId), profile = profiles.get(target.sketchId);
+      if (!body || !profile) return [];
+      return [{
+        id: target.id, name: (index + 1) + " · " + body.name,
+        ...holeCenter(profile), thickness: Math.abs(target.depth),
+      }];
+    }).sort((a,b) => Number(b.id === feature?.id) - Number(a.id === feature?.id));
+  }, [state, exactModel, feature]);
+  const startHole = () => {
+    if (busy || session || !holeOptions.length) return;
+    generation.current++;
+    setError("");
+    setSession({
+      kind: "hole", base: current.current,
+      draft: {id:crypto.randomUUID(), sketchId:crypto.randomUUID(), bodyId:crypto.randomUUID()},
+    });
+  };
   const cut =
     (state.cuts ?? []).find(
       (c) => c.id === cutId && c.sketchId === sketch?.id,
@@ -1192,7 +1216,7 @@ export function SketchPanel({
       errors.push(e instanceof Error ? e.message : String(e));
     }
   }
-  const commit = async (override?: Session) => {
+  const commit = async (override?: Session, hole?: HoleParams) => {
     const active = override ?? session;
     if (
       !active ||
@@ -1265,6 +1289,11 @@ export function SketchPanel({
       } else if(captured.kind === "bodyBoolean"){next=stageBodyBooleanDraft(captured.base.state,captured.draft);
       } else if (captured.kind === "fusion") {
         next = stageFusionDraft(captured.base.state, captured.draft);
+      } else if (captured.kind === "hole") {
+        if (!hole) throw Error("Укажите параметры отверстия");
+        next = createHole(captured.base.state, hole, {
+          sketchId: captured.draft.sketchId, cutId: captured.draft.id, bodyId: captured.draft.bodyId,
+        });
       } else if (captured.kind === "cut") {
         next = structuredClone(captured.base.state);
         next.cuts ??= [];
@@ -1282,7 +1311,7 @@ export function SketchPanel({
         next = updateRebuildOrder(updateRootFeatureOrder(next));
       } else throw Error("Неизвестная операция эскиза");
       let baseExact = deletion?.exactModel ?? captured.base.exactModel;
-      if (captured.kind === "cut")
+      if (captured.kind === "cut" || captured.kind === "hole")
         baseExact = stageCutVisibility(
           captured.base.state,
           next,
@@ -1337,7 +1366,11 @@ export function SketchPanel({
         setRevolutionId(null);
         setFeatureId(null);
         onSelectBody(captured.draft.bodyId);
-      } else if (captured.kind === "cut") {
+      } else if (captured.kind === "cut" || captured.kind === "hole") {
+        if (captured.kind === "hole") {
+          setSelected(captured.draft.sketchId);
+          setRevolutionId(null);
+        }
         setCutId(captured.draft.id);
         setFusionId(null);
         setFeatureId(null);
@@ -1403,7 +1436,7 @@ export function SketchPanel({
     action: () => void,
     disabled = false,
     curve?: "circle" | "arc" | "mixed",
-    workspaceAction?: "sketch" | "extrude",
+    workspaceAction?: "sketch" | "extrude" | "hole",
   ) => (
     <button type="button" data-workspace-action={workspaceAction} disabled={disabled || busy} onClick={action}>
       <i aria-hidden="true">
@@ -1616,6 +1649,7 @@ export function SketchPanel({
         )}
         {button("Создать кольцевой профиль", ring, false, "circle")}
         {button("Редактировать эскиз", () => sketch && edit(sketch), !sketch)}
+        {button("Создать отверстие", startHole, !holeOptions.length || !!session, "circle", "hole")}
         {button("Выдавить эскиз", () => extrude(), !sketch, undefined, "extrude")}
         {button(
           "Изменить выдавливание",
@@ -1822,7 +1856,10 @@ export function SketchPanel({
           onCancel={close}
         />
       )}
-      {session && session.kind !== "fusion" && session.kind !== "deleteFusion" && session.kind!=="bodyBoolean" && session.kind!=="deleteBodyBoolean" && (
+      {session?.kind === "hole" && <HoleDialog targets={holeOptions} busy={busy} error={error}
+        validate={params => stale ? "Модель изменилась. Откройте команду заново." : validateHole(session.base.state,params)}
+        onConfirm={params => void commit(session,params)} onCancel={close}/>}
+      {session && session.kind !== "hole" && session.kind !== "fusion" && session.kind !== "deleteFusion" && session.kind!=="bodyBoolean" && session.kind!=="deleteBodyBoolean" && (
         <Dialog
           open
           title={

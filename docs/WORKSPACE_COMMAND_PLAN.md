@@ -20,8 +20,8 @@ specific behavior in the last column.
 
 ## Ribbon audit for stage 9
 
-At base 15b0948, the Ribbon marked 17 entries as demos. Thirteen now
-route to existing operations under their normal prerequisites. Four are
+At base 15b0948, the Ribbon marked 17 entries as demos. Fourteen now
+route to existing operations under their normal prerequisites. Three are
 disabled with explanations. Command availability is shared by the main
 Ribbon, its menu, quick access and the contextual strip. Saved layouts keep
 their existing command IDs.
@@ -30,7 +30,7 @@ their existing command IDs.
 | --- | --- |
 | Эскиз | Open the sketch editor with the standard rectangle draft. Escape discards the draft. |
 | Выдавливание | Open extrusion for the selected sketch. The editor validates the profile. |
-| Отверстие | Disabled. A sketch cut is available separately. |
+| Отверстие | [Blind hole](WORKSPACE_EXTENSIONS.md) on an unmodified rectangular XY extrusion. |
 | Скругление | Select an unambiguous linked edge in the Boolean history inspector. |
 | Фаска | Use the same edge selection to open chamfer parameters. |
 | Оболочка | Select a resolved extrusion cap in the history inspector. |
