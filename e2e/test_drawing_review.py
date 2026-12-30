@@ -184,6 +184,9 @@ def test_review_refreshes_linked_views_across_sheets_and_reports_exchange_losses
     assert projected_extent(original_views['front']) == pytest.approx([4, 6], abs=1e-6)
     assert projected_extent(original_views['right']) == pytest.approx([8, 6], abs=1e-6)
 
+    expect(page.get_by_role('region', name='Проверка чертежа', exact=True)).to_have_count(1)
+    tools = page.get_by_role('region', name='Связи и экспорт', exact=True)
+    expect(tools.get_by_role('button')).to_have_count(3)
     lost_links = 'Найти потерянные привязки'
     preflight = 'Проверить потери при экспорте DXF'
 

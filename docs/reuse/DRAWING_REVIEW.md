@@ -1,6 +1,6 @@
 # Drawing review and exchange
 
-All three commands are in the Проверка чертежа section of the side panel in Чертёж.
+All three commands are in the Связи и экспорт section of the side panel in Чертёж.
 
 ## Обновить связанные виды
 

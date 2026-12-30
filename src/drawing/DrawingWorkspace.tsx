@@ -496,8 +496,8 @@ export function DrawingWorkspace(props:DrawingWorkspaceProps){
      <ChartNoAxesColumn size={16} aria-hidden="true"/><span>{BOM_COVERAGE_TITLE}</span>
     </button>
    </section>
-   <section aria-label="Проверка чертежа">
-    <h3>Проверка чертежа</h3>
+   <section aria-label="Связи и экспорт">
+    <h3>Связи и экспорт</h3>
    <button type="button" disabled={busy||!canProject||!linkedCount||!!activeBomPlacement||!!activeEdgePlacement}
     title="Перестроить все незаблокированные виды текущей сборки на всех листах" onClick={updateLinkedViews}>Обновить связанные виды</button>
    <button type="button" disabled={busy||!!activeBomPlacement||!!activeEdgePlacement}
