@@ -1,5 +1,7 @@
 """Align an offset shaft and a bored sleeve in different subassemblies."""
 import json
+from copy import deepcopy
+from hashlib import sha256
 
 import pytest
 from playwright.sync_api import expect
@@ -145,6 +147,7 @@ def test_coaxial_shaft_and_bore(page, tmp_path):
     assert saved['schemaVersion'] == 47 and saved['exactModel'] == source
     (mate,) = saved['assemblyFixedMates']
     assert mate['coaxial'] is True
+    assert 'cylinderFaces' not in mate
     assert mate['coaxialAxis'] == pytest.approx([0, 0, 1])
     assert mate['axialOffset'] == -3.5
     assert mate['axialLimits'] == [-3.5, 2.5]
@@ -227,22 +230,75 @@ def test_coaxial_shaft_and_bore(page, tmp_path):
     expect(offset_edit).to_have_count(0)
 
 
-def test_pick_both_cylinders_in_3d(page, tmp_path):
+def test_pick_and_link_both_cylinders_in_3d(page, tmp_path):
     from test_assembly_cylinder_hinge import rotated_cylinder_pair
     from test_assembly_viewport_face_pick import click_face
 
-    canvas, _, leader, follower = rotated_cylinder_pair(page, tmp_path)
+    canvas, before, leader, follower = rotated_cylinder_pair(page, tmp_path)
     page.get_by_label('Тип сопряжения', exact=True).select_option('coaxial')
     dialog = page.get_by_role('dialog', name='Соосность', exact=True)
     dialog.get_by_label('Ведущее вхождение', exact=True).select_option(leader)
     dialog.get_by_label('Ведомое вхождение', exact=True).select_option(follower)
+    linked = dialog.get_by_role('checkbox', name='Привязать ось к граням', exact=True)
+    expect(linked).not_to_be_checked()
+    linked.check()
     for side, fractions in [('ведущего', [.25, .3, .2, .35]), ('ведомого', [.75, .7, .8, .65])]:
         dialog.get_by_role('button', name=f'Выбрать цилиндрическую грань {side} в 3D').click()
         expect(dialog).not_to_be_visible()
         click_face(page, canvas, fractions, dialog)
         expect(dialog.get_by_label(f'Цилиндрическая грань {side}', exact=True)).to_have_value('0')
+        expect(linked).to_be_checked()
     dialog.get_by_role('button', name='ОК', exact=True).click()
     expect(dialog).not_to_be_visible(timeout=120000)
-    (mate,) = save_document(page, tmp_path, 'picked.json')['assemblyFixedMates']
+    saved = save_document(page, tmp_path, 'linked.json')
+    assert saved['schemaVersion'] == 52
+    assert saved['exactModel'] == before['exactModel']
+    (mate,) = saved['assemblyFixedMates']
     assert mate['coaxial'] is True
     assert mate['translation'] == pytest.approx([0, 0, 0], abs=1e-8)
+    (body,) = saved['exactModel']['bodies']
+    digest = sha256(body['brep'].encode('utf-8')).hexdigest()
+    assert mate['cylinderFaces'] == {
+        role: {
+            'version': 1,
+            'occurrenceId': occurrence,
+            'sourceBodyId': body['id'],
+            'snapshotDigest': digest,
+            'faceIndex': 0,
+        }
+        for role, occurrence in [('leader', leader), ('follower', follower)]
+    }
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    undone = save_document(page, tmp_path, 'linked-undo.json')
+    assert undone['assemblyFixedMates'] == []
+    assert undone['schemaVersion'] == before['schemaVersion']
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+y')
+    assert save_document(page, tmp_path, 'linked-redo.json')['assemblyFixedMates'] == [mate]
+
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    count = tabs.count()
+    importer = page.get_by_label('Импорт документа JSON', exact=True)
+    importer.set_input_files(str(tmp_path / 'linked.json'))
+    expect(tabs).to_have_count(count + 1, timeout=120000)
+    panel = page.get_by_role('region', name='Вхождения деталей', exact=True)
+    panel.get_by_role('button', name='Обновить привязку', exact=True).click()
+    expect(page.get_by_text('Привязка проверена', exact=True)).to_be_visible(timeout=120000)
+    reopened = save_document(page, tmp_path, 'linked-reopened.json')
+    assert reopened['schemaVersion'] == 52
+    assert reopened['assemblyFixedMates'] == [mate]
+
+    tampered = deepcopy(saved)
+    tampered['assemblyFixedMates'][0]['cylinderFaces']['follower']['snapshotDigest'] = '0' * 64
+    importer.set_input_files({
+        'name': 'linked-stale.json',
+        'mimeType': 'application/json',
+        'buffer': json.dumps(tampered).encode('utf-8'),
+    })
+    alert = page.get_by_role('alert')
+    expect(alert).to_contain_text('Геометрия цилиндрической грани изменилась', timeout=120000)
+    expect(tabs).to_have_count(count + 1)
+    page.get_by_role('button', name='Закрыть сообщение об ошибке', exact=True).click()
+    assert save_document(page, tmp_path, 'linked-after-rejection.json')['assemblyFixedMates'] == [mate]
