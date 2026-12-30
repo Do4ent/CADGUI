@@ -107,7 +107,7 @@ def test_slider_drive_previews_stops_cancels_and_commits_one_undo_step(page, tmp
     assert_world_pose(page, follower, [0, 0, 0], 120)
     committed = save_document(page, tmp_path, 'mechanism-applied.json')
     assert committed['assemblyFixedMates'] == [{**mate, 'sliderOffset': 5}]
-    assert committed['exactModel'] == source
+    assert committed['exactModel'] == before['exactModel']
 
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+z')
