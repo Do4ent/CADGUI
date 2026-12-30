@@ -285,7 +285,7 @@ assert.notEqual(validatedCoaxial.cylinderFaces.leader,leaderCylinder);
 assert.notEqual(validatedCoaxial.cylinderFaces.follower,followerCylinder);
 const canonicalCoaxial=validateDocument({...linkedCoaxialDocument,assemblyFixedMates:[drivenCoaxial]});
 assert.equal(canonicalCoaxial.schemaVersion,47);
-assert.deepEqual(canonicalCoaxial.assemblyFixedMates,[drivenCoaxial]);
+assert.deepEqual(plain(canonicalCoaxial.assemblyFixedMates),[drivenCoaxial]);
 console.log('PASS schema52 linked coaxial records, source validation, round trip and canonical snapshot schema');
 
 assert.ok(!Object.hasOwn(validateDocument({...document,schemaVersion:14}),'assemblyInstances'));
