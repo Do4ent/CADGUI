@@ -26,14 +26,20 @@ def test_drawing_chunk_preserves_queued_sheet_request(page, browser):
 
     page.keyboard.press('Alt+2')
     add_sheet = ribbon_action(context_ribbon(page, 'Сборка'), 'sheet')
-    add_sheet.press('Enter')
+    with page.expect_request(DRAWING_CHUNK):
+        add_sheet.press('Enter')
     expect(page.get_by_role('status').filter(has_text='Загрузка чертежа')).to_be_visible()
     expect(sheet(page)).to_have_count(0)
+    page.keyboard.press('Alt+2')
+    add_sheet.press('Enter')
+    expect(page.get_by_role('status').filter(has_text='Загрузка чертежа')).to_be_visible()
     with page.expect_response(DRAWING_CHUNK):
         drawing_requests[0].continue_()
 
     expect(sheet(page)).to_be_visible()
     options = page.get_by_label('Лист чертежа', exact=True).locator('option')
+    expect(options).to_have_text(['Лист 1', 'Лист 2', 'Лист 3'])
+    page.keyboard.press('Control+z')
     expect(options).to_have_text(['Лист 1', 'Лист 2'])
     page.keyboard.press('Control+z')
     expect(options).to_have_text(['Лист 1'])
@@ -67,7 +73,8 @@ def test_sheet_dxf_chunk_ignores_export_for_previous_selection(page):
     expect(export).to_be_enabled()
     assert not requests
 
-    export.press('Enter')
+    with page.expect_request(SHEET_DXF_CHUNK):
+        export.press('Enter')
     loading = panel(page).get_by_role('status').filter(has_text='Подготовка развёртки DXF')
     expect(loading).to_be_visible()
     expect(export).to_be_disabled()
