@@ -1,4 +1,4 @@
-"""Browser acceptance for creating and editing a blind hole."""
+"""Browser acceptance for creating and editing blind and through holes."""
 
 import math
 
@@ -213,3 +213,86 @@ def test_blind_hole_validation_atomic_history_and_native_reopen(page, tmp_path):
     assert edit_reopened['schemaVersion'] == edited['schemaVersion']
     assert edit_reopened['sketchModel'] == edited_model
     assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(edited_volume, rel=1e-7)
+
+
+def test_through_hole_follows_thickness_and_converts_to_blind(page, tmp_path):
+    prepare(page)
+    create_sketch(page, width=10, height=8)
+    extrude(page, depth=4)
+
+    ribbon_action(context_ribbon(page, 'Модель'), 'hole').click()
+    dialog = page.get_by_role('dialog', name='Отверстие', exact=True)
+    hole_type = dialog.get_by_label('Тип отверстия', exact=True)
+    expect(hole_type).to_have_value('blind')
+    hole_type.select_option('through')
+    dialog.get_by_label('Центр X (мм)', exact=True).fill('4')
+    dialog.get_by_label('Центр Y (мм)', exact=True).fill('3')
+    dialog.get_by_label('Диаметр (мм)', exact=True).fill('2')
+    expect(dialog.get_by_label('Глубина (мм)', exact=True)).to_have_count(0)
+    section = dialog.get_by_role('img', name='Разрез отверстия', exact=True)
+    expect(section).to_be_visible()
+    expect(section).to_contain_text('Глубина: 4 мм')
+    expect(section).to_contain_text('Сквозной выход')
+    dialog.get_by_role('button', name='ОК', exact=True).click()
+    expect(dialog).to_be_hidden(timeout=120000)
+
+    created = save_document(page, tmp_path, 'through-hole-created.json')
+    assert created['schemaVersion'] == 56
+    extrusion, = created['sketchModel']['extrusions']
+    cut, = created['sketchModel']['cuts']
+    assert cut['throughHole'] is True
+    assert cut['depth'] == 4
+    assert cut['targetCap'] == {'featureId': extrusion['id'], 'role': 'end-cap'}
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx((80 - math.pi) * 4, rel=1e-7)
+
+    history = page.get_by_role('tree', name='Объекты истории построения', exact=True)
+    history.locator(f'[data-history-id="extrusion:{extrusion["id"]}"]').click()
+    panel(page).get_by_role('button', name='Изменить выдавливание', exact=True).click()
+    extrusion_edit = page.get_by_role('dialog', name='Выдавливание эскиза', exact=True)
+    extrusion_edit.get_by_label('Глубина выдавливания', exact=True).fill('7')
+    extrusion_edit.get_by_role('button', name='ОК', exact=True).click()
+    expect(extrusion_edit).to_be_hidden(timeout=120000)
+
+    rebuilt = save_document(page, tmp_path, 'through-hole-rebuilt.json')
+    assert rebuilt['sketchModel']['extrusions'] == [{**extrusion, 'depth': 7}]
+    assert rebuilt['sketchModel']['cuts'] == [{**cut, 'depth': 7}]
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    undone = save_document(page, tmp_path, 'through-hole-undone.json')
+    assert undone['sketchModel'] == created['sketchModel']
+    assert undone['exactModel'] == created['exactModel']
+
+    page.keyboard.press('Control+y')
+    redone = save_document(page, tmp_path, 'through-hole-redone.json')
+    assert redone['schemaVersion'] == 56
+    assert redone['sketchModel'] == rebuilt['sketchModel']
+    assert redone['exactModel'] == rebuilt['exactModel']
+
+    reopen_document(page, tmp_path / 'through-hole-redone.json')
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx((80 - math.pi) * 7, rel=1e-7)
+    history_hole = history.locator(f'[data-history-id="cut:{cut["id"]}"]')
+    expect(history_hole).to_contain_text('Сквозное отверстие')
+    history_hole.click()
+    panel(page).get_by_role('button', name='Изменить отверстие', exact=True).click()
+    edit = page.get_by_role('dialog', name='Изменить отверстие', exact=True)
+    hole_type = edit.get_by_label('Тип отверстия', exact=True)
+    expect(hole_type).to_have_value('through')
+    hole_type.select_option('blind')
+    edit.get_by_label('Глубина (мм)', exact=True).fill('2')
+    section = edit.get_by_role('img', name='Разрез отверстия', exact=True)
+    expect(section).to_be_visible()
+    expect(section).to_contain_text('Глубина: 2 мм')
+    expect(section).to_contain_text('Остаток дна: 5 мм')
+    edit.get_by_role('button', name='ОК', exact=True).click()
+    expect(edit).to_be_hidden(timeout=120000)
+
+    converted = save_document(page, tmp_path, 'through-hole-converted.json')
+    blind, = converted['sketchModel']['cuts']
+    assert blind['blindHole'] is True
+    assert 'throughHole' not in blind
+    assert blind['id'] == cut['id']
+    assert blind['sketchId'] == cut['sketchId']
+    assert blind['bodyId'] == cut['bodyId']
+    assert blind['depth'] == 2
+    assert inspect(page, blind['bodyId'])['volume'] == pytest.approx(560 - 2 * math.pi, rel=1e-7)
