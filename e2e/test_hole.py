@@ -1,4 +1,4 @@
-"""Browser acceptance for creating and editing blind and through holes."""
+"""Browser acceptance for creating and editing blind, through, and countersunk holes."""
 
 import math
 
@@ -296,3 +296,95 @@ def test_through_hole_follows_thickness_and_converts_to_blind(page, tmp_path):
     assert blind['bodyId'] == cut['bodyId']
     assert blind['depth'] == 2
     assert inspect(page, blind['bodyId'])['volume'] == pytest.approx(560 - 2 * math.pi, rel=1e-7)
+
+
+def test_through_countersink_validation_volume_history_and_reopen(page, tmp_path):
+    prepare(page)
+    create_sketch(page, width=10, height=8)
+    extrude(page, depth=4)
+    base = save_document(page, tmp_path, 'countersink-base.json')
+
+    ribbon_action(context_ribbon(page, 'Модель'), 'hole').click()
+    dialog = page.get_by_role('dialog', name='Отверстие', exact=True)
+    dialog.get_by_label('Тип отверстия', exact=True).select_option('through')
+    center_x = dialog.get_by_label('Центр X (мм)', exact=True)
+    center_x.fill('4')
+    dialog.get_by_label('Центр Y (мм)', exact=True).fill('3')
+    dialog.get_by_label('Диаметр (мм)', exact=True).fill('2')
+    countersink = dialog.get_by_role('checkbox', name='Зенковка', exact=True)
+    expect(countersink).not_to_be_checked()
+    countersink.check()
+    diameter = dialog.get_by_label('Диаметр зенковки (мм)', exact=True)
+    angle = dialog.get_by_label('Угол зенковки (°)', exact=True)
+    confirm = dialog.get_by_role('button', name='ОК', exact=True)
+
+    angle.fill('90')
+    diameter.fill('2')
+    expect(confirm).to_be_disabled()
+    diameter.fill('4')
+    angle.fill('180')
+    expect(confirm).to_be_disabled()
+    angle.fill('20')
+    expect(confirm).to_be_disabled()
+    angle.fill('90')
+    center_x.fill('1.5')
+    expect(confirm).to_be_disabled()
+    center_x.fill('4')
+    expect(confirm).to_be_enabled()
+    section = dialog.get_by_role('img', name='Разрез отверстия', exact=True)
+    expect(section).to_contain_text('Сквозной выход')
+    confirm.click()
+    expect(dialog).to_be_hidden(timeout=120000)
+
+    created = save_document(page, tmp_path, 'countersink-created.json')
+    assert created['schemaVersion'] == 57
+    assert created['sketchModel']['extrusions'] == base['sketchModel']['extrusions']
+    cut, = created['sketchModel']['cuts']
+    assert cut['throughHole'] is True
+    assert cut['depth'] == 4
+    assert cut['countersink'] == {'diameter': 4, 'angle': 90}
+    # The through bore already accounts for the cylindrical core of the frustum.
+    volume = 320 - math.pi * (4 + 4 / 3)
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(volume, rel=1e-7)
+
+    page.evaluate('document.activeElement?.blur()')
+    page.keyboard.press('Control+z')
+    undone = save_document(page, tmp_path, 'countersink-undone.json')
+    assert undone['schemaVersion'] == base['schemaVersion']
+    assert undone['sketchModel'] == base['sketchModel']
+    assert undone['exactModel'] == base['exactModel']
+
+    page.keyboard.press('Control+y')
+    redone = save_document(page, tmp_path, 'countersink-redone.json')
+    assert redone['schemaVersion'] == 57
+    assert redone['sketchModel'] == created['sketchModel']
+    assert redone['exactModel'] == created['exactModel']
+
+    reopen_document(page, tmp_path / 'countersink-redone.json')
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(volume, rel=1e-7)
+    history_hole = panel(page).locator(f'[data-history-id="cut:{cut["id"]}"]')
+    expect(history_hole).to_contain_text('Отверстие с зенковкой')
+    history_hole.click()
+    panel(page).get_by_role('button', name='Изменить отверстие', exact=True).click()
+    edit = page.get_by_role('dialog', name='Изменить отверстие', exact=True)
+    expect(edit.get_by_label('Тип отверстия', exact=True)).to_have_value('through')
+    expect(edit.get_by_role('checkbox', name='Зенковка', exact=True)).to_be_checked()
+    edit_diameter = edit.get_by_label('Диаметр зенковки (мм)', exact=True)
+    edit_angle = edit.get_by_label('Угол зенковки (°)', exact=True)
+    edit_confirm = edit.get_by_role('button', name='ОК', exact=True)
+    expect(edit_diameter).to_have_value('4')
+    expect(edit_angle).to_have_value('90')
+    expect(edit_confirm).to_be_disabled()
+    edit_diameter.fill('5')
+    edit_angle.fill('120')
+    expect(edit_confirm).to_be_enabled()
+    edit_confirm.click()
+    expect(edit).to_be_hidden(timeout=120000)
+
+    edited = save_document(page, tmp_path, 'countersink-edited.json')
+    assert edited['schemaVersion'] == 57
+    assert edited['sketchModel']['cuts'] == [{**cut, 'countersink': {'diameter': 5, 'angle': 120}}]
+    entry_radius = 2.5
+    cone_depth = (entry_radius - 1) / math.tan(math.radians(120 / 2))
+    extra_volume = math.pi * cone_depth * (entry_radius**2 + entry_radius - 2) / 3
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(320 - 4 * math.pi - extra_volume, rel=1e-7)
