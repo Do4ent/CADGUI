@@ -1,6 +1,7 @@
 import {featureInputs, orderedSketchBodyFeatures, terminalModifiers, updateDerivedFeatureOrder} from './cutGraph';
 import type {ExtrusionCapRole} from './extrusionCapReferences';
-import {assertBlindHolePlacement, createCircleSketch, holeRectangle, MIN_HOLE_DEPTH, sketchPointToWorld, validateSketchModelState} from './model';
+import {resolveMirrors} from './mirrorGeometry';
+import {assertBlindHolePlacement, createCircleSketch, curvedProfile, holeRectangle, MIN_HOLE_DEPTH, sketchPointToWorld, solveSketch, validateSketchModelState} from './model';
 import type {Sketch, SketchCut, SketchExtrusion, SketchModelState} from './types';
 
 export type HoleParams = {
@@ -41,16 +42,20 @@ function eligibleTargets(state: SketchModelState, onlyId?: string): SketchExtrus
 }
 
 function holePlacement(source: SketchModelState, params: HoleParams) {
-  const {featureId, role, x, y, diameter, depth} = params;
-  if (role !== 'start-cap' && role !== 'end-cap') throw Error('Выберите грань выдавливания.');
-  const extrusion = eligibleTargets(source, featureId)[0];
+  const extrusion = eligibleTargets(source, params.featureId)[0];
   if (!extrusion) throw Error('Отверстие требует исходное прямоугольное выдавливание в плоскости XY.');
+  return {extrusion, ...holePlacementOnExtrusion(source, extrusion, params)};
+}
+
+function holePlacementOnExtrusion(source: SketchModelState, extrusion: SketchExtrusion, params: HoleParams) {
+  const {role, x, y, diameter, depth} = params;
+  if (role !== 'start-cap' && role !== 'end-cap') throw Error('Выберите грань выдавливания.');
   const radius = Number.isFinite(diameter) ? diameter / 2 : NaN;
   const sketch = source.sketches.find(item => item.id === extrusion.sketchId)!;
   assertBlindHolePlacement(holeRectangle(sketch), sketch.origin, extrusion.depth, x, y, radius, depth);
   const originZ = sketch.origin[2];
   const origin = sketchPointToWorld('XY', [x, y, originZ + (role === 'end-cap' ? extrusion.depth : 0)], [0, 0]);
-  return {extrusion, radius, origin};
+  return {radius, origin};
 }
 
 export function validateHole(state: SketchModelState, params: HoleParams): string {
@@ -74,4 +79,75 @@ export function createHole(state: SketchModelState, params: HoleParams, ids: Hol
   return validateSketchModelState(updateDerivedFeatureOrder({
     ...source, sketches: [...source.sketches, profile], cuts: [...(source.cuts ?? []), cut],
   }));
+}
+
+function editableHole(state: SketchModelState, cutId: string) {
+  const cut = state.cuts?.find(item => item.id === cutId);
+  if (!cut?.blindHole || !cut.targetCap) throw Error('Выберите глухое отверстие.');
+  const targetCap = cut.targetCap;
+  if (state.suppressedFeatures?.some(item => item.featureId === cutId || item.featureId === targetCap.featureId)) {
+    throw Error('Сначала возобновите подавленную операцию отверстия.');
+  }
+  const extrusion = state.extrusions.find(item => item.id === targetCap.featureId && item.bodyId === cut.targetBodyId);
+  const sketch = state.sketches.find(item => item.id === cut.sketchId);
+  const geometry = sketch?.geometry;
+  const circle = sketch && curvedProfile(sketch);
+  if (!extrusion || !sketch || geometry?.kind !== 'circle' || circle?.kind !== 'circle') {
+    throw Error('Не найдены опоры глухого отверстия.');
+  }
+  return {cut, targetCap, extrusion, sketch, geometry, circle};
+}
+
+export function holeParameters(state: SketchModelState, cutId: string): HoleParams {
+  const {cut, targetCap, sketch, circle} = editableHole(state, cutId);
+  const [x, y] = sketchPointToWorld(sketch.plane, sketch.origin, circle.center);
+  return {...targetCap, x, y, diameter: circle.radius * 2, depth: cut.depth};
+}
+
+export function editHole(state: SketchModelState, cutId: string, params: HoleParams): SketchModelState {
+  const source = validateSketchModelState(state);
+  const {cut, targetCap, extrusion, sketch, geometry, circle} = editableHole(source, cutId);
+  if (params.featureId !== targetCap.featureId) throw Error('Нельзя изменить исходное выдавливание отверстия.');
+  if (sketch.mirrorLink) throw Error('Сначала разорвите зеркальную связь.');
+
+  const {radius, origin} = holePlacementOnExtrusion(source, extrusion, params);
+  const [centerX, centerY] = circle.center;
+  const ratio = radius / circle.radius;
+  const profile: Sketch = {
+    ...sketch,
+    origin: sketchPointToWorld('XY', origin, [-centerX, -centerY]),
+    points: sketch.points.map(point => point.id === geometry.rim ? {
+      ...point, x: centerX + (point.x - centerX) * ratio, y: centerY + (point.y - centerY) * ratio,
+    } : point),
+    constraints: sketch.constraints.map(constraint => constraint.kind === 'distance' &&
+      ((constraint.a === geometry.center && constraint.b === geometry.rim) ||
+       (constraint.b === geometry.center && constraint.a === geometry.rim))
+      ? {...constraint, value: radius} : constraint),
+  };
+
+  // Solve the profile and refresh linked copies before validating the complete edit.
+  const solve = (candidate: Sketch): Sketch => {
+    const result = solveSketch(candidate);
+    if (result.status === 'inconsistent') throw Error(result.message ?? 'Противоречивые ограничения эскиза.');
+    return {...candidate, points: result.points};
+  };
+  const solved = solve(profile);
+  if (solved.points.some((point, index) =>
+    Math.hypot(point.x - profile.points[index].x, point.y - profile.points[index].y) > 1e-8,
+  )) throw Error('Ограничения эскиза не позволяют изменить диаметр отверстия.');
+
+  const sketches = source.sketches.map(item => item.id === sketch.id ? solved : item);
+  const cuts = source.cuts!.map(item => item.id === cut.id ? {
+    ...cut, depth: params.depth, targetCap: {...targetCap, role: params.role},
+  } : item);
+  return validateSketchModelState({...source, sketches: resolveMirrors(sketches, solve), cuts});
+}
+
+export function validateHoleEdit(state: SketchModelState, cutId: string, params: HoleParams): string {
+  try {
+    editHole(state, cutId, params);
+    return '';
+  } catch (error) {
+    return error instanceof Error ? error.message : 'Некорректные параметры отверстия.';
+  }
 }
