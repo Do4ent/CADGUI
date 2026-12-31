@@ -3,6 +3,7 @@ import {Dialog} from '../components/dialog/Dialog';
 import {ParameterField} from '../components/dialog/ParameterField';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterSelect} from '../components/dialog/ParameterSelect';
+import {TechnicalIcon} from '../components/icons/TechnicalIcon';
 import {sketchOutline} from './sketchOutline';
 import type {MirrorParams} from './mirror';
 import type {Sketch, SketchModelState} from './types';
@@ -77,6 +78,7 @@ export function MirrorDialog({source, sourceCount, defaultName, busy, error, bui
   const [angleText, setAngleText] = useState('45');
   const [offsetText, setOffsetText] = useState('0');
   const [name, setName] = useState(defaultName);
+  const [linked, setLinked] = useState(false);
   const normalizedOffset = offsetText.replace(',', '.');
   const normalizedAngle = angleText.replace(',', '.');
   const offsetError = validateNumber(normalizedOffset);
@@ -85,8 +87,8 @@ export function MirrorDialog({source, sourceCount, defaultName, busy, error, bui
   const angle = axis === 'line' ? Number(normalizedAngle) : undefined;
   const copyName = name.trim();
   const nameError = copyName ? undefined : 'Введите имя копии.';
-  const params = useMemo<MirrorParams>(() => ({axis, offset, name: copyName, ...(angle === undefined ? {} : {angle})}),
-    [axis, offset, copyName, angle]);
+  const params = useMemo<MirrorParams>(() => ({axis, offset, name: copyName, linked, ...(angle === undefined ? {} : {angle})}),
+    [axis, offset, copyName, linked, angle]);
 
   const draft = useMemo(() => {
     if (offsetError || angleError || nameError) return null;
@@ -129,6 +131,11 @@ export function MirrorDialog({source, sourceCount, defaultName, busy, error, bui
           : axis === 'u' ? 'Координата V горизонтальной оси' : 'Координата U вертикальной оси'}/>
       <ParameterField label="Имя копии" icon="profile" inputMode="text" value={name}
         onChange={setName} error={nameError}/>
+      <label style={{display: 'flex', alignItems: 'center', gap: 5}}>
+        <input type="checkbox" checked={linked} onChange={event => setLinked(event.target.checked)}/>
+        <span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>
+        Связать с исходным эскизом
+      </label>
     </fieldset>
     {preview && <MirrorPreview {...preview} axis={axis} offset={offset} angle={angle ?? 0}/>}
     {draft?.state && !preview && <small role="status">Предпросмотр недоступен.</small>}
