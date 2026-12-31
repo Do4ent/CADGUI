@@ -15,7 +15,7 @@ function createLoader(occt) {
       compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
     }).outputText;
     vm.runInNewContext(code, {
-      exports, Float32Array, Int32Array, Uint32Array,
+      exports, Error, Float32Array, Int32Array, Uint32Array,
       require(name) {
         if (name === 'occt-wasm') return occt;
         if (name === '../kernel/client') {
@@ -42,7 +42,9 @@ async function main() {
   const load = createLoader(occt);
   const {ExactKernelBackend} = load('../kernel/backend.ts');
   const {createExactModelState} = load('../kernel/model.ts');
-  const {createCircleSketch, createRectangleSketch} = load('model.ts');
+  const {createCircleSketch, createRectangleSketch, validateSketchModelState} = load('model.ts');
+  const {updateDerivedFeatureOrder} = load('cutGraph.ts');
+  const {editDimension} = load('dimensionEdit.ts');
   const {createHole, holeCenter, holeTargets, validateHole} = load('hole.ts');
   const {rebuildSketchBodies} = load('rebuild.ts');
 
@@ -117,6 +119,43 @@ async function main() {
     assert.throws(() => createHole(variant, params, ids), /прямоугольное/);
   }
 
+  const cut = modified.cuts[0];
+  const circleSketch = modified.sketches[1];
+  assert.equal(validateSketchModelState(JSON.parse(JSON.stringify(modified))).cuts[0].blindHole, true);
+  assert.throws(() => validateSketchModelState({...modified, cuts: [{...cut, blindHole: false}]}), /глухое отверстие/);
+  const {targetCap, ...unsupportedCut} = cut;
+  assert.throws(() => validateSketchModelState({...modified, cuts: [unsupportedCut]}), /опору на грань/);
+  assert.throws(() => validateSketchModelState({...modified, sketches: [plate, {...tapered, id: circleSketch.id}]}), /круглый профиль/);
+  assert.throws(() => validateSketchModelState({...modified, sketches: [tapered, circleSketch]}), /прямоугольное/);
+  assert.throws(() => editDimension(modified, plate.id, 'width', 7.5), /внутри/);
+  assert.throws(() => editDimension(modified, circleSketch.id, 'radius', 2.5), /внутри/);
+  const enlarged = editDimension(modified, circleSketch.id, 'radius', 1.5);
+  assert.equal(enlarged.cuts[0].blindHole, true);
+
+  const shifted = {
+    ...circleSketch,
+    constraints: circleSketch.constraints.map(constraint =>
+      constraint.id === 'fix' ? {...constraint, x: 2.5} : constraint,
+    ),
+  };
+  assert.throws(() => validateSketchModelState({...modified, sketches: [plate, shifted]}), /внутри/);
+  const tangent = {...circleSketch, origin: [4, params.y, circleSketch.origin[2]]};
+  assert.throws(() => validateSketchModelState({...modified, sketches: [plate, tangent]}), /внутри/);
+
+  const downstream = {id: 'downstream', sketchId: circleSketch.id, bodyId: 'downstream-body', targetBodyId: ids.bodyId, depth: -4};
+  const chained = updateDerivedFeatureOrder({...modified, cuts: [cut, downstream]});
+  assert.equal(validateSketchModelState(chained).cuts[0].blindHole, true);
+
+  const {blindHole, ...legacyCut} = cut;
+  const legacy = {...modified, sketches: [plate, tangent], cuts: [{...legacyCut, depth: 12}]};
+  assert.equal(Object.hasOwn(validateSketchModelState(legacy).cuts[0], 'blindHole'), false);
+
+  const unexpectedKernelCall = () => { throw Error('Unexpected kernel execution'); };
+  for (const sign of [-1, 1]) {
+    const tooThin = {...modified, extrusions: [{...extrusion, depth: sign * cut.depth}]};
+    await assert.rejects(rebuildSketchBodies(tooThin, createExactModelState(), unexpectedKernelCall), /меньше глубины/);
+  }
+
   const kernel = await occt.OcctKernel.init();
   try {
     const backend = new ExactKernelBackend(kernel);
@@ -136,6 +175,7 @@ async function main() {
         const capZ = plate.origin[2] + (role === 'end-cap' ? depth : 0);
         assert.deepEqual(Array.from(next.sketches[1].origin), [params.x, params.y, capZ]);
         const persisted = JSON.parse(JSON.stringify(next));
+        assert.equal(persisted.cuts[0].blindHole, true);
         const rebuilt = await rebuildSketchBodies(persisted, createExactModelState(), run, inspect);
         const output = rebuilt.bodies.find(body => body.id === ids.bodyId);
         const result = await run({op: 'inspect', brep: output.brep});
@@ -151,6 +191,21 @@ async function main() {
         near(floor[0].normal[2], normal);
       }
     }
+    const chainedBodies = await rebuildSketchBodies(chained, createExactModelState(), run, inspect);
+    const chainedOutput = chainedBodies.bodies.find(body => body.id === downstream.bodyId);
+    near((await run({op: 'inspect', brep: chainedOutput.brep})).volume, 800 - 4 * Math.PI);
+
+    const legacyThrough = {...modified, cuts: [{...legacyCut, depth: 12}]};
+    const legacyBodies = await rebuildSketchBodies(legacyThrough, createExactModelState(), run, inspect);
+    const legacyOutput = legacyBodies.bodies.find(body => body.id === ids.bodyId);
+    near((await run({op: 'inspect', brep: legacyOutput.brep})).volume, 800 - 10 * Math.PI);
+
+    const reversed = {...modified, extrusions: [{...extrusion, depth: -6}]};
+    const updated = await rebuildSketchBodies(reversed, createExactModelState(), run, inspect);
+    const output = updated.bodies.find(body => body.id === ids.bodyId);
+    near((await run({op: 'inspect', brep: output.brep})).volume, 80 * 6 - params.depth * Math.PI);
+    const {faces} = await inspect(output.brep);
+    assert.ok(faces.some(face => Math.abs(face.origin[2] - (plate.origin[2] - 6 + params.depth)) < 1e-6));
     assert.equal(kernel.shapeCount, 0);
     console.log('PASS: Blind hole validation, feature order, and OCCT cavity volume and orientation on signed extrusions');
   } finally {
