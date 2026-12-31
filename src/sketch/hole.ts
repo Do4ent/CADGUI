@@ -132,9 +132,13 @@ export function editHole(state: SketchModelState, cutId: string, params: HolePar
     return {...candidate, points: result.points};
   };
   const solved = solve(profile);
-  if (solved.points.some((point, index) =>
-    Math.hypot(point.x - profile.points[index].x, point.y - profile.points[index].y) > 1e-8,
-  )) throw Error('Ограничения эскиза не позволяют изменить диаметр отверстия.');
+  // A projection constraint can rotate the rim while preserving the requested circle.
+  const center = solved.points.find(point => point.id === geometry.center)!;
+  const rim = solved.points.find(point => point.id === geometry.rim)!;
+  if (Math.hypot(center.x - centerX, center.y - centerY) > 1e-8 ||
+      Math.abs(Math.hypot(rim.x - center.x, rim.y - center.y) - radius) > 1e-8) {
+    throw Error('Ограничения эскиза не позволяют задать указанные центр и диаметр отверстия.');
+  }
 
   const sketches = source.sketches.map(item => item.id === sketch.id ? solved : item);
   const cuts = source.cuts!.map(item => item.id === cut.id ? {

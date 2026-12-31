@@ -119,6 +119,9 @@ def test_blind_hole_validation_atomic_history_and_native_reopen(page, tmp_path):
     edit.get_by_role('button', name='Отмена', exact=True).click()
     assert save_document(page, tmp_path, 'hole-rejected.json')['sketchModel'] == model
 
+    history_hole = panel(page).locator(f'[data-history-id="cut:{cut["id"]}"]')
+    expect(history_hole).to_contain_text('Глухое отверстие')
+    history_hole.click()
     edit_hole = panel(page).get_by_role('button', name='Изменить отверстие', exact=True)
     edit_hole.click()
     dialog = page.get_by_role('dialog', name='Изменить отверстие', exact=True)
@@ -162,7 +165,12 @@ def test_blind_hole_validation_atomic_history_and_native_reopen(page, tmp_path):
     center_y.fill('5')
     diameter.fill('3')
     depth.fill('3')
-    expect(dialog.locator('[data-hole-preview]')).to_be_visible()
+    preview = dialog.locator('[data-hole-preview]')
+    expect(preview).to_be_visible()
+    circle = preview.locator('circle')
+    expect(circle).to_have_attribute('cx', '6')
+    expect(circle).to_have_attribute('cy', '5')
+    expect(circle).to_have_attribute('r', '1.5')
     confirm.click()
     expect(dialog).to_be_hidden(timeout=120000)
     expect(sketch_rows(page)).to_have_count(2)

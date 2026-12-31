@@ -34,7 +34,7 @@ export function buildFeatureHistory(state:SketchModelState,exactModel?:ExactMode
   if (kind === 'extrusion' || kind === 'revolution') {
    add(kind,feature.id,kind==='extrusion'?'Выдавливание':'Вращение',[feature.sketchId],[],feature.bodyId,feature.sketchId);
   } else if (kind === 'cut') {
-   add(kind,feature.id,'Вырезание',[feature.sketchId],[feature.targetBodyId],feature.bodyId,feature.sketchId);
+   add(kind,feature.id,feature.blindHole?'Глухое отверстие':'Вырезание',[feature.sketchId],[feature.targetBodyId],feature.bodyId,feature.sketchId);
   } else {
    add(kind,feature.id,kind==='fusion'?'Объединение':feature.operation==='common'?'Пересечение':'Вычитание',[],[feature.aBodyId,feature.bBodyId],feature.bodyId);
   }

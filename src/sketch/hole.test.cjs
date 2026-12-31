@@ -198,6 +198,18 @@ async function main() {
   near(localEdited.sketches[1].points[1].x, 0.5);
   near(localEdited.sketches[1].points[1].y, -3.5);
   assert.equal(localEdited.sketches[1].constraintAngle, 90);
+  // The rim may rotate as the diameter changes if its X projection is fixed.
+  const projected = {
+    ...circleSketch,
+    points: [{id:'center',x:0,y:0},{id:'rim',x:0.6,y:0.8}],
+    constraints: [...circleSketch.constraints.slice(0,2),
+      {id:'projection',kind:'dx',a:'center',b:'rim',value:0.6}],
+  };
+  const resized = editHole({...modified,sketches:[plate,projected]},cut.id,editedParams);
+  near(resized.sketches[1].points[1].x,0.6);
+  near(resized.sketches[1].points[1].y,Math.sqrt(9-0.36));
+  near(holeParameters(resized,cut.id).diameter,6);
+
   const fixedRim = {
     ...localCircle,
     constraints: [...localCircle.constraints, {id: 'rim-fixed', kind: 'fixed', pointId: 'rim', x: 0.5, y: -1.5}],

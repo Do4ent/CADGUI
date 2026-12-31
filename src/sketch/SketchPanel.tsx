@@ -3,8 +3,8 @@ import {sketchDimensions, editDimension} from './dimensionEdit';
 import {SKETCH_TEXT_LIMIT} from './model';
 import {MirrorDialog} from './MirrorDialog';
 import {mirrorSketch,type MirrorParams} from './mirror';
-import {HoleDialog} from './HoleDialog';
-import {createHole,holeTargets,holeCenter,validateHole,type HoleParams} from './hole';
+import {HoleDialog,type HoleDialogProps} from './HoleDialog';
+import {createHole,editHole,holeParameters,holeTargets,holeCenter,validateHole,validateHoleEdit,type HoleParams} from './hole';
 import {kernelClient} from '../kernel/client';
 import type {KernelBodyResult} from '../kernel/types';
 import {resolveShell} from './shell';
@@ -39,6 +39,7 @@ import type {
   BodyBooleanFeature,
 } from "./types";
 import {
+  profilePoints,
   createRectangleSketch,
   createCircleSketch,
   createArcSketch,
@@ -93,7 +94,8 @@ type Session =
   | { kind: "mirror"; source: Sketch; base: Baseline; defaultName:string;
       build:(params:MirrorParams)=>SketchModelState }
   | { kind: "detachMirror"; sketchId: string; base: Baseline }
-  | { kind: "hole"; draft: {id:string;sketchId:string;bodyId:string}; base: Baseline }
+  | { kind: "hole"; draft: {id:string;sketchId:string;bodyId:string}; base: Baseline;
+      initial?: HoleParams; targets: HoleDialogProps["targets"] }
   | { kind: "sketch"; draft: Sketch; base: Baseline }
   | { kind: "extrusion"; draft: SketchExtrusion; base: Baseline }
   | { kind: "ring"; outer: Sketch; inner: Sketch; base: Baseline }
@@ -578,16 +580,9 @@ export function SketchPanel({
       (f) => f.id === featureId && f.sketchId === sketch?.id,
     ) || state.extrusions.find((f) => f.sketchId === sketch?.id);
   const holeOptions = useMemo(() => {
-    const bodies = new Map(exactModel.bodies.map(body => [body.id, body]));
-    const profiles = new Map(state.sketches.map(item => [item.id, item]));
-    return holeTargets(state).flatMap((target,index) => {
-      const body = bodies.get(target.bodyId), profile = profiles.get(target.sketchId);
-      if (!body || !profile) return [];
-      return [{
-        id: target.id, name: (index + 1) + " · " + body.name,
-        ...holeCenter(profile), thickness: Math.abs(target.depth),
-      }];
-    }).sort((a,b) => Number(b.id === feature?.id) - Number(a.id === feature?.id));
+    const bodyIds = new Set(exactModel.bodies.map(body => body.id));
+    return holeTargets(state).filter(target => bodyIds.has(target.bodyId))
+      .sort((a,b) => Number(b.id === feature?.id) - Number(a.id === feature?.id));
   }, [state, exactModel, feature]);
   const hasDimensions = !!sketch && !mirrorLink && sketchDimensions(sketch).length > 0;
   const startDimension = () => {
@@ -615,19 +610,43 @@ export function SketchPanel({
       build: params => mirrorSketch(base.state, sketch.id, params, ids),
     });
   };
-  const startHole = () => {
-    if (busy || session || !holeOptions.length) return;
-    generation.current++;
-    setError("");
-    setSession({
-      kind: "hole", base: current.current,
-      draft: {id:crypto.randomUUID(), sketchId:crypto.randomUUID(), bodyId:crypto.randomUUID()},
-    });
-  };
   const cut =
     (state.cuts ?? []).find(
       (c) => c.id === cutId && c.sketchId === sketch?.id,
     ) || (state.cuts ?? []).find((c) => c.sketchId === sketch?.id);
+  const editableHole = cut?.blindHole && !sketch?.mirrorLink &&
+    !state.suppressedFeatures?.some(record =>
+      record.featureId === cut.id || record.featureId === cut.targetCap?.featureId);
+  const startHole = (existing?: SketchCut) => {
+    if (busy || session || (existing && !editableHole)) return;
+    const base = current.current;
+    try {
+      const initial = existing && holeParameters(base.state,existing.id);
+      // Creation requires a terminal extrusion. An edit keeps its existing stock,
+      // including when further operations depend on the result.
+      const options = initial
+        ? base.state.extrusions.filter(target => target.id === initial.featureId)
+        : holeOptions;
+      const targets = options.map((target,index) => {
+        const profile = base.state.sketches.find(item => item.id === target.sketchId);
+        const body = base.exactModel.bodies.find(item => item.id === target.bodyId);
+        if (!profile || !body) throw Error("Исходное тело отверстия недоступно");
+        const outline = profilePoints(profile).map(([x,y]): [number,number] =>
+          [x + profile.origin[0], y + profile.origin[1]]);
+        return {id:target.id, name:(index+1)+" · "+body.name, outline,
+          ...holeCenter(profile), thickness:Math.abs(target.depth)};
+      });
+      if (!targets.length) throw Error("Выберите выдавливание для отверстия");
+      generation.current++;
+      setError("");
+      setSession({
+        kind:"hole", base, initial, targets,
+        draft: existing ?? {id:crypto.randomUUID(), sketchId:crypto.randomUUID(), bodyId:crypto.randomUUID()},
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
   const revolution =
     (state.revolutions ?? []).find(
       (r) => r.id === revolutionId && r.sketchId === sketch?.id,
@@ -1347,9 +1366,11 @@ export function SketchPanel({
         next = detachMirror(captured.base.state, captured.sketchId);
       } else if (captured.kind === "hole") {
         if (!params || !("diameter" in params)) throw Error("Укажите параметры отверстия");
-        next = createHole(captured.base.state, params, {
-          sketchId: captured.draft.sketchId, cutId: captured.draft.id, bodyId: captured.draft.bodyId,
-        });
+        next = captured.initial
+          ? editHole(captured.base.state, captured.draft.id, params)
+          : createHole(captured.base.state, params, {
+              sketchId: captured.draft.sketchId, cutId: captured.draft.id, bodyId: captured.draft.bodyId,
+            });
       } else if (captured.kind === "cut") {
         next = structuredClone(captured.base.state);
         next.cuts ??= [];
@@ -1716,7 +1737,7 @@ export function SketchPanel({
         {button("Зеркало эскиза", startMirror, !sketch || !!session, undefined, "mirror")}
         {sketch && mirrorLink && !mirrorLink.ownerId && button("Разорвать связь",
           () => void commit({kind: "detachMirror", sketchId: sketch.id, base: current.current}), !!session)}
-        {button("Создать отверстие", startHole, !holeOptions.length || !!session, "circle", "hole")}
+        {button("Создать отверстие", () => startHole(), !holeOptions.length || !!session, "circle", "hole")}
         {button("Выдавить эскиз", () => extrude(), !sketch, undefined, "extrude")}
         {button(
           "Изменить выдавливание",
@@ -1758,6 +1779,7 @@ export function SketchPanel({
           () => editCut(),
           !sketch?.closed || exactModel.bodies.length === 0,
         )}
+        {cut?.blindHole && button("Изменить отверстие", () => startHole(cut), !editableHole || !!session, "circle")}
         {button("Изменить вырезание", () => cut && editCut(cut), !cut)}
         {button("Удалить вырезание и зависимые тела", removeCut, !cut)}
         {button("Удалить эскиз и тела", remove, !sketch || !!mirrorLink?.ownerId)}
@@ -1841,7 +1863,7 @@ export function SketchPanel({
                         onSelectBody(c.bodyId);
                       }}
                     >
-                      Вырезание · {c.depth} мм
+                      {c.blindHole ? "Глухое отверстие" : "Вырезание"} · {c.depth} мм
                     </button>
                     <small>
                       Эскиз: {s.name}; исходное тело:{" "}
@@ -1931,8 +1953,10 @@ export function SketchPanel({
         sourceCount={session.base.state.sketches.length} defaultName={session.defaultName}
         busy={busy} error={stale ? "Модель изменилась. Откройте команду заново." : error}
         build={session.build} onConfirm={params => void commit(session,params)} onCancel={close}/>}
-      {session?.kind === "hole" && <HoleDialog targets={holeOptions} busy={busy} error={error}
-        validate={params => stale ? "Модель изменилась. Откройте команду заново." : validateHole(session.base.state,params)}
+      {session?.kind === "hole" && <HoleDialog targets={session.targets} initial={session.initial} busy={busy} error={error}
+        validate={params => stale ? "Модель изменилась. Откройте команду заново."
+          : session.initial ? validateHoleEdit(session.base.state,session.draft.id,params)
+          : validateHole(session.base.state,params)}
         onConfirm={params => void commit(session,params)} onCancel={close}/>}
       {session && session.kind !== "dimension" && session.kind !== "mirror" && session.kind !== "detachMirror" && session.kind !== "hole" && session.kind !== "fusion" && session.kind !== "deleteFusion" && session.kind!=="bodyBoolean" && session.kind!=="deleteBodyBoolean" && (
         <Dialog

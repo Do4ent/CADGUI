@@ -70,7 +70,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - [Mechanism preview](reuse/MECHANISMS.md) supports bounded drag, numeric and keyboard input, two-drive closure with world pose checks, and one-step undo using existing mate records.
 - Schema 55 stores optional [sketch mirror links](WORKSPACE_EXTENSIONS.md#sketch-mirror). Rebuilds follow source and contour edits. Detachment preserves current geometry.
 - Schema 54 preserves rotated constraint axes for [arbitrary-line sketch mirrors](WORKSPACE_EXTENSIONS.md#sketch-mirror), including editable signed dimensions and independent inner contours.
-- Schema 53 marks new blind holes for depth and wall clearance checks on rebuild. Existing unmarked cuts retain their prior behavior.
+- Schema 53 marks new blind holes for depth and wall clearance checks on rebuild. The [combined editor](WORKSPACE_EXTENSIONS.md#edit-a-blind-hole) updates center, diameter, cap and depth in one history entry. Existing unmarked cuts retain their prior behavior.
 - Schema 52 adds [optional links from coaxial mates to cylindrical faces](reuse/CYLINDER_LINKS.md). Single-cylinder replacements update automatically. Ambiguous changes require a choice before committing.
 - Schema 51 adds [open circular loft and sweep surfaces](reuse/SURFACES.md), parametric length trimming, cylindrical extensions, seam checks and single-shell STEP exchange.
 - Schema 50 adds ordered strips with 1–16 parallel signed bends, a persistent folded or flat state and DXF bend marks. The [mixed FreeCAD case](../tests/sheet-metal/README.md#ordered-strip) checks all three bend positions, the flat size and formed volume. Existing single-bend and Z-profile recipes retain their original commands and schemas.
