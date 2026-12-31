@@ -9,7 +9,6 @@ import {ZSheetDialog} from './ZSheetDialog';
 import {TubeRouteDialog} from './TubeRouteDialog';
 import {zSheetMetrics} from './sheetZ';
 import {planarTubeMetrics} from './tubeSweep';
-import {sheetDxf,zSheetDxf,stripDxf} from './sheetDxf';
 import {TubeDialog} from './TubeDialog';
 import {tubeMetrics} from './tubeParameters';
 import {useEffect,useRef,useState} from 'react';
@@ -41,6 +40,15 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;};},[]);
  useEffect(()=>{generation.current++;setMode(null);setTubeDraft(null);setSheetDraft(null);setSurfaceDraft(null);setBusy(false);setInspection(null);setError('');},[documentId]);
  const validSelection=runtime.validate(selected,state);const body=state.bodies.find(b=>b.id===validSelection?.reference.bodyId);
+ const [exportingDxf,setExportingDxf]=useState(false),[dxfError,setDxfError]=useState('');
+ const pendingDxf=useRef<object|null>(null);
+ const selectedBody=useRef(body);
+ selectedBody.current=body;
+ useEffect(()=>{
+  setExportingDxf(false);
+  setDxfError('');
+  return()=>{pendingDxf.current=null;};
+ },[body,documentId,revision]);
  const cancel=()=>{generation.current++;setMode(null);setTubeDraft(null);setSheetDraft(null);setSurfaceDraft(null);setBusy(false);setError('');};
  const solids=state.bodies.filter(candidate=>!candidate.surface);
  const firstSolid=body&&!body.surface?body:solids[0];
@@ -93,6 +101,31 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  };
  const strip=body?.sheetStrip;
  const flatLength=strip&&stripMetrics(strip).flatLength;
+ const exportDxf=async()=>{
+  if(pendingDxf.current||!body)return;
+  const {sheetMetal,sheetZ,sheetStrip}=body;
+  if(!sheetMetal&&!sheetZ&&!sheetStrip)return;
+  const token={};
+  pendingDxf.current=token;
+  setExportingDxf(true);
+  setDxfError('');
+  const fresh=()=>alive.current&&pendingDxf.current===token&&selectedBody.current===body&&
+   current.current.documentId===documentId&&current.current.revision===revision;
+  try{
+   const {sheetDxf,zSheetDxf,stripDxf}=await import('./sheetDxf');
+   if(!fresh())return;
+   const content=sheetStrip?stripDxf(sheetStrip):sheetZ?zSheetDxf(sheetZ):sheetDxf(sheetMetal!);
+   const url=URL.createObjectURL(new Blob([content],{type:'application/dxf'}));
+   const a=document.createElement('a');a.href=url;a.download='flat-pattern.dxf';
+   a.hidden=true;
+   try{document.body.appendChild(a);a.click();}
+   finally{setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},1000);}
+  }catch(e){
+   if(fresh())setDxfError(e instanceof Error?e.message:String(e));
+  }finally{
+   if(pendingDxf.current===token){pendingDxf.current=null;setExportingDxf(false);}
+  }
+ };
  const surfaceImport=useRef(false);
  const fileRef=useRef<HTMLInputElement>(null);
  return <section className="exact-panel" aria-label="Точная геометрия"><h3>Точная геометрия</h3><p>Open CASCADE · миллиметры (мм)</p><p>STEP: только геометрия; дерево сборки, цвета и семантические PMI не переносятся. Несколько тел импортируются как одно составное тело с сохранением размещений. Экспортируется выбранное тело.</p><div className="exact-actions">
@@ -112,14 +145,7 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  {button('Создать Z-профиль',()=>{setError('');setSheetDraft({z:true});})}
  {body?.sheetZ&&button('Редактировать Z-профиль',()=>{setError('');setSheetDraft({z:true,target:body});})}
  {body?.sheetMetal&&button('Редактировать листовую деталь',()=>{setError('');setSheetDraft({target:body});})}
- {(body?.sheetMetal||body?.sheetZ||body?.sheetStrip)&&button('Развёртка DXF',()=>{
-  try{
-   const url=URL.createObjectURL(new Blob([body.sheetStrip?stripDxf(body.sheetStrip):body.sheetZ?zSheetDxf(body.sheetZ):sheetDxf(body.sheetMetal!)],{type:'application/dxf'}));
-   const a=document.createElement('a');a.href=url;a.download='flat-pattern.dxf';
-   a.hidden=true;document.body.appendChild(a);
-   try{a.click();setError('');}finally{setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},1000);}
-  }catch(e){setError(e instanceof Error?e.message:String(e));}
- })}
+ {(body?.sheetMetal||body?.sheetZ||body?.sheetStrip)&&button('Развёртка DXF',()=>void exportDxf(),exportingDxf)}
  {button('Создать трубную деталь',()=>{setError('');setTubeDraft({});})}
  {button('Создать маршрут трубы',()=>{setError('');setTubeDraft({route:true});})}
  {body?.tubeRoute&&button('Редактировать маршрут трубы',()=>{setError('');setTubeDraft({route:true,target:body});})}
@@ -136,6 +162,8 @@ export function ExactModelPanel({runtime,state,onChange,selected,onSelect,onSele
  {choice&&pendingChoice.current===choice&&<SplitFaceDialog {...choice.request}
   onChoose={index=>{pendingChoice.current=null;setChoice(null);choice.resolve(index);}}
   onCancel={()=>{pendingChoice.current=null;setChoice(null);choice.cancel();}}/>}
+ {exportingDxf&&<div role="status">Подготовка развёртки DXF…</div>}
+ {dxfError&&<div role="alert">Не удалось экспортировать развёртку DXF. {dxfError}</div>}
  {busy&&<div role="status">Вычисление точной геометрии… <button type="button" onClick={cancel}>Отменить вычисление</button></div>}{error&&!tubeDraft&&!sheetDraft&&!surfaceDraft&&<div role="alert">{error}</div>}
  <ul aria-label="Точные тела">{state.bodies.map(b=><li key={b.id} data-exact-body-row={b.id} data-exact-body-id={b.id}><button type="button" aria-pressed={validSelection?.reference.bodyId===b.id} onClick={()=>{onSelectBody(b.id);setInspection(null);}}>{b.name}</button><label><input type="checkbox" aria-label={`Показывать тело ${b.name}`} checked={b.visible} disabled={busy} onChange={()=>onChange(upsertExactBody(state,{...b,visible:!b.visible}))}/>Видимость</label><input type="color" aria-label={`Цвет тела ${b.name}`} value={b.color} disabled={busy} onChange={e=>onChange(upsertExactBody(state,{...b,color:e.target.value}))}/></li>)}</ul>
  {inspection&&inspection.id===body?.id&&inspection.brep===body.brep&&<dl>{!surface&&<><dt>Объём, мм³</dt><dd data-exact-volume={inspection.result.volume}>{inspection.result.volume}</dd></>}<dt>Площадь, мм²</dt><dd data-exact-area={inspection.result.area}>{inspection.result.area}</dd><dt>Границы, мм</dt><dd data-exact-bounds={JSON.stringify(inspection.result.bounds)}>{inspection.result.bounds.map(p=>p.join(', ')).join(' → ')}</dd><dt>Топология</dt><dd data-exact-solids={inspection.result.topology.solids}>Тел: {inspection.result.topology.solids}; граней: {inspection.result.topology.faces}; рёбер: {inspection.result.topology.edges}; вершин: {inspection.result.topology.vertices}</dd></dl>}
