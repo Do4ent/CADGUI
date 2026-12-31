@@ -111,6 +111,30 @@ Run `node src/sketch/dimensionEdit.test.cjs` and
 extrusion to a width of 5.5 mm changes the volume from 24 to 66 mm³.
 Verify cancellation, undo, redo and native document reopen.
 
+## Drawing and flat-pattern loading
+
+The assembly workspace loads the drawing editor on first use. While it loads,
+Ribbon requests run in order after the editor mounts. Changing documents
+clears pending requests. The flat-pattern exporter loads on demand and
+discards results after a selection, revision or document change.
+Run `pytest -q e2e/test_on_demand_workspace.py` against the production preview.
+
+The isolated comparison measured the split against 8199518 before adding schema 53.
+It counted the HTML and its linked JavaScript and CSS, excluding later requests.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Entry bytes | 2,327,054 | 1,903,875 |
+| Entry bytes with gzip level 6 | 659,022 | 540,529 |
+| Median time to assembly controls | 491 ms | 369 ms |
+| Median time from Alt+4 to the first drawing sheet | 418 ms | 732 ms |
+
+Each build ran ten times in fresh Chromium 151 contexts over local HTTP,
+alternating order. DOM observers recorded insertion of the assembly controls
+and the drawing SVG. The shortcut followed the first measurement by 1.2 s.
+The smaller entry shifts work to the first drawing command. These timings
+depend on the machine and exclude deployment network latency.
+
 ## Accepted follow-up work
 
 These improvements are tracked separately from the four Ribbon entries.
@@ -123,8 +147,8 @@ These improvements are tracked separately from the four Ribbon entries.
   the placement checks and test rollback across simultaneous edits.
 - Extend hole types to through holes, countersinks, counterbores and threads.
   Verify cut volume and distinguish thread annotations from modeled geometry.
-- Measure production bundle and first-load costs. Split optional modules at
-  actual load boundaries and check cold start and first command latency.
+- Evaluate preloading on drawing-tab focus or pointer intent. Measure first
+  command latency and unnecessary downloads for assembly-only sessions.
 - Add a lightweight CI path for documentation and skill-only changes. Test
   rename, deletion, mixed changes and missing diff data. Preserve full
   verification for application, test, build and workflow changes.
