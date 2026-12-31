@@ -30,3 +30,6 @@ delete through.blindHole;
 through.throughHole=true;
 assert.deepEqual(buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first'),
   {...node('cut:first'),label:'Сквозное отверстие'});
+through.countersink={diameter:4,angle:90};
+assert.deepEqual(buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first'),
+  {...node('cut:first'),label:'Отверстие с зенковкой'});

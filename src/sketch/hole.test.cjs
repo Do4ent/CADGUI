@@ -125,6 +125,20 @@ async function main() {
   assert.equal(validateHole(source, throughParams), '');
   const through = createHole(source, throughParams, ids);
   const throughCut = through.cuts[0];
+  const sinkParams = {...params, x: 0, y: 0, countersink: {diameter: 4, angle: 90}};
+  const sunk = createHole(source, sinkParams, ids);
+  assert.deepEqual({...holeParameters(sunk, ids.cutId).countersink}, sinkParams.countersink);
+  assert.equal(editHole(sunk, ids.cutId, params).cuts[0].countersink, undefined);
+  for (const patch of [
+    {depth: 1}, {x: 3}, {y: -2}, {diameter: 4},
+    ...[0, 180, NaN, 30].map(angle => ({countersink: {diameter: 4, angle}})),
+  ]) {
+    assert.match(validateHole(source, {...sinkParams, ...patch}), /зенковк/i);
+    assert.throws(() => editHole(sunk, ids.cutId, {...sinkParams, ...patch}), /зенковк/i);
+  }
+  const sunkThrough = editHole(sunk, ids.cutId, {...sinkParams, through: true});
+  assert.throws(() => validateSketchModelState({...sunkThrough, extrusions: [{...extrusion, depth: -1}]}), /зенковк/i);
+  assert.throws(() => editDimension(sunk, ids.sketchId, 'radius', 2), /зенковк/i);
   const throughSketch = through.sketches[1];
   assert.ok(throughCut.throughHole);
   assert.equal(Object.hasOwn(throughCut, 'blindHole'), false);
@@ -253,6 +267,16 @@ async function main() {
     const backend = new ExactKernelBackend(kernel);
     const run = async request => backend.execute(request);
     const inspect = async brep => backend.inspectPlanarFaces(brep);
+    for (const [model, depth] of [[sunk, 2], [sunkThrough, 10]]) {
+      const bodies = await rebuildSketchBodies(model, createExactModelState(), run, inspect);
+      const output = bodies.bodies.find(body => body.id === ids.bodyId);
+      near((await run({op: 'inspect', brep: output.brep})).volume, 800 - Math.PI * (depth + 4/3));
+      const rows = await traceBooleanChain(model, bodies, ids.cutId, {
+        inspectPlanarFaces: inspect,
+        inspectBooleanTopology: async request => backend.inspectBooleanTopology(request),
+      });
+      assert.ok(rows.some(row => row.kind === 'face' && row.key.includes('start-cap')));
+    }
     const inspectThrough = async (bodies, thickness) => {
       const output = bodies.bodies.find(body => body.id === ids.bodyId);
       const result = await run({op: 'inspect', brep: output.brep});

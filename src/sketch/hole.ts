@@ -12,6 +12,7 @@ export type HoleParams = {
   diameter: number;
   depth: number;
   through?: boolean;
+  countersink?: SketchCut['countersink'];
 };
 
 type HoleIds = {sketchId: string; cutId: string; bodyId: string};
@@ -54,7 +55,7 @@ function holePlacementOnExtrusion(source: SketchModelState, extrusion: SketchExt
   const radius = Number.isFinite(diameter) ? diameter / 2 : NaN;
   const sketch = source.sketches.find(item => item.id === extrusion.sketchId)!;
   const depth = resolveHolePlacementDepth(
-    holeRectangle(sketch), sketch.origin, extrusion.depth, x, y, radius, params.depth, params.through === true,
+    holeRectangle(sketch), sketch.origin, extrusion.depth, x, y, radius, params.depth, params.through === true, params.countersink,
   );
   const originZ = sketch.origin[2];
   const origin = sketchPointToWorld('XY', [x, y, originZ + (role === 'end-cap' ? extrusion.depth : 0)], [0, 0]);
@@ -77,6 +78,7 @@ export function createHole(state: SketchModelState, params: HoleParams, ids: Hol
   const profile = {...createCircleSketch(ids.sketchId, radius), origin};
   const cut: SketchCut = {
     id: ids.cutId, sketchId: profile.id, bodyId: ids.bodyId, targetBodyId: extrusion.bodyId,
+    ...(params.countersink ? {countersink: params.countersink} : {}),
     depth, targetCap: {featureId, role}, ...(through === true ? {throughHole: true} : {blindHole: true}),
   };
   return validateSketchModelState(updateDerivedFeatureOrder({
@@ -105,6 +107,7 @@ export function holeParameters(state: SketchModelState, cutId: string): HolePara
   const {cut, targetCap, extrusion, sketch, circle} = editableHole(state, cutId);
   const [x, y] = sketchPointToWorld(sketch.plane, sketch.origin, circle.center);
   return {
+    ...(cut.countersink ? {countersink: {...cut.countersink}} : {}),
     ...targetCap, x, y, diameter: circle.radius * 2,
     ...(cut.throughHole ? {depth: Math.abs(extrusion.depth), through: true} : {depth: cut.depth}),
   };
@@ -147,8 +150,9 @@ export function editHole(state: SketchModelState, cutId: string, params: HolePar
   }
 
   const sketches = source.sketches.map(item => item.id === sketch.id ? solved : item);
-  const {blindHole, throughHole, ...baseCut} = cut;
+  const {blindHole, throughHole, countersink, ...baseCut} = cut;
   const editedCut: SketchCut = {
+    ...(params.countersink ? {countersink: params.countersink} : {}),
     ...baseCut, depth, targetCap: {...targetCap, role: params.role},
     ...(params.through === true ? {throughHole: true} : {blindHole: true}),
   };

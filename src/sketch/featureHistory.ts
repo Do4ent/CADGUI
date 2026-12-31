@@ -12,6 +12,7 @@ type Pending={node:Omit<FeatureHistoryNode,'upstream'|'downstream'|'status'>;ske
 const key=(kind:FeatureHistoryKind,id:string)=>`${kind}:${id}`;
 
 export function cutLabel(cut: SketchCut) {
+ if (cut.countersink) return 'Отверстие с зенковкой';
  return cut.throughHole ? 'Сквозное отверстие' : cut.blindHole ? 'Глухое отверстие' : 'Вырезание';
 }
 

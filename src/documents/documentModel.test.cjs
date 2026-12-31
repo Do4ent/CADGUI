@@ -134,6 +134,26 @@ const backToBlind = editHole(savedThrough.sketchModel,capCut.id,{...throughParam
 assert.equal(validateDocument({...throughDoc,sketchModel:backToBlind}).schemaVersion,53);
 assert.equal(validateDocument({...capCutDocument,schemaVersion:56}).schemaVersion,47);
 console.log('PASS schema56 through hole persistence, depth, compatibility and downgrade');
+for (const through of [false,true]) {
+  const sinkParams={...throughParams,through,countersink:{diameter:4,angle:90}};
+  const sketchModel=editHole(blindModel,capCut.id,sinkParams);
+  const sinkDoc={...throughDoc,schemaVersion:57,sketchModel};
+  for (const schemaVersion of [1,47,53,56]) {
+    assert.throws(()=>validateDocument({...sinkDoc,schemaVersion}),/схему 57/);
+  }
+  const saved=parseDocument(serializeDocument(sinkDoc));
+  assert.equal(saved.schemaVersion,57);
+  const [cut]=saved.sketchModel.cuts;
+  assert.deepEqual(plain(cut.countersink),sinkParams.countersink);
+  for (const countersink of [null,false,{}, {diameter:4,angle:'90'}, {diameter:4,angle:90,extra:true}]) {
+    assert.throws(()=>validateDocument({...sinkDoc,sketchModel:{...sketchModel,cuts:[{...cut,countersink}]}}));
+  }
+  const {throughHole,blindHole,...unmarked}=cut;
+  assert.throws(()=>validateDocument({...sinkDoc,sketchModel:{...sketchModel,cuts:[unmarked]}}),/зенковка/);
+  const cleared=editHole(saved.sketchModel,cut.id,{...throughParams,through});
+  assert.equal(validateDocument({...sinkDoc,sketchModel:cleared}).schemaVersion,through?56:53);
+}
+console.log('PASS schema57 countersink persistence, strict validation and removal');
 
 const savedBlindDoc = parseDocument(serializeDocument(blindDoc));
 assert.equal(savedBlindDoc.schemaVersion,53);

@@ -10,9 +10,10 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 56;
+export const DOCUMENT_SCHEMA_VERSION = 57;
 // Preserve compatibility with schema 47 readers when no newer recipe or mate is present.
-export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[], sketches?: SketchModelState): 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 {
+export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[], sketches?: SketchModelState): 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 {
+  if (sketches?.cuts?.some(cut => cut.countersink)) return 57;
   if (sketches?.cuts?.some(cut => cut.throughHole)) return 56;
   if (sketches?.sketches.some(sketch => sketch.mirrorLink !== undefined)) return 55;
   if (sketches?.sketches.some(sketch => sketch.constraintAngle)) return 54;
@@ -68,6 +69,10 @@ export function validateDocument(value: unknown): CadDocument {
   const items=validateItems(value.items);
   validateSceneAnnotationReferences(items,modelAnnotations);
   const exactModel=Number(value.schemaVersion)>=4?validateExactModelState(value.exactModel):createExactModelState();
+  if (value.schemaVersion < 57 && record(value.sketchModel) && Array.isArray(value.sketchModel.cuts)
+    && value.sketchModel.cuts.some(cut => record(cut) && Object.hasOwn(cut, 'countersink'))) {
+    throw Error('Отверстия с зенковкой требуют схему 57');
+  }
   if (value.schemaVersion < 56 && record(value.sketchModel) && Array.isArray(value.sketchModel.cuts)
     && value.sketchModel.cuts.some(cut => record(cut) && Object.hasOwn(cut, 'throughHole'))) {
     throw Error('Сквозные отверстия требуют схему 56');
