@@ -1,7 +1,8 @@
-import {Quaternion, Vector3} from 'three';
+import {Box3, Matrix4, Quaternion, Vector3} from 'three';
 import {detachAssemblyInstance, resolveAssemblyHierarchy, type AssemblyGroup} from './assemblyHierarchy';
 import {validateAssemblyInstances, type AssemblyInstance} from './assemblyInstances';
-import type {AssemblyMate} from './assemblyMates';
+import type {AssemblyMate, AssemblyWorldPose} from './assemblyMates';
+import type {KernelBodyResult} from '../kernel/types';
 
 export type PatternParams = {
   sourceId: string;
@@ -50,6 +51,58 @@ export function linearPattern(
     const current = placed.get(copy.id)!.position[coordinate];
     if ((current - previous) * Math.sign(step) <= 0) throw Error('Увеличьте шаг. Положения соседних вхождений неразличимы');
     previous = current;
+  }
+  return result;
+}
+
+
+export type PatternOverlap = {
+  overlappingPairs: number;
+  uncheckedPairs: number;
+  example?: readonly [string, string];
+};
+
+// A small clearance absorbs floating-point error when placing touching boxes.
+const overlapToleranceMm = 1e-6;
+
+/** Compare world-space bounding boxes for pairs that include at least one new copy. */
+export function assessPatternOverlap(
+  instances: readonly AssemblyInstance[], existingCount: number,
+  world: ReadonlyMap<string, AssemblyWorldPose>,
+  sourceBounds: ReadonlyMap<string, KernelBodyResult['bounds']>,
+): PatternOverlap {
+  const boxes = instances.map(instance => {
+    const bounds = sourceBounds.get(instance.sourceBodyId);
+    const pose = world.get(instance.id);
+    if (!bounds || !pose || !bounds.every(point => point.every(Number.isFinite))) return undefined;
+
+    const box = new Box3(new Vector3(...bounds[0]), new Vector3(...bounds[1]));
+    if (box.isEmpty()) return undefined;
+    const transform = new Matrix4().compose(
+      new Vector3(...pose.position), new Quaternion(...pose.quaternion), new Vector3(1, 1, 1),
+    );
+    return box.applyMatrix4(transform);
+  });
+  const result: PatternOverlap = {overlappingPairs: 0, uncheckedPairs: 0};
+  for (let copyIndex = existingCount; copyIndex < instances.length; copyIndex++) {
+    for (let otherIndex = 0; otherIndex < copyIndex; otherIndex++) {
+      const copyBox = boxes[copyIndex];
+      const otherBox = boxes[otherIndex];
+      if (!copyBox || !otherBox) {
+        result.uncheckedPairs++;
+        continue;
+      }
+
+      const overlap = Math.min(
+        Math.min(copyBox.max.x, otherBox.max.x) - Math.max(copyBox.min.x, otherBox.min.x),
+        Math.min(copyBox.max.y, otherBox.max.y) - Math.max(copyBox.min.y, otherBox.min.y),
+        Math.min(copyBox.max.z, otherBox.max.z) - Math.max(copyBox.min.z, otherBox.min.z),
+      );
+      if (overlap > overlapToleranceMm) {
+        result.overlappingPairs++;
+        result.example ??= [instances[copyIndex].name, instances[otherIndex].name];
+      }
+    }
   }
   return result;
 }
