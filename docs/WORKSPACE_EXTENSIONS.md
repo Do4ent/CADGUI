@@ -84,12 +84,28 @@ the offset gives the same line. At 45° with zero offset, (2, 3) maps to (3, 2).
 At 90°, a positive offset places the line on the negative U side.
 
 The dialog draws the source as a solid line and the copy as a dashed line.
-Give the copy a unique name. Confirmation adds the sketch and its independent
+Give the copy a unique name. Confirmation adds the sketch and its
 inner contours in one undoable edit. Cancel discards the preview. The copy
 keeps its plane and reflects fixed supports, signed dimensions, directed
 angles and arc traversal. The width and height editors display magnitudes
 and preserve the signed direction when editing. Extrude the new sketch to
-create a separate solid. Later changes to the source do not drive the copy.
+create a separate solid. By default the copy is independent.
+
+Enable Связать с исходным эскизом to keep the mirror linked. Edit dimensions
+on the source. Its copies and their dependent solids rebuild in the same
+undoable change. You can mirror a linked copy again. A failed rebuild leaves
+the previous document intact.
+
+Select the linked outer sketch and use Разорвать связь to keep its current
+shape and edit it independently. This releases its inner contours together.
+You can edit existing source contours while linked. Detach the copies before
+adding, removing or reordering contour references in the source profile.
+Deleting the source or one of its inner sketches freezes the affected
+copies. Undo restores the previous links.
+
+Schema 55 stores source IDs and reflection parameters. Loading rejects
+cycles, missing sources and mismatches between links and saved geometry.
+After the last link is removed, saving uses the lowest compatible schema.
 
 Schema 54 stores the orientation of rotated sketch constraint axes.
 Horizontal, vertical, ΔX and ΔY use those axes in both solvers. Fixed points
@@ -99,7 +115,7 @@ separate work.
 The document limit of 20 sketches includes each copied inner contour.
 
 Run `node src/sketch/mirror.test.cjs` and
-`pytest -q e2e/test_sketch_mirror.py` against the preview server.
+`pytest -q e2e/test_sketch_mirror.py e2e/test_linked_mirror.py` against the preview server.
 
 ## Sketch dimension
 
@@ -148,8 +164,6 @@ depend on the machine and exclude deployment network latency.
 
 These improvements are tracked separately from the four Ribbon entries.
 
-- Add optional associative symmetry. Propagate source edits, prevent cycles
-  and test deletion, undo and reopen. Keep independent copies available.
 - Add a combined hole editor for center, diameter, cap and depth. Reuse
   the placement checks and test rollback across simultaneous edits.
 - Extend hole types to through holes, countersinks, counterbores and threads.
