@@ -171,8 +171,9 @@ test('invalid parameters, IDs, sources and model limits fail atomically', () => 
   const initial = model(source);
   const snapshot = data(initial);
   const params = {axis: 'u', offset: 0, name: 'Copy'};
+  assert.doesNotThrow(() => mirrorSketch(initial, 'panel', {...params, name:'x'.repeat(256)}, ['copy']));
   for (const invalid of [{axis: 'x'}, {offset: NaN}, {offset: Infinity}, {offset: 1e6}, {name: ''},
-    {name: ' '.repeat(2)}, {name: 'x'.repeat(201)}, {name: source.name.toLowerCase()}]) {
+    {name: ' '.repeat(2)}, {name: 'x'.repeat(257)}, {name: source.name.toLowerCase()}]) {
     assert.throws(() => mirrorSketch(initial, 'panel', {...params, ...invalid}, ['copy']));
   }
   for (const ids of [[], [''], ['panel'], ['copy', 'extra']]) {

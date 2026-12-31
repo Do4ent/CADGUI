@@ -13,7 +13,8 @@ export type {DraftFeature,EdgeModifierFeature,ShellFeature,Sketch,SketchConstrai
 const LIMIT=1e6,EPS=1e-8;
 const fail=(message:string):never=>{throw Error('Эскиз: '+message);};
 function obj(v:unknown,keys:string[]):Record<string,unknown>{if(!v||typeof v!=='object'||Array.isArray(v))return fail('ожидается объект');const r=v as Record<string,unknown>;if(Object.keys(r).some(k=>!keys.includes(k))||keys.some(k=>!Object.hasOwn(r,k)))fail('неподдерживаемые или отсутствующие поля');return r;}
-function text(v:unknown):string{if(typeof v!=='string'||!v.trim()||v.length>256||/[\u0000-\u001f\u007f]/.test(v))return fail('некорректное имя/ID');return v;}
+export const SKETCH_TEXT_LIMIT = 256;
+function text(v:unknown):string{if(typeof v!=='string'||!v.trim()||v.length>SKETCH_TEXT_LIMIT||/[\u0000-\u001f\u007f]/.test(v))return fail('некорректное имя/ID');return v;}
 function num(v:unknown):number{if(typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>LIMIT)return fail('координата должна быть конечной в пределах ±1000000');return v;}
 function list(v:unknown,max:number):unknown[]{if(!Array.isArray(v)||v.length>max||Array.from(v).some(x=>x===undefined))return fail('некорректный размер массива');return v;}
 function unique(ids:string[]){if(new Set(ids).size!==ids.length)fail('повторяющийся ID');}

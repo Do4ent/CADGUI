@@ -2,6 +2,7 @@ import {useLayoutEffect,useRef,useState} from 'react';
 
 const prerequisites:Record<string,string>={
  hole:'Создайте прямоугольное выдавливание в плоскости XY без последующих операций',
+ dimension:'Выберите эскиз с размерным ограничением',
  mirror:'Выберите эскиз для зеркального копирования',
  sketch:'Откройте панель эскизов и завершите текущую операцию',
  extrude:'Выберите эскиз в панели эскизов и завершите текущую операцию',
@@ -12,9 +13,6 @@ const prerequisites:Record<string,string>={
  sweep:'Откройте панель точной геометрии и завершите текущую операцию',
  measure:'Выберите точное тело для проверки площади, объёма и габаритов',
 };
-const unavailable:Record<string,string>={
- dimension:'Задавайте размеры в редакторе эскиза',
-};
 export type DrawingAction='sheet'|'draft'|'weld';
 export interface WorkspaceActions {
  reason:(id:string)=>string|undefined;
@@ -24,7 +22,6 @@ export interface WorkspaceActions {
 
 export function workspaceReason(id:string,enabled:ReadonlySet<string>,canProject:boolean,patternReason?:string){
  if(id==='pattern')return patternReason;
- if(Object.hasOwn(unavailable,id))return unavailable[id];
  if(Object.hasOwn(prerequisites,id))return enabled.has(id)?undefined:prerequisites[id];
  if(id==='draft')return canProject?undefined:'Добавьте в сборку вхождение точного тела';
  if(id==='surface')return enabled.has('loft')||enabled.has('sweep')?undefined:prerequisites.loft;

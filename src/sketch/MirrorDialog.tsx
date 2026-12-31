@@ -3,9 +3,7 @@ import {Dialog} from '../components/dialog/Dialog';
 import {ParameterField} from '../components/dialog/ParameterField';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterSelect} from '../components/dialog/ParameterSelect';
-import {regionBoundarySvg, regionViewBox} from './HoleContoursEditor';
-import {sketchRegion, solveSketch} from './model';
-import {mixedSvgEdges, sketchCurveSvg, sketchGeometryViewBox} from './SketchEditor';
+import {sketchOutline} from './sketchOutline';
 import type {MirrorParams} from './mirror';
 import type {Sketch, SketchModelState} from './types';
 
@@ -18,32 +16,6 @@ export interface MirrorDialogProps {
   build: (params: MirrorParams) => SketchModelState;
   onConfirm: (params: MirrorParams) => void;
   onCancel: () => void;
-}
-
-function sketchOutline(state: SketchModelState, sketch: Sketch) {
-  try {
-    const region = sketchRegion(state, sketch.id);
-    return {
-      path: [region.outer, ...region.holes].map(regionBoundarySvg).join(' '),
-      bounds: regionViewBox(region),
-    };
-  } catch (error) {
-    if (sketch.holes?.length) throw error;
-  }
-
-  // Open and non-extrudable sketches still have drawable geometry.
-  const solved = {...sketch, points: solveSketch(sketch).points};
-  const curve = sketchCurveSvg(solved);
-  const mixed = mixedSvgEdges(solved);
-  const polygon = solved.points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${-point.y}`).join(' ');
-  const point = solved.points.length === 1 ? solved.points[0] : undefined;
-  return {
-    path: curve?.path ?? (mixed.length
-      ? mixed.map(edge => edge.path).join(' ')
-      : polygon && `${polygon}${solved.closed ? ' Z' : ''}`),
-    bounds: sketchGeometryViewBox(solved),
-    point,
-  };
 }
 
 function MirrorPreview({source, copy, axis, offset}: {
