@@ -1,5 +1,7 @@
 """Sketch Mirror through the contextual Ribbon and native document lifecycle."""
 
+from math import sqrt
+
 import pytest
 from playwright.sync_api import expect
 
@@ -132,3 +134,91 @@ def test_sketch_mirror_validates_previews_and_saves_an_independent_copy(page, tm
     assert next(row for row in updated_copy['constraints'] if row['kind'] == 'dx')['value'] == -5
     assert updated['extrusions'] == [feature]
     assert inspect(page, feature['bodyId'])['volume'] == pytest.approx(60, rel=1e-9)
+
+
+def test_sketch_mirror_across_an_oblique_line_preserves_editable_dimensions(page, tmp_path):
+    page.keyboard.press('Alt+3')
+    ribbon = context_ribbon(page, 'Эскиз')
+    source_id = create_sketch(page)
+    select_sketch(page, source_id)
+    before = save_document(page, tmp_path, 'before-oblique-mirror.json')
+    source, = model(before)['sketches']
+
+    ribbon_action(ribbon, 'mirror').click()
+    dialog = page.get_by_role('dialog', name='Зеркало эскиза', exact=True)
+    dialog.get_by_label('Ось отражения', exact=True).select_option('line')
+    angle = dialog.get_by_label('Угол оси', exact=True)
+    offset = dialog.get_by_label('Смещение оси (мм)', exact=True)
+    confirm = dialog.get_by_role('button', name='ОК', exact=True)
+    preview = dialog.locator('[data-mirror-preview]')
+    for invalid_angle in ('', '1e309', '-181', '181'):
+        angle.fill(invalid_angle)
+        expect(angle).to_have_attribute('aria-invalid', 'true')
+        expect(confirm).to_be_disabled()
+        expect(preview).to_have_count(0)
+    angle.fill('45')
+    offset.fill('-2')
+    expect(confirm).to_be_enabled()
+    expect(preview).to_be_visible()
+    axis_line = preview.locator('[data-mirror-axis-line]')
+    x1, y1, x2, y2 = (float(axis_line.get_attribute(attr)) for attr in ('x1', 'y1', 'x2', 'y2'))
+    assert abs(x2 - x1) > 0
+    shift = 2 * sqrt(2)
+    # SVG negates sketch Y, so the preview axis satisfies x + y = 2√2.
+    assert (x1 + y1, x2 + y2) == pytest.approx((shift, shift), abs=1e-6)
+    expect(sketch_rows(page)).to_have_count(1)
+    confirm.click()
+    expect(dialog).to_be_hidden()
+    expect(sketch_rows(page)).to_have_count(2)
+
+    mirrored = save_document(page, tmp_path, 'oblique-mirror.json')
+    assert mirrored['schemaVersion'] == 54
+    original, copy = mirrored['sketchModel']['sketches']
+    assert original == source
+    assert copy['id'] != source_id
+    assert copy['closed'] is True
+    assert copy['constraintAngle'] == pytest.approx(90)
+    for old_point, new_point in zip(source['points'], copy['points'], strict=True):
+        assert (new_point['x'], new_point['y']) == pytest.approx(
+            (old_point['y'] + shift, old_point['x'] - shift), abs=1e-6,
+        )
+
+    select_sketch(page, copy['id'])
+    extrude(page, depth=4)
+    feature, = save_document(page, tmp_path, 'oblique-extruded.json')['sketchModel']['extrusions']
+    assert feature['sketchId'] == copy['id']
+    body_id = feature['bodyId']
+    solid = inspect(page, body_id)
+    assert solid['volume'] == pytest.approx(24, rel=1e-9)
+    assert solid['bounds'][0] == pytest.approx((shift, -shift, 0), abs=1e-6)
+    assert solid['bounds'][1] == pytest.approx((3 + shift, 2 - shift, 4), abs=1e-6)
+
+    select_sketch(page, copy['id'])
+    ribbon_action(ribbon, 'dimension').click()
+    dimension = page.get_by_role('dialog', name='Размер эскиза', exact=True)
+    dimension.get_by_label('Размер', exact=True).select_option('width')
+    value = dimension.get_by_label('Значение', exact=True)
+    expect(value).to_have_value('2')
+    value.fill('5')
+    dimension.get_by_role('button', name='ОК', exact=True).click()
+    expect(dimension).to_be_hidden(timeout=120000)
+    assert inspect(page, body_id)['volume'] == pytest.approx(60, rel=1e-9)
+
+    filename = 'oblique-width-edited.json'
+    edited = save_document(page, tmp_path, filename)
+    assert edited['schemaVersion'] == 54
+    state = edited['sketchModel']
+    original, edited_copy = state['sketches']
+    assert original == source
+    assert edited_copy['constraintAngle'] == copy['constraintAngle']
+    assert next(row for row in edited_copy['constraints'] if row['id'] == 'width')['value'] == 5
+    assert state['extrusions'] == [feature]
+
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / filename))
+    expect(tabs).to_have_count(2, timeout=120000)
+    expect(tabs.last).to_have_attribute('aria-selected', 'true')
+    reopened = save_document(page, tmp_path, 'oblique-reopened.json')
+    assert reopened['schemaVersion'] == 54
+    assert reopened['sketchModel'] == state
+    assert inspect(page, body_id)['volume'] == pytest.approx(60, rel=1e-9)
