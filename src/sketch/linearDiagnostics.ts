@@ -1,3 +1,4 @@
+import {constraintAxes} from './nonlinear';
 import type {Sketch} from './types';
 
 const EPS = 1e-8; // Match the linear solver's tolerance in model.ts.
@@ -70,6 +71,7 @@ function orderedIds(sketch: Sketch, ids: Set<string>) {
 }
 
 function coordinatePaths(sketch: Sketch) {
+  const [u, v] = constraintAxes(sketch.constraintAngle);
   const x = new AxisForest();
   const y = new AxisForest();
   const conflicts = new Set<string>();
@@ -80,8 +82,8 @@ function coordinatePaths(sketch: Sketch) {
     let repeated = false;
     switch (constraint.kind) {
       case 'fixed': {
-        const xRepeated = x.addRow(origin, constraint.pointId, constraint.x, id, conflicts);
-        const yRepeated = y.addRow(origin, constraint.pointId, constraint.y, id, conflicts);
+        const xRepeated = x.addRow(origin, constraint.pointId, u[0]*constraint.x + u[1]*constraint.y, id, conflicts);
+        const yRepeated = y.addRow(origin, constraint.pointId, v[0]*constraint.x + v[1]*constraint.y, id, conflicts);
         repeated = xRepeated && yRepeated;
         break;
       }

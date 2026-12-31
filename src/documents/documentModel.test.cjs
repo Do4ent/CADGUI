@@ -64,6 +64,15 @@ console.log('PASS schema28 derived order persistence, migration, membership and 
 
 const {createRectangleSketch,pruneSketchExtrusions,removeSketch,removeSketchRevolution,validateSketchModelState} = load(path.resolve(__dirname,'../sketch/model.ts'));
 const capSourceSketch = createRectangleSketch('cap-source',20,20);
+const rotatedDoc = {...document,schemaVersion:54,sketchModel:{...document.sketchModel,
+ sketches:[{...capSourceSketch,constraintAngle:63}]}};
+for (const schemaVersion of [1, 4, 47, 53]) {
+ assert.throws(()=>validateDocument({...rotatedDoc,schemaVersion}),/схему 54/);
+}
+const savedRotated = parseDocument(serializeDocument(rotatedDoc));
+assert.equal(savedRotated.schemaVersion,54);
+assert.equal(savedRotated.sketchModel.sketches[0].constraintAngle,63);
+assert.equal(validateDocument({...document,schemaVersion:54}).schemaVersion,47);
 const capCutSketch = createRectangleSketch('cap-cut-profile',5,5);
 const capExtrusion = {id:'source-extrusion',sketchId:capSourceSketch.id,bodyId:'cap-body',depth:-10};
 const targetCap = {featureId:capExtrusion.id,role:'end-cap'};
@@ -309,7 +318,7 @@ const detachedAssembly = validateDocument(assemblyDocument);
 detachedAssembly.assemblyInstances[0].position[0]=99;
 assert.equal(occurrence.position[0],1);
 assert.deepEqual(plain(parseDocument(serializeDocument(document))), plain(document));
-for (const value of [null, [], 42, {}, {...document,schemaVersion:54}, {...document,name:' '}, {...document,id:''}, {...document,modifiedAt:'bad'}, {...document,items:[item,item]}]) assert.throws(() => validateDocument(value));
+for (const value of [null, [], 42, {}, {...document,schemaVersion:55}, {...document,name:' '}, {...document,id:''}, {...document,modifiedAt:'bad'}, {...document,items:[item,item]}]) assert.throws(() => validateDocument(value));
 const group = {id:'module',name:'Module',position:[10,0,0],rotation:[0,0,90]};
 const subgroup = {id:'stage',name:'Stage',parentId:group.id,position:[2,0,0],rotation:[0,0,90]};
 const nestedPart = {...occurrence,parentId:subgroup.id,position:[3,0,0],rotation:[0,0,0]};

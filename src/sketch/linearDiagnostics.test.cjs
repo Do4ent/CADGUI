@@ -94,3 +94,8 @@ assert.deepEqual(checkLength(projections.slice(0, 1), 8), []);
 assert.deepEqual(checkLength([fixed('p','a',2,1),fixed('q','b',5,5)], 7), ['p','q','length']);
 assert.deepEqual(checkLength([dx('u','a','c',-1),dx('v','c','b',-3)], 3), ['u','v','length']);
 assert.deepEqual(checkLength([dx('u','a','c',-1),dx('v','c','b',-3)], 4 - 2.9e-8), []);
+
+// Fixed coordinates stay in plane space while signed offsets follow the rotated axes.
+const rotatedPair = [fixed('a0','p1',2,3), fixed('b0','p2',2,9), width];
+assert.deepEqual(diagnose(rotatedPair,{constraintAngle:90}),{conflicts:[],redundant:['width-a']});
+assert.deepEqual(diagnose(rotatedPair,{constraintAngle:-90}).conflicts,['a0','b0','width-a']);

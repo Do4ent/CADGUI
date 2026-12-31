@@ -81,6 +81,7 @@ export function SketchDimensionDialog({source, sourceState, busy, error, stale, 
     onConfirm={() => { if (dimensionId !== undefined) onConfirm(dimensionId, value); }}>
     <fieldset disabled={busy || stale || !dimension} aria-busy={busy}
       style={{border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 10}}>
+      {source.constraintAngle!==undefined && <small>Поворот осей размеров относительно эскиза — {source.constraintAngle}°.</small>}
       <ParameterSelect label="Размер" icon={icon} value={dimensionId ?? ''}
         onChange={event => {
           const next = dimensions.find(item => item.id === event.target.value);

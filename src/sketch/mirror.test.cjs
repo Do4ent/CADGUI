@@ -77,11 +77,85 @@ test('open polylines retain directed angle supports and reverse the signed angle
     constraints: [{id: 'angle', kind: 'angle', a: 'a', b: 'b', c: 'b', d: 'c', value: 90}],
   };
   const initial = model(sketch);
-  const copy = byId(mirrorSketch(initial, 'line', {axis: 'v', offset: 2, name: 'Turn'}, ['copy']), 'copy');
-  assert.equal(copy.closed, false);
-  equal(copy.constraints, [{...sketch.constraints[0], value: -90}]);
-  equal(coordinates(copy), [[4, 0], [3, 0], [3, 1]]);
-  assert.equal(solveSketch(copy).dof, solveSketch(sketch).dof);
+  for (const [params, expected] of [
+    [{axis: 'v', offset: 2}, [[4, 0], [3, 0], [3, 1]]],
+    [{axis: 'line', angle: 45, offset: 0}, [[0, 0], [0, 1], [1, 1]]],
+  ]) {
+    const copy = byId(mirrorSketch(initial, 'line', {...params, name: 'Turn'}, ['copy']), 'copy');
+    assert.equal(copy.closed, false);
+    equal(copy.constraints, [{...sketch.constraints[0], value: -90}]);
+    copy.points.forEach(({x, y}, index) => {
+      near(x, expected[index][0]);
+      near(y, expected[index][1]);
+    });
+    assert.equal(solveSketch(copy).dof, solveSketch(sketch).dof);
+  }
+});
+
+test('oblique reflection transforms constrained rectangles and restores wrapped frames on reflection twice', () => {
+  const source = createRectangleSketch('panel', 8, 4);
+  const initial = model(source);
+  const offset = Math.SQRT2;
+  for (const [angle, distance] of [[45, offset], [-135, -offset]]) {
+    const params = {axis: 'line', angle, offset: distance, name: 'Copy'};
+    const next = mirrorSketch(initial, 'panel', params, ['copy']);
+    const copy = byId(next, 'copy');
+    assert.equal(copy.constraintAngle, 90);
+    assert.equal(copy.constraints.length, source.constraints.length);
+    assert.equal(copy.constraints.find(c => c.kind === 'dx').value, 8);
+    assert.equal(copy.constraints.find(c => c.kind === 'dy').value, -4);
+    const solved = solveSketch(copy);
+    assert.equal(solved.status, 'fully-constrained');
+    solved.points.forEach(({x, y}, index) => {
+      near(x, source.points[index].y - 2);
+      near(y, source.points[index].x + 2);
+    });
+    const fixed = copy.constraints.find(c => c.kind === 'fixed');
+    near(fixed.x, -2);
+    near(fixed.y, 2);
+    const restored = byId(mirrorSketch(next, 'copy', {...params, name: 'Restored'}, ['restored']), 'restored');
+    assert.equal(restored.constraintAngle, undefined);
+    assert.equal(solveSketch(restored).status, 'fully-constrained');
+    restored.points.forEach(({x, y}, index) => {
+      near(x, source.points[index].x);
+      near(y, source.points[index].y);
+    });
+
+    for (const axis of ['u', 'v']) {
+      const local = byId(mirrorSketch(next, 'copy', {axis, offset: 3, name: 'Local'}, ['local']), 'local');
+      assert.equal(local.constraintAngle, -90);
+      assert.equal(solveSketch(local).status, 'fully-constrained');
+      assert.equal(local.constraints.find(c => c.kind === 'dx').value, axis === 'v' ? -8 : 8);
+      assert.equal(local.constraints.find(c => c.kind === 'dy').value, axis === 'u' ? 4 : -4);
+    }
+  }
+});
+
+test('line angles at cardinal directions apply their left normal with exact coordinates', () => {
+  const source = createRectangleSketch('panel', 8, 4);
+  const initial = model(source);
+  for (const [angle, x, y, frame] of [
+    [-180, 0, -6, undefined], [-90, 6, 0, 180], [0, 0, 6, undefined],
+    [90, -6, 0, 180], [180, 0, -6, undefined],
+  ]) {
+    const copy = byId(mirrorSketch(initial, 'panel', {axis: 'line', angle, offset: 3, name: 'Copy'}, ['copy']), 'copy');
+    equal(copy.points[0], {id: 'p1', x, y});
+    assert.equal(copy.constraintAngle, frame);
+    assert.equal(solveSketch(copy).status, 'fully-constrained');
+  }
+});
+
+test('line reflection preserves the point and constraint counts at the model limits', () => {
+  const points = Array.from({length: 32}, (_, i) => ({id: `p${i}`, x: i, y: 0}));
+  const constraints = points.flatMap(({id, x, y}, i) => Array.from({length: 4}, (_, j) => ({
+    id: `fix-${i}-${j}`, kind: 'fixed', pointId: id, x, y,
+  })));
+  const source = {...createRectangleSketch('panel'), closed: false, points, constraints};
+  const next = mirrorSketch(model(source), source.id, {axis: 'line', angle: 30, offset: 0, name: 'Copy'}, ['copy']);
+  const copy = byId(next, 'copy');
+  assert.equal(copy.points.length, 32);
+  assert.equal(copy.constraints.length, 128);
+  assert.equal(solveSketch(copy).status, 'fully-constrained');
 });
 
 test('circular and mixed geometry retain local references and reverse arc traversal', () => {
@@ -94,14 +168,15 @@ test('circular and mixed geometry retain local references and reverse arc traver
   const circle = createCircleSketch('circle', 3);
   const initial = model(arc, mixed, circle);
   for (const source of [arc, mixed, circle]) {
-    const next = mirrorSketch(initial, source.id, {axis: 'u', offset: 2, name: 'Reflected shape'}, ['copy']);
+    const next = mirrorSketch(initial, source.id, {axis: 'line', angle: 45, offset: 2, name: 'Reflected shape'}, ['copy']);
     const copy = byId(next, 'copy');
     const original = sketchRegion(initial, source.id).outer;
     const mirrored = sketchRegion(next, copy.id).outer;
     const originalArea = boundarySignedArea(original);
     if (source.id === 'circle') {
       equal(copy.geometry, circle.geometry);
-      equal(mirrored.center, [0, 4]);
+      near(mirrored.center[0], -2 * Math.SQRT2);
+      near(mirrored.center[1], 2 * Math.SQRT2);
       near(mirrored.radius, 3);
       near(boundarySignedArea(mirrored), originalArea);
     } else {
@@ -112,8 +187,10 @@ test('circular and mixed geometry retain local references and reverse arc traver
       } else {
         equal(copy.geometry.segments, mixed.geometry.segments.map(segment =>
           segment.kind === 'arc' ? {...segment, ccw: false} : segment));
-        equal(copy.constraints, mixed.constraints.map(constraint =>
-          constraint.kind === 'fixed' ? {...constraint, y: 4} : constraint));
+        equal(copy.constraints.filter(c => c.kind !== 'fixed'), mixed.constraints.filter(c => c.kind !== 'fixed'));
+        const fixed = copy.constraints.find(c => c.kind === 'fixed');
+        near(fixed.x, -2 * Math.SQRT2);
+        near(fixed.y, 2 * Math.SQRT2);
       }
     }
   }
@@ -166,6 +243,33 @@ test('links preserve hole order when multiple hole copies need distinct names', 
   ]);
 });
 
+test('oblique reflection transforms linked hole origins and local geometry in each plane', () => {
+  for (const [plane, [u, v]] of [['XY', [0, 1]], ['XZ', [0, 2]], ['YZ', [1, 2]]]) {
+    const origin = [14, -20, 10];
+    const holeOrigin = [...origin];
+    holeOrigin[u] += 4;
+    holeOrigin[v] -= 3;
+    const source = {...createCircleSketch('outer', 15), name: 'Parent', plane, origin, holes: ['hole']};
+    const hole = {...createCircleSketch('hole', 2), name: 'Hole', plane, origin: holeOrigin};
+    const initial = model(source, hole);
+    const params = {axis: 'line', angle: 45, offset: Math.SQRT2, name: 'Copy'};
+    const next = mirrorSketch(initial, 'outer', params, ['copy', 'copy-hole']);
+    const copyHole = byId(next, 'copy-hole');
+    const expectedOrigin = [...origin];
+    expectedOrigin[u] -= 5;
+    expectedOrigin[v] += 6;
+    copyHole.origin.forEach((value, index) => near(value, expectedOrigin[index]));
+    near(copyHole.points[1].x, 0);
+    near(copyHole.points[1].y, 2);
+    const boundary = sketchRegion(next, 'copy').holes[0];
+    near(boundary.center[0], -5);
+    near(boundary.center[1], 6);
+    near(boundary.radius, 2);
+    const restored = mirrorSketch(next, 'copy', {...params, name: 'Restored'}, ['restored', 'restored-hole']);
+    byId(restored, 'restored-hole').origin.forEach((value, index) => near(value, holeOrigin[index]));
+  }
+});
+
 test('invalid parameters, IDs, sources and model limits fail atomically', () => {
   const source = createRectangleSketch('panel');
   const initial = model(source);
@@ -179,6 +283,9 @@ test('invalid parameters, IDs, sources and model limits fail atomically', () => 
   for (const ids of [[], [''], ['panel'], ['copy', 'extra']]) {
     assert.throws(() => mirrorSketch(initial, 'panel', params, ids));
   }
+  for (const angle of [undefined, NaN, Infinity, -180.001, 180.001, '45']) {
+    assert.throws(() => mirrorSketch(initial, 'panel', {...params, axis: 'line', angle}, ['copy']), /угол прямой/);
+  }
   assert.throws(() => mirrorSketch(initial, 'missing', params, ['copy']));
   assert.throws(() => mirrorSketch({...initial, sketches: [{...source, holes: ['missing']}]}, 'panel', params, ['copy']));
   const unsupported = {...source, geometry: {kind: 'spline'}};
@@ -186,4 +293,16 @@ test('invalid parameters, IDs, sources and model limits fail atomically', () => 
   const full = model(...Array.from({length: 20}, (_, i) => ({...source, id: 'panel' + i})));
   assert.throws(() => mirrorSketch(full, 'panel0', params, ['copy']));
   equal(initial, snapshot);
+});
+
+test('a small nonzero angle remains significant on a long fixed segment', () => {
+  const points = [{id:'a', x:0, y:-500000}, {id:'b', x:0, y:500000}];
+  const source = {...createRectangleSketch('long'), closed:false, points, constraints:[
+    ...points.map(({id,x,y})=>({id:'fix-'+id,kind:'fixed',pointId:id,x,y})),
+    {id:'parallel',kind:'vertical',a:'a',b:'b'},
+  ]};
+  const next = mirrorSketch(model(source), 'long', {axis:'line',angle:4e-13,offset:0,name:'Tilt'}, ['tilt']);
+  const copy = byId(next,'tilt');
+  assert.equal(copy.constraintAngle,8e-13);
+  assert.equal(solveSketch(copy).status,'fully-constrained');
 });
