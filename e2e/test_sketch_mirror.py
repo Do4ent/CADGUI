@@ -9,6 +9,11 @@ from test_sketch import create_sketch, edit_width, extrude, inspect, model, pane
 from test_workspace_ribbon import context_ribbon, ribbon_action
 
 
+def document_content(document):
+    # Undo and redo are edits, so their modification timestamps advance.
+    return {key: value for key, value in document.items() if key != 'modifiedAt'}
+
+
 def test_sketch_mirror_validates_previews_and_saves_an_independent_copy(page, tmp_path):
     page.keyboard.press('Alt+3')
     mirror = ribbon_action(context_ribbon(page, 'Эскиз'), 'mirror')
@@ -53,6 +58,8 @@ def test_sketch_mirror_validates_previews_and_saves_an_independent_copy(page, tm
     expect(preview).to_be_visible()
     initial_geometry = copy_path.get_attribute('d')
     original_geometry = source_path.get_attribute('d')
+    offset.fill('2,5')
+    expect(axis_line).to_have_attribute('x1', '2.5')
     offset.fill('5')
     axis.select_option('u')
     expect(axis_line).to_have_attribute('y1', '-5')
@@ -84,10 +91,10 @@ def test_sketch_mirror_validates_previews_and_saves_an_independent_copy(page, tm
 
     page.keyboard.press('Control+z')
     expect(sketch_rows(page)).to_have_count(1)
-    assert save_document(page, tmp_path, 'mirror-undone.json') == before
+    assert document_content(save_document(page, tmp_path, 'mirror-undone.json')) == document_content(before)
     page.keyboard.press('Control+y')
     expect(sketch_rows(page)).to_have_count(2)
-    assert save_document(page, tmp_path, 'mirror-redone.json') == after
+    assert document_content(save_document(page, tmp_path, 'mirror-redone.json')) == document_content(after)
 
     tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
     page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(tmp_path / filename))

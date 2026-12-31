@@ -1,8 +1,8 @@
-import {useId, useState, type CSSProperties} from 'react';
+import {useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import {ParameterField} from '../components/dialog/ParameterField';
 import {validateNumber} from '../components/dialog/validation';
-import {TechnicalIcon} from '../components/icons/TechnicalIcon';
+import {ParameterSelect} from '../components/dialog/ParameterSelect';
 import type {HoleParams} from './hole';
 
 interface HoleTarget {
@@ -29,15 +29,6 @@ const dimensions = [
   {key: 'depth', label: 'Глубина (мм)', icon: 'thickness', rules: {min: 0, exclusiveMin: true}},
 ] as const;
 
-const selectStyle: CSSProperties = {
-  color: 'inherit',
-  background: 'var(--panel, #fff)',
-  border: '1px solid var(--line, #8994a3)',
-  font: 'inherit',
-  padding: '5px 8px',
-  minWidth: 0,
-};
-
 function defaultDimensions(target?: HoleTarget) {
   return {
     x: target ? String(target.x) : '',
@@ -48,7 +39,6 @@ function defaultDimensions(target?: HoleTarget) {
 }
 
 export function HoleDialog({targets, busy, error, validate, onConfirm, onCancel}: HoleDialogProps) {
-  const id = useId();
   const [featureId, setFeatureId] = useState(targets[0]?.id ?? '');
   const [role, setRole] = useState<HoleParams['role']>('end-cap');
   const [values, setValues] = useState(() => defaultDimensions(targets[0]));
@@ -71,12 +61,7 @@ export function HoleDialog({targets, busy, error, validate, onConfirm, onCancel}
     onConfirm={() => { if (canConfirm) onConfirm(params); }}>
     <fieldset disabled={busy} aria-busy={busy}
       style={{display: 'grid', gap: 8, minWidth: 0, margin: 0, padding: 0, border: 0}}>
-      <div className="bc-parameter">
-        <label htmlFor={`${id}-target`}>
-          <span aria-hidden="true"><TechnicalIcon kind="profile" size={18}/></span>
-          Выдавливание
-        </label>
-        <select id={`${id}-target`} style={selectStyle} value={target?.id ?? ''} required
+      <ParameterSelect label="Выдавливание" icon="profile" value={target?.id ?? ''} required
           onChange={event => {
             const nextId = event.target.value;
             setFeatureId(nextId);
@@ -84,19 +69,12 @@ export function HoleDialog({targets, busy, error, validate, onConfirm, onCancel}
           }}>
           {!target && <option value="">Выберите выдавливание</option>}
           {targets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </div>
-      <div className="bc-parameter">
-        <label htmlFor={`${id}-role`}>
-          <span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>
-          Опорная грань
-        </label>
-        <select id={`${id}-role`} style={selectStyle} value={role}
+        </ParameterSelect>
+      <ParameterSelect label="Опорная грань" icon="direction" value={role}
           onChange={event => setRole(event.target.value === 'start-cap' ? 'start-cap' : 'end-cap')}>
           <option value="start-cap">Начальная грань</option>
           <option value="end-cap">Конечная грань</option>
-        </select>
-      </div>
+        </ParameterSelect>
       {dimensions.map(({key, label, icon}, index) =>
         <ParameterField key={key} label={label} icon={icon} value={values[key]}
           onChange={value => setValues(previous => ({...previous, [key]: value}))}

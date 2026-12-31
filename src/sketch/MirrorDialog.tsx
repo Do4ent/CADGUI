@@ -1,8 +1,8 @@
-import {useId, useMemo, useState} from 'react';
+import {useMemo, useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import {ParameterField} from '../components/dialog/ParameterField';
 import {validateNumber} from '../components/dialog/validation';
-import {TechnicalIcon} from '../components/icons/TechnicalIcon';
+import {ParameterSelect} from '../components/dialog/ParameterSelect';
 import {regionBoundarySvg, regionViewBox} from './HoleContoursEditor';
 import {sketchRegion, solveSketch} from './model';
 import {mixedSvgEdges, sketchCurveSvg, sketchGeometryViewBox} from './SketchEditor';
@@ -81,23 +81,23 @@ function MirrorPreview({source, copy, axis, offset}: {
 }
 
 export function MirrorDialog({source, sourceCount, defaultName, busy, error, build, onConfirm, onCancel}: MirrorDialogProps) {
-  const id = useId();
   const [axis, setAxis] = useState<MirrorParams['axis']>('v');
   const [offsetText, setOffsetText] = useState('0');
   const [name, setName] = useState(defaultName);
-  const offsetError = validateNumber(offsetText);
+  const normalized = offsetText.replace(',', '.');
+  const offsetError = validateNumber(normalized);
   const copyName = name.trim();
   const nameError = copyName ? undefined : 'Введите имя копии.';
-  const params: MirrorParams = {axis, offset: Number(offsetText), name: copyName};
+  const params: MirrorParams = {axis, offset: Number(normalized), name: copyName};
 
   const draft = useMemo(() => {
     if (offsetError || !copyName) return null;
     try {
-      return {state: build({axis, offset: Number(offsetText), name: copyName})};
+      return {state: build({axis, offset: Number(normalized), name: copyName})};
     } catch (failure) {
       return {error: failure instanceof Error ? failure.message : String(failure)};
     }
-  }, [axis, build, copyName, offsetError, offsetText]);
+  }, [axis, build, copyName, offsetError, normalized]);
 
   const preview = useMemo(() => {
     if (!draft?.state) return null;
@@ -110,34 +110,19 @@ export function MirrorDialog({source, sourceCount, defaultName, busy, error, bui
     }
   }, [draft, source, sourceCount]);
 
-  return <Dialog open title="Зеркало эскиза" onCancel={onCancel} confirmDisabled={busy || !draft?.state}
+  return <Dialog open title="Зеркало эскиза" onCancel={onCancel} confirmDisabled={busy || !!error || !draft?.state}
     onConfirm={() => onConfirm(params)}>
     <fieldset disabled={busy} aria-busy={busy}
       style={{border: 0, padding: 0, margin: 0, minWidth: 0, display: 'grid', gap: 10}}>
-      <div className="bc-parameter">
-        <label htmlFor={`${id}-axis`}>
-          <span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>Ось отражения
-        </label>
-        <select id={`${id}-axis`} value={axis} onChange={event => setAxis(event.target.value === 'u' ? 'u' : 'v')}
-          style={{font: 'inherit', color: 'inherit', background: 'var(--panel, #fff)',
-            border: '1px solid var(--line, #8994a3)', padding: '5px 8px', minWidth: 0}}>
+      <ParameterSelect label="Ось отражения" icon="direction" value={axis} onChange={event => setAxis(event.target.value === 'u' ? 'u' : 'v')}>
           <option value="u">U (горизонтальная)</option>
           <option value="v">V (вертикальная)</option>
-        </select>
-      </div>
+        </ParameterSelect>
       <ParameterField label="Смещение оси (мм)" icon="length" value={offsetText}
         onChange={setOffsetText} error={offsetError}
         help={axis === 'u' ? 'Координата V горизонтальной оси' : 'Координата U вертикальной оси'}/>
-      <div className="bc-parameter">
-        <label htmlFor={`${id}-name`}>
-          <span aria-hidden="true"><TechnicalIcon kind="profile" size={18}/></span>Имя копии
-        </label>
-        <div className="bc-parameter-input">
-          <input id={`${id}-name`} type="text" required value={name} onChange={event => setName(event.target.value)}
-            aria-invalid={Boolean(nameError)} aria-describedby={nameError ? `${id}-name-error` : undefined}/>
-        </div>
-        {nameError && <div id={`${id}-name-error`} className="bc-parameter-error" role="alert">{nameError}</div>}
-      </div>
+      <ParameterField label="Имя копии" icon="profile" inputMode="text" value={name}
+        onChange={setName} error={nameError}/>
     </fieldset>
     {preview && <MirrorPreview {...preview} axis={axis} offset={params.offset}/>}
     {draft?.state && !preview && <small role="status">Предпросмотр недоступен.</small>}

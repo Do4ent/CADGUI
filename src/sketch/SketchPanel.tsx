@@ -1,3 +1,5 @@
+import {MirrorDialog} from './MirrorDialog';
+import {mirrorSketch,type MirrorParams} from './mirror';
 import {HoleDialog} from './HoleDialog';
 import {createHole,holeTargets,holeCenter,validateHole,type HoleParams} from './hole';
 import {kernelClient} from '../kernel/client';
@@ -82,6 +84,8 @@ type Baseline = {
   revision: object;
 };
 type Session =
+  | { kind: "mirror"; source: Sketch; base: Baseline; defaultName:string;
+      build:(params:MirrorParams)=>SketchModelState }
   | { kind: "hole"; draft: {id:string;sketchId:string;bodyId:string}; base: Baseline }
   | { kind: "sketch"; draft: Sketch; base: Baseline }
   | { kind: "extrusion"; draft: SketchExtrusion; base: Baseline }
@@ -575,6 +579,21 @@ export function SketchPanel({
       }];
     }).sort((a,b) => Number(b.id === feature?.id) - Number(a.id === feature?.id));
   }, [state, exactModel, feature]);
+  const startMirror = () => {
+    if (!sketch || busy || session) return;
+    generation.current++;
+    setError("");
+    const base = current.current;
+    const ids = Array.from({length: 1 + (sketch.holes?.length ?? 0)}, () => crypto.randomUUID());
+    const names = new Set(base.state.sketches.map(item => item.name.trim().toLowerCase()));
+    const stem = sketch.name.slice(0, 180).trim() + " · зеркало";
+    let defaultName = stem;
+    for (let n = 2; names.has(defaultName.toLowerCase()); n++) defaultName = stem + " " + n;
+    setSession({
+      kind: "mirror", base, source: sketch, defaultName,
+      build: params => mirrorSketch(base.state, sketch.id, params, ids),
+    });
+  };
   const startHole = () => {
     if (busy || session || !holeOptions.length) return;
     generation.current++;
@@ -886,8 +905,8 @@ export function SketchPanel({
               draft.geometry?.kind === "mixed"
                 ? "Длина прямой части"
                 : "Ширина эскиза",
-              dx.value,
-              (v) => dimension(dx.id, v),
+              Math.abs(dx.value),
+              (v) => dimension(dx.id, dx.value < 0 ? -v : v),
               true,
             )}
           {dy &&
@@ -895,8 +914,8 @@ export function SketchPanel({
             number(
               "height",
               "Высота эскиза",
-              dy.value,
-              (v) => dimension(dy.id, v),
+              Math.abs(dy.value),
+              (v) => dimension(dy.id, dy.value < 0 ? -v : v),
               true,
             )}
           {radius &&
@@ -1216,7 +1235,7 @@ export function SketchPanel({
       errors.push(e instanceof Error ? e.message : String(e));
     }
   }
-  const commit = async (override?: Session, hole?: HoleParams) => {
+  const commit = async (override?: Session, params?: HoleParams | MirrorParams) => {
     const active = override ?? session;
     if (
       !active ||
@@ -1289,9 +1308,12 @@ export function SketchPanel({
       } else if(captured.kind === "bodyBoolean"){next=stageBodyBooleanDraft(captured.base.state,captured.draft);
       } else if (captured.kind === "fusion") {
         next = stageFusionDraft(captured.base.state, captured.draft);
+      } else if (captured.kind === "mirror") {
+        if (!params || !("axis" in params)) throw Error("Выберите ось отражения");
+        next = captured.build(params);
       } else if (captured.kind === "hole") {
-        if (!hole) throw Error("Укажите параметры отверстия");
-        next = createHole(captured.base.state, hole, {
+        if (!params || !("diameter" in params)) throw Error("Укажите параметры отверстия");
+        next = createHole(captured.base.state, params, {
           sketchId: captured.draft.sketchId, cutId: captured.draft.id, bodyId: captured.draft.bodyId,
         });
       } else if (captured.kind === "cut") {
@@ -1325,7 +1347,8 @@ export function SketchPanel({
           baseExact,
           captured.draft.id,
         );
-      const exact = await rebuildSketchBodies(next, baseExact);
+      // Appending independent sketches leaves every existing solid unchanged.
+      const exact = captured.kind === "mirror" ? baseExact : await rebuildSketchBodies(next, baseExact);
       if (
         !live.current ||
         generation.current !== token ||
@@ -1336,12 +1359,13 @@ export function SketchPanel({
       if (!live.current || generation.current !== token) return;
       setHistoryId(null);
       setHistoryOnly(captured.kind==='fusion'||captured.kind==='bodyBoolean');
-      if(captured.kind==='sketch'||captured.kind==='ring'){
+      if(captured.kind==='sketch'||captured.kind==='ring'||captured.kind==='mirror'){
         setFeatureId(null);setCutId(null);setRevolutionId(null);setFusionId(null);setBodyBooleanId(null);
       }
       if(captured.kind!=="bodyBoolean")setBodyBooleanId(null);
       if (captured.kind === "sketch") setSelected(captured.draft.id);
       else if (captured.kind === "ring") setSelected(captured.outer.id);
+      else if (captured.kind === "mirror") setSelected(next.sketches[captured.base.state.sketches.length].id);
       else if (
         captured.kind === "delete" ||
         captured.kind === "deleteCut" ||
@@ -1436,7 +1460,7 @@ export function SketchPanel({
     action: () => void,
     disabled = false,
     curve?: "circle" | "arc" | "mixed",
-    workspaceAction?: "sketch" | "extrude" | "hole",
+    workspaceAction?: "sketch" | "extrude" | "hole" | "mirror",
   ) => (
     <button type="button" data-workspace-action={workspaceAction} disabled={disabled || busy} onClick={action}>
       <i aria-hidden="true">
@@ -1649,6 +1673,7 @@ export function SketchPanel({
         )}
         {button("Создать кольцевой профиль", ring, false, "circle")}
         {button("Редактировать эскиз", () => sketch && edit(sketch), !sketch)}
+        {button("Зеркало эскиза", startMirror, !sketch || !!session, undefined, "mirror")}
         {button("Создать отверстие", startHole, !holeOptions.length || !!session, "circle", "hole")}
         {button("Выдавить эскиз", () => extrude(), !sketch, undefined, "extrude")}
         {button(
@@ -1856,10 +1881,14 @@ export function SketchPanel({
           onCancel={close}
         />
       )}
+      {session?.kind === "mirror" && <MirrorDialog source={session.source}
+        sourceCount={session.base.state.sketches.length} defaultName={session.defaultName}
+        busy={busy} error={stale ? "Модель изменилась. Откройте команду заново." : error}
+        build={session.build} onConfirm={params => void commit(session,params)} onCancel={close}/>}
       {session?.kind === "hole" && <HoleDialog targets={holeOptions} busy={busy} error={error}
         validate={params => stale ? "Модель изменилась. Откройте команду заново." : validateHole(session.base.state,params)}
         onConfirm={params => void commit(session,params)} onCancel={close}/>}
-      {session && session.kind !== "hole" && session.kind !== "fusion" && session.kind !== "deleteFusion" && session.kind!=="bodyBoolean" && session.kind!=="deleteBodyBoolean" && (
+      {session && session.kind !== "mirror" && session.kind !== "hole" && session.kind !== "fusion" && session.kind !== "deleteFusion" && session.kind!=="bodyBoolean" && session.kind!=="deleteBodyBoolean" && (
         <Dialog
           open
           title={
