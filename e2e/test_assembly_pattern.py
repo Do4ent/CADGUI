@@ -37,6 +37,7 @@ def test_assembly_pattern_preview_cancel_validation_and_history(page, tmp_path):
     step = dialog.get_by_label('Шаг (мм)', exact=True)
     prefix = dialog.get_by_label('Префикс имени', exact=True)
     confirm = dialog.get_by_role('button', name='ОК', exact=True)
+    overlap = dialog.get_by_text('Перекрытие габаритных рамок', exact=False)
 
     def fill_pattern(direction, spacing):
         seed_field.select_option(seed_id)
@@ -60,6 +61,14 @@ def test_assembly_pattern_preview_cancel_validation_and_history(page, tmp_path):
     expect(confirm).to_be_enabled()
     assert_preview([[8, -4, 5], [8, -11, 5]])
     axis.select_option('X')
+    step.fill('1')
+    expect(overlap).to_contain_text('пар: 3', timeout=120000)
+    expect(overlap).to_contain_text('Проверка пересечений тел не выполнялась.')
+    expect(confirm).to_be_enabled()
+    assert_preview([[9, 3, 5], [10, 3, 5]])
+    step.fill('3')
+    expect(overlap).not_to_be_visible()
+    assert_preview([[11, 3, 5], [14, 3, 5]])
     step.fill('6')
     assert_preview([[14, 3, 5], [20, 3, 5]])
 
@@ -86,8 +95,10 @@ def test_assembly_pattern_preview_cancel_validation_and_history(page, tmp_path):
     assert canceled['exactModel'] == source
 
     pattern.click()
-    fill_pattern('Z', -4)
-    positions = [[8, 3, 1], [8, 3, -3]]
+    fill_pattern('Z', -2)
+    positions = [[8, 3, 3], [8, 3, 1]]
+    expect(overlap).to_contain_text('пар: 2', timeout=120000)
+    expect(confirm).to_be_enabled()
     assert_preview(positions)
     confirm.click()
     expect(dialog).not_to_be_visible()

@@ -6,7 +6,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
   {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}},
 ).outputText, file);
 
-const {linearPattern} = require('./assemblyPattern.ts');
+const {assessPatternOverlap, linearPattern} = require('./assemblyPattern.ts');
 const {resolveAssemblyHierarchy} = require('./assemblyHierarchy.ts');
 const {fixedAssemblyMateFromPoses} = require('./assemblyMates.ts');
 
@@ -71,3 +71,51 @@ assert.throws(() => linearPattern([{...seed, position: [-999_999, 0, 0]}], [], [
 const translatedGroup = {id: 'shift', name: 'Shift', position: [-999_999, 0, 0], rotation: [0, 0, 0]};
 assert.throws(() => linearPattern([{...seed, parentId: 'shift'}], [translatedGroup], [], params, ids), /1 000 000/);
 console.log('PASS linear assembly pattern poses, stable IDs, hierarchy, mates and validation');
+
+
+const straight = {...seed, position: [0, 0, 0], rotation: [0, 0, 0]};
+const bounds = new Map([['bolt', [[0, 0, 0], [4, 2, 1]]]]);
+const analyze = (instances, existingCount, groupList = [], mateList = [], boxes = bounds) =>
+  assessPatternOverlap(instances, existingCount,
+    resolveAssemblyHierarchy(instances, groupList, mateList).world, boxes);
+const patternX = (instance, step, others = [], groupList = []) =>
+  linearPattern([instance, ...others], groupList, [], {...params, step}, ids);
+
+for (const step of [4, 5, 4 - 1e-8]) {
+  assert.deepEqual(analyze(patternX(straight, step), 1), {overlappingPairs: 0, uncheckedPairs: 0});
+}
+for (const position of [[0, 2, 0], [0, 2, 1], [4, 2, 1]]) {
+  assert.deepEqual(analyze([straight, {...straight, id: 'touching', position}], 1),
+    {overlappingPairs: 0, uncheckedPairs: 0});
+}
+assert.deepEqual(analyze(patternX(straight, -1), 1),
+  {overlappingPairs: 3, uncheckedPairs: 0, example: ['Bolt 2', 'Bolt']});
+
+const existing = {...straight, id: 'other', name: 'Other'};
+assert.deepEqual(analyze(patternX(straight, 5, [existing]), 2),
+  {overlappingPairs: 0, uncheckedPairs: 0});
+assert.deepEqual(analyze(patternX(straight, 3, [{...existing, sourceBodyId: 'unavailable'}]), 2),
+  {overlappingPairs: 2, uncheckedPairs: 2, example: ['Bolt 2', 'Bolt']});
+assert.deepEqual(analyze(patternX(straight, 3), 1, [], [], new Map()),
+  {overlappingPairs: 0, uncheckedPairs: 3});
+
+const rotatedGroup = {id: 'turn', name: 'Turn', position: [9, 15, 23], rotation: [0, 0, 90]};
+const rotatedSeed = {...straight, parentId: rotatedGroup.id};
+assert.deepEqual(analyze(patternX(rotatedSeed, 3, [], [rotatedGroup]), 1, [rotatedGroup]),
+  {overlappingPairs: 0, uncheckedPairs: 0});
+assert.equal(analyze(patternX(rotatedSeed, 1, [], [rotatedGroup]), 1, [rotatedGroup]).overlappingPairs, 2);
+
+const diagonalSeed = {...straight, rotation: [0, 0, 45]};
+assert.equal(analyze(patternX(diagonalSeed, 3), 1).overlappingPairs, 2);
+const invalidBounds = new Map([['bolt', [[0, 0, 0], [Infinity, 2, 1]]]]);
+assert.deepEqual(analyze(patternX(straight, 1), 1, [], [], invalidBounds),
+  {overlappingPairs: 0, uncheckedPairs: 3});
+
+// Move a mated obstacle into a copy's box despite its disjoint stored position.
+const obstacle = {...existing, position: [5, 0, 0]};
+const drivingMate = fixedAssemblyMateFromPoses(
+  resolveAssemblyHierarchy([straight, obstacle], [], []).world, straight.id, obstacle.id);
+const patternWithObstacle = patternX(straight, 5, [{...obstacle, position: [100, 0, 0]}]);
+assert.deepEqual(analyze(patternWithObstacle, 2, [], [drivingMate]),
+  {overlappingPairs: 1, uncheckedPairs: 0, example: ['Bolt 2', 'Other']});
+console.log('PASS pattern bounding-box overlap, contact tolerance, solved placement and coverage');

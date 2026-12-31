@@ -1,10 +1,12 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {AssemblyPatternDialog} from './AssemblyPatternDialog';
-import {linearPattern,type PatternParams} from './assemblyPattern';
+import {assessPatternOverlap,linearPattern,type PatternParams} from './assemblyPattern';
 import {resolveAssemblyHierarchy} from './assemblyHierarchy';
 import {materializeAssemblyPlacement} from './assemblyMates';
 import type {AssemblyInstance} from './assemblyInstances';
 import type {CadDocument} from './documentModel';
+import type {ExactSelectionRuntime} from '../kernel/selection';
+import type {KernelBodyResult} from '../kernel/types';
 
 interface PatternSession {
  source:CadDocument;
@@ -14,7 +16,7 @@ interface PatternSession {
 }
 
 export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:boolean,
- apply:(next:AssemblyInstance[])=>void){
+ apply:(next:AssemblyInstance[])=>void, exactRuntime?:ExactSelectionRuntime, exactVersion?:number){
  const [session,setSession]=useState<PatternSession|null>(null);
  const count=doc.assemblyInstances?.length??0;
  const reason=blocked?'Завершите текущую команду сборки':
@@ -39,9 +41,20 @@ export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:
    const {world}=resolveAssemblyHierarchy(next,groups,mates);
    const copies=next.slice(count).map(item=>item.parentId===undefined?item:
     {...item,...materializeAssemblyPlacement(item.id,world.get(item.id)!)});
-   return {next,copies};
+   return {next,copies,world};
   }catch(error){return {error:error instanceof Error?error.message:String(error)};}
  },[active,count,doc]);
+ const overlap=useMemo(()=>{
+  if(!result?.next)return undefined;
+  const sourceBounds=new Map<string,KernelBodyResult['bounds']>();
+  const bodies=new Map(doc.exactModel.bodies.map(body=>[body.id,body]));
+  for(const id of new Set(result.next.map(item=>item.sourceBodyId))){
+   const body=bodies.get(id);
+   const bounds=body&&exactRuntime?.inspection(body)?.result?.bounds;
+   if(bounds)sourceBounds.set(id,bounds);
+  }
+  return assessPatternOverlap(result.next,count,result.world,sourceBounds);
+ },[result,count,doc.exactModel.bodies,exactRuntime,exactVersion]);
  const cancel=()=>setSession(null);
  const confirm=()=>{
   if(!active||!result?.next)return;
@@ -50,5 +63,5 @@ export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:
  };
  return {open,reason,copies:result?.copies,dialog:active&&doc.assemblyInstances?
   <AssemblyPatternDialog instances={doc.assemblyInstances} error={active.error||result?.error||''}
-   onPreview={preview} onConfirm={confirm} onCancel={cancel}/>:null};
+   overlap={overlap} onPreview={preview} onConfirm={confirm} onCancel={cancel}/>:null};
 }

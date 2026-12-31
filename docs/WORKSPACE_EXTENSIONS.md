@@ -53,7 +53,12 @@ in one edit. Cancel or Escape discards the preview. Undo removes all copies.
 Each copy shares the exact source body and stays in the same parent group.
 It takes the resolved pose of the seed, including any mate-driven motion at
 creation. Copies have independent placement and no inherited mates.
-There is no persistent pattern feature or collision check.
+The preview checks pairs involving new copies using cached OCCT bounds
+transformed into world coordinates. It reports overlap greater than
+0.000001 mm on all three axes and counts pairs with unavailable bounds
+separately. Touching boxes do not trigger a warning. A warning does not
+block confirmation. Rotated or hollow parts can have overlapping boxes
+without actual solid interference. The pattern is not a persistent feature.
 
 The document limit is 100 occurrences. Names start at suffix 2 and cannot
 reuse an existing occurrence or group name. The command checks the local
@@ -123,7 +128,7 @@ These improvements are tracked separately from the four Ribbon entries.
 
 - Shared parameter selects are implemented in the hole, pattern, mirror and dimension
   dialogs. Reuse them as more parameter dialogs are updated.
-- Add collision diagnostics to the assembly pattern preview. Distinguish
-  overlapping bounding boxes from verified solid interference.
+- Offer optional exact solid interference checks for candidate pairs flagged
+  by assembly pattern bounding boxes.
 - Verify AnyIO compatibility before adopting pytest 10. The current test
   requirements cap pytest below 10 and do not directly install AnyIO.

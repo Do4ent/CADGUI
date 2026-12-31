@@ -4,11 +4,12 @@ import {ParameterField} from '../components/dialog/ParameterField';
 import {validateNumber} from '../components/dialog/validation';
 import {ParameterSelect} from '../components/dialog/ParameterSelect';
 import type {AssemblyInstance} from './assemblyInstances';
-import type {PatternParams} from './assemblyPattern';
+import type {PatternOverlap, PatternParams} from './assemblyPattern';
 
 interface Props {
   instances: readonly AssemblyInstance[];
   error: string;
+  overlap?: PatternOverlap;
   onPreview: (params: PatternParams | null) => void;
   onConfirm: () => void;
   onCancel: () => void;
@@ -16,7 +17,7 @@ interface Props {
 
 type PatternDraft = Omit<PatternParams, 'count' | 'step'> & {count: string; step: string};
 
-export function AssemblyPatternDialog({instances, error, onPreview, onConfirm, onCancel}: Props) {
+export function AssemblyPatternDialog({instances, error, overlap, onPreview, onConfirm, onCancel}: Props) {
   const [draft, setDraft] = useState<PatternDraft>(() => ({
     sourceId: instances[0]?.id ?? '',
     axis: 'X',
@@ -72,6 +73,17 @@ export function AssemblyPatternDialog({instances, error, onPreview, onConfirm, o
     <ParameterField label="Префикс имени" icon="profile" inputMode="text" value={draft.prefix}
       onChange={prefix => setDraft({...draft, prefix})}
       help="Имена независимых копий состоят из префикса, пробела и номера, начиная с 2."/>
+    <div role="status" aria-atomic="true">
+      {previewReady && overlap?.example && <div>
+        Перекрытие габаритных рамок · пар: {overlap.overlappingPairs}.
+        {' '}Например, «{overlap.example[0]}» и «{overlap.example[1]}».
+        {' '}Проверка пересечений тел не выполнялась.
+      </div>}
+      {previewReady && !!overlap?.uncheckedPairs && <div>
+        Не удалось проверить габаритные рамки · пар: {overlap.uncheckedPairs}.
+        {' '}Габариты доступны не для всех вхождений.
+      </div>}
+    </div>
     {previewReady && error && <div className="bc-parameter-error" role="alert">{error}</div>}
   </Dialog>;
 }
