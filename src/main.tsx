@@ -188,8 +188,10 @@ function Editor({documents}:{documents:ReturnType<typeof useEditorDocuments>}){c
   return assemblyInstances.some(instance=>bodies.has(instance.sourceBodyId));
  },[assemblyViewSource,assemblyInstances]);
  const motion=useMechanism(documents.document,tab==='Сборка'&&!creatingMate&&!viewportPick,documents.applyMechanism);
+ const exactRuntime=useMemo(()=>new ExactSelectionRuntime(documents.activeId,request=>kernelClient.execute(request)),[documents.activeId]);
+ const exactVersion=useSyncExternalStore(exactRuntime.subscribe,exactRuntime.getSnapshot,exactRuntime.getSnapshot);
  const pattern=useAssemblyPattern(documents.document,tab==='Сборка',
-  !!motion.drag||creatingMate||!!viewportPick,documents.setAssemblyInstances);
+  !!motion.drag||creatingMate||!!viewportPick,documents.setAssemblyInstances,exactRuntime,exactVersion);
  const workspaceActions:WorkspaceActions={
   sectionActive:section!=='off',
   reason:id=>workspaceReason(id,panelActions.enabled,canProject,pattern.reason),
@@ -219,8 +221,6 @@ function Editor({documents}:{documents:ReturnType<typeof useEditorDocuments>}){c
  const viewportInstances=useMemo(()=>pattern.copies?[...solvedAssemblyInstances,...pattern.copies]:solvedAssemblyInstances,
   [solvedAssemblyInstances,pattern.copies]);
  const {items,selection,setSelection,history,future}=documents;const [storedExactSelection,setExactSelection]=useState<ExactSelection|null>(null);
- const exactRuntime=useMemo(()=>new ExactSelectionRuntime(documents.activeId,request=>kernelClient.execute(request)),[documents.activeId]);
- const exactVersion=useSyncExternalStore(exactRuntime.subscribe,exactRuntime.getSnapshot,exactRuntime.getSnapshot);
  useLayoutEffect(()=>{exactRuntime.commit(documents.exactModel)},[exactRuntime,documents.exactModel]);
  useEffect(()=>()=>exactRuntime.dispose(),[exactRuntime]);
  useEffect(()=>kernelClient.subscribeReset(message=>exactRuntime.invalidateInspections(message)),[exactRuntime]);
