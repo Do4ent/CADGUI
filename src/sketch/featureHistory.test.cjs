@@ -19,3 +19,9 @@ const holes=structuredClone(state);holes.sketches[1].holes=['s'];assert.ok(build
 const duplicate=structuredClone(state);duplicate.revolutions[0].bodyId='root';assert.ok(buildFeatureHistory(duplicate,exact).diagnostics.some(d=>d.code==='duplicate-output'));
 h.nodes[0].upstream.push('changed');assert.equal(JSON.stringify([state,exact]),snapshot);assert.deepEqual(buildFeatureHistory({version:1,units:'mm',sketches:[],extrusions:[]}),{nodes:[],diagnostics:[]});
 console.log('PASS unified history roots, mixed DAG, static operands, transitive links, diagnostics and detached snapshots');
+
+const withHole=structuredClone(state);
+Object.assign(withHole.cuts.find(c=>c.id==='first'),{blindHole:true,targetCap:{featureId:'s',role:'end-cap'}});
+const holeNode=buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first');
+assert.equal(node('cut:first').label,'Вырезание');
+assert.deepEqual(holeNode,{...node('cut:first'),label:'Глухое отверстие'});

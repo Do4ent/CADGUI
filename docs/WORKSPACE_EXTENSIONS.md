@@ -26,13 +26,28 @@ packages and from any estimate of product maturity.
    the cut together. Cancel leaves the source solid untouched.
 
 The command reuses the existing circular sketch, named extrusion cap,
-OCCT Boolean cut, rebuild order and document history. Edit the circle and
-the cut separately in feature history. New blind holes carry a `blindHole: true` marker on the cap-supported cut
+OCCT Boolean cut, rebuild order and document history. New blind holes
+carry a `blindHole: true` marker on the cap-supported cut
 in native schema 53. On rebuild the solved circle must stay strictly inside
 the rectangular stock and the depth must remain below its absolute thickness.
 Touching a side or the opposite cap rejects the edit. The cut editor keeps
 the target fixed and permits either cap. Older unmarked cuts remain ordinary
 cuts because a circular profile alone does not establish the design intent.
+
+### Edit a blind hole
+
+Select Глухое отверстие in feature history and choose Изменить отверстие.
+The editor reads the solved center and diameter, the support cap and the
+cut depth. The extrusion stays fixed. Enter the new world XY coordinates,
+diameter, cap and depth together. The plan preview shows the circular
+footprint on the solved stock outline. The depth and cap determine the
+direction and bottom of the exact cut on confirmation.
+
+Confirmation rebuilds dependent features and records one history entry.
+Cancel discards the draft. Invalid placement, conflicting constraints or
+a failed rebuild leave the document unchanged. The sketch, cut and body
+retain their IDs. Resume suppressed operations before editing. The separate
+sketch and cut editors remain available.
 
 Through holes, threads, counterbores, countersinks, arbitrary planar faces
 and multiple holes on an already cut body are outside this first delivery.
@@ -43,6 +58,8 @@ and multiple holes on an already cut body are outside this first delivery.
 - Run `pytest -q e2e/test_hole.py e2e/test_workspace_ribbon.py` against the
   preview server. The 10 × 8 × 4 mm fixture with a 2 mm diameter hole
   2 mm deep must have a volume of 320 − 2π mm³ before and after reopen.
+  Move the center to (6, 5), change the diameter to 3 mm and depth to 3 mm,
+  and switch to the start cap. Verify 320 − 6.75π mm³, undo, redo and reopen.
 
 ## Linear assembly pattern
 
@@ -164,8 +181,6 @@ depend on the machine and exclude deployment network latency.
 
 These improvements are tracked separately from the four Ribbon entries.
 
-- Add a combined hole editor for center, diameter, cap and depth. Reuse
-  the placement checks and test rollback across simultaneous edits.
 - Extend hole types to through holes, countersinks, counterbores and threads.
   Verify cut volume and distinguish thread annotations from modeled geometry.
 - Evaluate preloading on drawing-tab focus or pointer intent. Measure first

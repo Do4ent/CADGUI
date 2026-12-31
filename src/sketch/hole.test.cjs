@@ -45,7 +45,8 @@ async function main() {
   const {createCircleSketch, createRectangleSketch, validateSketchModelState} = load('model.ts');
   const {updateDerivedFeatureOrder} = load('cutGraph.ts');
   const {editDimension} = load('dimensionEdit.ts');
-  const {createHole, holeCenter, holeTargets, validateHole} = load('hole.ts');
+  const {createHole, editHole, holeCenter, holeParameters, holeTargets, validateHole, validateHoleEdit} = load('hole.ts');
+  const {mirrorSketch} = load('mirror.ts');
   const {rebuildSketchBodies} = load('rebuild.ts');
 
   const plate = {...createRectangleSketch('plate-profile', 10, 8), origin: [-5, -4, 3]};
@@ -150,6 +151,73 @@ async function main() {
   const legacy = {...modified, sketches: [plate, tangent], cuts: [{...legacyCut, depth: 12}]};
   assert.equal(Object.hasOwn(validateSketchModelState(legacy).cuts[0], 'blindHole'), false);
 
+  const editedParams = {...params, role: 'start-cap', x: 0, y: 0, diameter: 6, depth: 3};
+  const mirrored = mirrorSketch(chained, circleSketch.id, {
+    axis: 'v', offset: 1, name: 'Linked circle', linked: true,
+  }, ['linked-profile']);
+  const beforeEdit = JSON.stringify(mirrored);
+  assert.deepEqual({...holeParameters(mirrored, cut.id)}, params);
+  assert.match(validateHoleEdit(mirrored, cut.id, {...editedParams, x: params.x, y: params.y}), /внутри/);
+  assert.match(validateHoleEdit(mirrored, cut.id, {...editedParams, featureId: 'missing'}), /выдавливание/);
+  assert.match(validateHoleEdit(mirrored, cut.id, {...editedParams, depth: 10}), /Глубина/);
+  assert.match(validateHoleEdit(mirrored, cut.id, {...editedParams, role: 'side'}), /грань/);
+  assert.throws(() => editHole(mirrored, cut.id, {...editedParams, diameter: NaN}), /Диаметр/);
+  assert.throws(() => holeParameters(legacy, cut.id), /глухое отверстие/);
+  assert.throws(() => editHole(legacy, cut.id, editedParams), /глухое отверстие/);
+  assert.throws(() => editHole(unsupported.at(-1), cut.id, editedParams), /подавленную/);
+  assert.equal(validateHoleEdit(mirrored, cut.id, editedParams), '');
+  const edited = editHole(mirrored, cut.id, editedParams);
+  assert.equal(JSON.stringify(mirrored), beforeEdit);
+  assert.deepEqual({...holeParameters(edited, cut.id)}, editedParams);
+  assert.deepEqual({...edited.cuts[0], targetCap: {...edited.cuts[0].targetCap}}, {
+    ...cut, targetCap: {featureId: params.featureId, role: editedParams.role}, depth: editedParams.depth,
+  });
+  assert.equal(JSON.stringify(edited.cuts[1]), JSON.stringify(mirrored.cuts[1]));
+  assert.equal(JSON.stringify(edited.featureRebuildOrder), JSON.stringify(mirrored.featureRebuildOrder));
+  assert.deepEqual(Array.from(edited.sketches[1].constraints, constraint => constraint.id), ['fix', 'radius', 'direction']);
+  const linkedBefore = mirrored.sketches[2];
+  const linkedAfter = edited.sketches[2];
+  assert.equal(linkedAfter.id, linkedBefore.id);
+  assert.equal(JSON.stringify(linkedAfter.mirrorLink), JSON.stringify(linkedBefore.mirrorLink));
+  assert.deepEqual(Array.from(linkedAfter.origin), [0, 0, plate.origin[2]]);
+  near(Math.abs(linkedAfter.points[1].x - linkedAfter.points[0].x), 3);
+
+  const localCircle = {
+    ...circleSketch, origin: [params.x - 0.5, params.y + 0.5, circleSketch.origin[2]],
+    points: [{id: 'center', x: 0.5, y: -0.5}, {id: 'rim', x: 0.5, y: -1.5}],
+    constraintAngle: 90,
+    constraints: circleSketch.constraints.map(constraint =>
+      constraint.id === 'fix' ? {...constraint, x: 0.5, y: -0.5} : constraint,
+    ),
+  };
+  const altered = {...modified, sketches: [plate, localCircle]};
+  assert.deepEqual({...holeParameters(altered, cut.id)}, params);
+  const localEdited = editHole(altered, cut.id, editedParams);
+  assert.deepEqual({...holeParameters(localEdited, cut.id)}, editedParams);
+  assert.deepEqual(Array.from(localEdited.sketches[1].origin), [-0.5, 0.5, plate.origin[2]]);
+  near(localEdited.sketches[1].points[1].x, 0.5);
+  near(localEdited.sketches[1].points[1].y, -3.5);
+  assert.equal(localEdited.sketches[1].constraintAngle, 90);
+  // The rim may rotate as the diameter changes if its X projection is fixed.
+  const projected = {
+    ...circleSketch,
+    points: [{id:'center',x:0,y:0},{id:'rim',x:0.6,y:0.8}],
+    constraints: [...circleSketch.constraints.slice(0,2),
+      {id:'projection',kind:'dx',a:'center',b:'rim',value:0.6}],
+  };
+  const resized = editHole({...modified,sketches:[plate,projected]},cut.id,editedParams);
+  near(resized.sketches[1].points[1].x,0.6);
+  near(resized.sketches[1].points[1].y,Math.sqrt(9-0.36));
+  near(holeParameters(resized,cut.id).diameter,6);
+
+  const fixedRim = {
+    ...localCircle,
+    constraints: [...localCircle.constraints, {id: 'rim-fixed', kind: 'fixed', pointId: 'rim', x: 0.5, y: -1.5}],
+  };
+  const fixed = {...altered, sketches: [plate, fixedRim]};
+  assert.throws(() => editHole(fixed, cut.id, editedParams), /ограничений/);
+
+
   const unexpectedKernelCall = () => { throw Error('Unexpected kernel execution'); };
   for (const sign of [-1, 1]) {
     const tooThin = {...modified, extrusions: [{...extrusion, depth: sign * cut.depth}]};
@@ -189,11 +257,35 @@ async function main() {
         near(floor[0].origin[0], params.x);
         near(floor[0].origin[1], params.y);
         near(floor[0].normal[2], normal);
+
+        const newRole = role === 'start-cap' ? 'end-cap' : 'start-cap';
+        const newParams = {...editedParams, role: newRole};
+        const changed = editHole(persisted, ids.cutId, newParams);
+        assert.deepEqual({...holeParameters(changed, ids.cutId)}, newParams);
+        const changedCapZ = plate.origin[2] + (newRole === 'end-cap' ? depth : 0);
+        assert.deepEqual(Array.from(changed.sketches[1].origin), [0, 0, changedCapZ]);
+        const changedBodies = await rebuildSketchBodies(changed, createExactModelState(), run, inspect);
+        const changedOutput = changedBodies.bodies.find(body => body.id === ids.bodyId);
+        const changedResult = await run({op: 'inspect', brep: changedOutput.brep});
+        assert.equal(changedResult.topology.solids, 1);
+        near(changedResult.volume, 80 * Math.abs(depth) - newParams.depth * 9 * Math.PI);
+        const changedFloorZ = changedCapZ + normal * newParams.depth;
+        const changedFaces = await inspect(changedOutput.brep);
+        const changedFloor = changedFaces.faces.find(face => Math.abs(face.origin[2] - changedFloorZ) < 1e-6);
+        assert.ok(changedFloor);
+        near(changedFloor.origin[0], newParams.x);
+        near(changedFloor.origin[1], newParams.y);
+        near(changedFloor.normal[2], -normal);
       }
     }
     const chainedBodies = await rebuildSketchBodies(chained, createExactModelState(), run, inspect);
     const chainedOutput = chainedBodies.bodies.find(body => body.id === downstream.bodyId);
     near((await run({op: 'inspect', brep: chainedOutput.brep})).volume, 800 - 4 * Math.PI);
+    const changedChain = editHole(mirrored, cut.id, {...editedParams, role: 'end-cap'});
+    const changedChainBodies = await rebuildSketchBodies(changedChain, chainedBodies, run, inspect);
+    const changedChainOutput = changedChainBodies.bodies.find(body => body.id === downstream.bodyId);
+    near((await run({op: 'inspect', brep: changedChainOutput.brep})).volume, 800 - 36 * Math.PI);
+
 
     const legacyThrough = {...modified, cuts: [{...legacyCut, depth: 12}]};
     const legacyBodies = await rebuildSketchBodies(legacyThrough, createExactModelState(), run, inspect);
