@@ -3,8 +3,8 @@ require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(
  fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}},
 ).outputText,file);
 const {workspaceReason}=require('./workspaceActions.ts');
-const guarded=['hole','sketch','extrude','fillet','chamfer','shell','loft','sweep','measure'];
-const missing=['mirror','dimension'];
+const guarded=['mirror','hole','sketch','extrude','fillet','chamfer','shell','loft','sweep','measure'];
+const missing=['dimension'];
 const immediate=['sheet','section','weld'];
 const empty=new Set(),ready=new Set(guarded);
 for(const id of guarded){

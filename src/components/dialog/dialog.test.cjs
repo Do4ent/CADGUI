@@ -37,3 +37,15 @@ assert.match(markup, /role="alert"/);
 assert.match(markup, /type="submit" disabled/);
 assert.match(markup, /type="button"/);
 console.log('PASS: dialog SSR accessibility and numeric validation regression checks');
+const {ParameterSelect} = load(path.join(__dirname, 'ParameterSelect.tsx'));
+const select = renderToStaticMarkup(React.createElement(ParameterSelect,
+  {label:'Ось', icon:'direction', value:'v', onChange(){}, help:'Ось отражения'},
+  React.createElement('option', {value:'v'}, 'V')));
+const selectId = select.match(/<select[^>]+ id="([^"]+)"/)[1];
+assert.ok(select.includes('for="' + selectId + '"'));
+assert.ok(select.includes('aria-describedby="' + selectId + '-description"'));
+assert.match(select, /<option value="v" selected/);
+const textField = renderToStaticMarkup(React.createElement(ParameterField,
+  {label:'Имя', icon:'profile', inputMode:'text', value:'Копия', onChange(){}}));
+assert.match(textField, /inputMode="text"/i);
+console.log('PASS shared select labels, selection, help and text keyboard');

@@ -4,13 +4,14 @@
 .bc-dialog-title { padding: 10px 12px; border-bottom: 1px solid var(--line, #8994a3); font-weight: 600; }
 .bc-dialog-content { display: grid; gap: 12px; padding: 12px; }
 .bc-dialog-actions { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line, #8994a3); }
-.bc-dialog button, .bc-dialog input { font: inherit; color: inherit; background: var(--panel, #fff); border: 1px solid var(--line, #8994a3); padding: 5px 8px; }
+.bc-dialog .bc-parameter-select, .bc-dialog button, .bc-dialog input { font: inherit; color: inherit; background: var(--panel, #fff); border: 1px solid var(--line, #8994a3); padding: 5px 8px; }
 .bc-dialog button { cursor: pointer; min-width: 72px; }
 .bc-dialog button:disabled { opacity: .5; cursor: default; }
 .bc-dialog :focus-visible { outline: 2px solid #2378e8; outline-offset: 2px; }
 .bc-parameter { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(100px, 1fr); gap: 4px 12px; align-items: center; }
 .bc-parameter label { display: flex; gap: 6px; align-items: center; }
 .bc-parameter label svg { display: block; flex-shrink: 0; }
+.bc-parameter-select { min-width: 0; width: 100%; }
 .bc-parameter-input { display: flex; align-items: center; gap: 6px; }
 .bc-parameter-input input { width: 100%; min-width: 0; }
 .bc-parameter-unit { font-size: 12px; }
@@ -18,5 +19,5 @@
 .bc-parameter-error { color: var(--dialog-error, #d52e39); }
 .bc-parameter input[aria-invalid="true"] { border-color: var(--dialog-error, #d52e39); }
 [data-theme="dark"] .bc-dialog, .dark .bc-dialog { --dialog-error: #ff838d; color: var(--text, #e5e9f0); background: var(--panel, #232b35); }
-[data-theme="dark"] .bc-dialog input, [data-theme="dark"] .bc-dialog button, .dark .bc-dialog input, .dark .bc-dialog button { background: var(--panel, #232b35); }
+[data-theme="dark"] .bc-dialog .bc-parameter-select, .dark .bc-dialog .bc-parameter-select, [data-theme="dark"] .bc-dialog input, [data-theme="dark"] .bc-dialog button, .dark .bc-dialog input, .dark .bc-dialog button { background: var(--panel, #232b35); }
 .assembly-face-pick { position: fixed; z-index: 50; top: 74px; right: 12px; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px; }

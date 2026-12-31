@@ -20,9 +20,9 @@ specific behavior in the last column.
 
 ## Ribbon audit for stage 9
 
-At base 15b0948, the Ribbon marked 17 entries as demos. Fifteen now
-route to existing operations under their normal prerequisites. Two are
-disabled with explanations. Command availability is shared by the main
+At base 15b0948, the Ribbon marked 17 entries as demos. Sixteen now
+route to existing operations under their normal prerequisites. One is
+disabled with an explanation. Command availability is shared by the main
 Ribbon, its menu, quick access and the contextual strip. Saved layouts keep
 their existing command IDs.
 
@@ -35,7 +35,7 @@ their existing command IDs.
 | Фаска | Use the same edge selection to open chamfer parameters. |
 | Оболочка | Select a resolved extrusion cap in the history inspector. |
 | Массив | [Linear assembly pattern](WORKSPACE_EXTENSIONS.md#linear-assembly-pattern) along a world axis with signed spacing and independent copies. |
-| Зеркало | Disabled. No standalone mirror command. |
+| Зеркало | [Mirror a sketch](WORKSPACE_EXTENSIONS.md#sketch-mirror) about an offset horizontal or vertical axis in its local plane. |
 | Сечение | Toggle viewport clipping between XY and off. Use the viewport selector to change planes. |
 | Размер | Disabled as a standalone sketch command. Use the sketch editor for dimensional constraints. |
 | Лист | Switch to the drawing and add one sheet in drawing history. |

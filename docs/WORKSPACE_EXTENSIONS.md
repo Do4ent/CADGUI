@@ -9,7 +9,7 @@ packages and from any estimate of product maturity.
 | --- | --- | --- | --- |
 | 1 | Отверстие | Blind circular hole on a terminal rectangular XY extrusion. Check both cap roles, signed depth, volume, placement, cancellation, history and reopen. | Implemented |
 | 2 | Массив | Linear pattern of assembly occurrences. Reuse shared source bodies and occurrence transforms. Validate count, step, axis and names. Verify atomic undo and reopen. | Implemented |
-| 3 | Зеркало | Mirror a sketch profile about a selected axis in the sketch plane. Validate geometry, winding, references, constraints and double reflection. | Planned |
+| 3 | Зеркало | Mirror a sketch profile about a selected axis in the sketch plane. Validate geometry, winding, references, constraints and double reflection. | Implemented |
 | 4 | Размер | Launch sketch dimension editing from the Ribbon. Reuse the constraint solver and show conflicts before commit. Test edits, cancellation, undo and reopen. | Planned |
 
 ## Blind circular hole
@@ -62,6 +62,28 @@ and world placement bounds before committing.
 Run `node src/documents/assemblyPattern.test.cjs` and
 `pytest -q e2e/test_assembly_pattern.py` against the preview server.
 
+## Sketch mirror
+
+Select a sketch and choose Эскиз → Зеркало or Зеркало эскиза in the sketch
+panel. In the local sketch plane, U is horizontal and V is vertical. The
+offset is the perpendicular coordinate of the mirror line in millimeters.
+For example, V with offset 5 maps (2, 3) to (8, 3).
+
+The dialog draws the source as a solid line and the copy as a dashed line.
+Give the copy a unique name. Confirmation adds the sketch and its independent
+inner contours in one undoable edit. Cancel discards the preview. The copy
+keeps its plane and reflects fixed supports, signed dimensions, directed
+angles and arc traversal. The width and height editors display magnitudes
+and preserve the signed direction when editing. Extrude the new sketch to
+create a separate solid. Later changes to the source do not drive the copy.
+
+The command supports the two offset axes in the sketch plane. Arbitrary
+lines, mirrored solid features and assembly symmetry remain separate work.
+The document limit of 20 sketches includes each copied inner contour.
+
+Run `node src/sketch/mirror.test.cjs` and
+`pytest -q e2e/test_sketch_mirror.py` against the preview server.
+
 ## Accepted follow-up work
 
 These improvements are tracked separately from the four Ribbon entries.
@@ -75,3 +97,10 @@ These improvements are tracked separately from the four Ribbon entries.
 - Add a lightweight CI path for documentation and skill-only changes. Test
   rename, deletion, mixed changes and missing diff data. Preserve full
   verification for application, test, build and workflow changes.
+
+- Shared parameter selects are implemented in the hole, pattern and mirror
+  dialogs. Reuse them as more parameter dialogs are updated.
+- Add collision diagnostics to the assembly pattern preview. Distinguish
+  overlapping bounding boxes from verified solid interference.
+- Verify AnyIO compatibility before adopting pytest 10. The current test
+  requirements cap pytest below 10 and do not directly install AnyIO.

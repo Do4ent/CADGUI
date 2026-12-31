@@ -2,6 +2,7 @@ import {useLayoutEffect,useRef,useState} from 'react';
 
 const prerequisites:Record<string,string>={
  hole:'Создайте прямоугольное выдавливание в плоскости XY без последующих операций',
+ mirror:'Выберите эскиз для зеркального копирования',
  sketch:'Откройте панель эскизов и завершите текущую операцию',
  extrude:'Выберите эскиз в панели эскизов и завершите текущую операцию',
  fillet:'Выберите доступное ребро в истории построения тела',
@@ -12,7 +13,6 @@ const prerequisites:Record<string,string>={
  measure:'Выберите точное тело для проверки площади, объёма и габаритов',
 };
 const unavailable:Record<string,string>={
- mirror:'Зеркальное копирование пока недоступно',
  dimension:'Задавайте размеры в редакторе эскиза',
 };
 export type DrawingAction='sheet'|'draft'|'weld';

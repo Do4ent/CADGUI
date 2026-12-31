@@ -1,8 +1,8 @@
-import {useId, useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import {ParameterField} from '../components/dialog/ParameterField';
 import {validateNumber} from '../components/dialog/validation';
-import {TechnicalIcon} from '../components/icons/TechnicalIcon';
+import {ParameterSelect} from '../components/dialog/ParameterSelect';
 import type {AssemblyInstance} from './assemblyInstances';
 import type {PatternParams} from './assemblyPattern';
 
@@ -16,18 +16,7 @@ interface Props {
 
 type PatternDraft = Omit<PatternParams, 'count' | 'step'> & {count: string; step: string};
 
-const selectStyle = {
-  minWidth: 0,
-  width: '100%',
-  color: 'inherit',
-  font: 'inherit',
-  background: 'var(--panel, #fff)',
-  border: '1px solid var(--line, #8994a3)',
-  padding: '5px 8px',
-};
-
 export function AssemblyPatternDialog({instances, error, onPreview, onConfirm, onCancel}: Props) {
-  const id = useId();
   const [draft, setDraft] = useState<PatternDraft>(() => ({
     sourceId: instances[0]?.id ?? '',
     axis: 'X',
@@ -57,56 +46,32 @@ export function AssemblyPatternDialog({instances, error, onPreview, onConfirm, o
   const previewReady = params !== null && params === previewedParams;
   return <Dialog open title="Линейный массив" onCancel={onCancel} onConfirm={onConfirm}
     confirmDisabled={!previewReady || Boolean(error)}>
-    <div className="bc-parameter">
-      <label htmlFor={`${id}-source`}>
-        <span aria-hidden="true"><TechnicalIcon kind="profile" size={18}/></span>
-        Исходное вхождение
-      </label>
-      <select id={`${id}-source`} style={selectStyle} value={hasSource ? draft.sourceId : ''} onChange={event => {
+    <ParameterSelect label="Исходное вхождение" icon="profile" value={hasSource ? draft.sourceId : ''} onChange={event => {
         const nextSource = instances.find(instance => instance.id === event.target.value);
         if (!nextSource) return;
         setDraft({...draft, sourceId: nextSource.id,
           prefix: draft.prefix === (source?.name ?? '') ? nextSource.name : draft.prefix});
-      }}>
+      }} error={!hasSource ? 'Выберите исходное вхождение.' : undefined}>
         {!hasSource && <option value="" disabled>Выберите вхождение</option>}
         {instances.map(instance => <option key={instance.id} value={instance.id}>{instance.name}</option>)}
-      </select>
-      {!hasSource && <div className="bc-parameter-error" role="alert">Выберите исходное вхождение.</div>}
-    </div>
-    <div className="bc-parameter">
-      <label htmlFor={`${id}-axis`}>
-        <span aria-hidden="true"><TechnicalIcon kind="direction" size={18}/></span>
-        Ось массива
-      </label>
-      <select id={`${id}-axis`} style={selectStyle} value={draft.axis} aria-describedby={`${id}-axis-help`}
+      </ParameterSelect>
+    <ParameterSelect label="Ось массива" icon="direction" value={draft.axis}
         onChange={event => {
           const axis = event.target.value;
           if (axis === 'X' || axis === 'Y' || axis === 'Z') setDraft({...draft, axis});
-        }}>
+        }} help="Ось мировой системы координат сборки.">
         <option value="X">X</option>
         <option value="Y">Y</option>
         <option value="Z">Z</option>
-      </select>
-      <div className="bc-parameter-help" id={`${id}-axis-help`}>Ось мировой системы координат сборки.</div>
-    </div>
+      </ParameterSelect>
     <ParameterField label="Количество" icon="material" value={draft.count} error={countError}
       help="Общее количество, включая исходное вхождение." onChange={count => setDraft({...draft, count})}/>
     <ParameterField label="Шаг (мм)" icon="length" value={draft.step} error={stepError}
       help="Расстояние между соседними вхождениями. Отрицательный шаг обращает направление."
       onChange={step => setDraft({...draft, step})}/>
-    <div className="bc-parameter">
-      <label htmlFor={`${id}-prefix`}>
-        <span aria-hidden="true"><TechnicalIcon kind="profile" size={18}/></span>
-        Префикс имени
-      </label>
-      <div className="bc-parameter-input">
-        <input id={`${id}-prefix`} type="text" value={draft.prefix} aria-describedby={`${id}-prefix-help`}
-          onChange={event => setDraft({...draft, prefix: event.target.value})}/>
-      </div>
-      <div className="bc-parameter-help" id={`${id}-prefix-help`}>
-        Имена независимых копий состоят из префикса, пробела и номера, начиная с 2.
-      </div>
-    </div>
+    <ParameterField label="Префикс имени" icon="profile" inputMode="text" value={draft.prefix}
+      onChange={prefix => setDraft({...draft, prefix})}
+      help="Имена независимых копий состоят из префикса, пробела и номера, начиная с 2."/>
     {previewReady && error && <div className="bc-parameter-error" role="alert">{error}</div>}
   </Dialog>;
 }

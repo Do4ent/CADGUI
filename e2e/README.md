@@ -14,6 +14,10 @@ Run `python -m pytest e2e/test_workflows.py -k both_themes -v` against the built
 
 The test verifies the selected theme, a 4.5:1 minimum contrast ratio for normal and inline error text, square corners, parameter icons and units, Tab containment, inline validation, and Escape focus restoration. Review the PNGs for visual acceptance. There is no pixel-baseline comparison.
 
-Coverage: environment switching (Alt+1..4), context property panel, persisted environment, Ribbon keyboard focus, model tree keyboard selection and properties focus, command search. These are *browser tests supplied for execution*, not verified as passing in this environment.
+### Full Chromium acceptance
 
-Current environment: npm registry DNS unavailable (`EAI_AGAIN`); without dependencies, Vite cannot start. Browser attempt returned `net::ERR_BLOCKED_BY_ADMINISTRATOR` for localhost:5173. Existing `npm test` succeeds (448 checks) but is not a browser test. The browser suite may expose additional issues when run in a normal environment.
+Install the Python dependencies with `python -m pip install -r e2e/requirements.txt`
+and Chromium with `python -m playwright install chromium`. From the repository
+root, start the production preview with `npm run build && npm run preview -- --port 4173 --strictPort`.
+In another terminal, run `BENDCORE_URL=http://127.0.0.1:4173 python -m pytest e2e/ -v`.
+Use the GitHub Actions run for the specific commit to check its result.
