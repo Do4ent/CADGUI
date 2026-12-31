@@ -13,4 +13,15 @@ const {ExactSelectionRuntime}=load('./selection.ts');const runtime=new ExactSele
 const html=renderToStaticMarkup(React.createElement(ExactModelPanel,{runtime,state,selected:runtime.captureBody('body'),documentId:'doc',onChange:()=>changes++,onSelect:()=>changes++,onSelectBody:()=>changes++}));
 for(const text of ['Точная геометрия','Создать точный параллелепипед','Создать точный цилиндр','Булева операция','Файл STEP','Экспорт STEP','Проверить тело','Удалить тело','data-exact-body-id="body"','aria-pressed="true"'])assert.ok(html.includes(text),text);
 assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.equal(calls,0);assert.equal(changes,0);assert.equal(JSON.stringify(state),initial);
+const {defaultSheet}=load('./sheetParameters.ts');
+const sheetState={...state,bodies:[{...state.bodies[0],sheetMetal:defaultSheet()}]};
+runtime.commit(sheetState);
+const sheetHtml=renderToStaticMarkup(React.createElement(ExactModelPanel,{
+ runtime,state:sheetState,selected:runtime.captureBody('body'),documentId:'doc',
+ onChange:()=>changes++,onSelect:()=>changes++,onSelectBody:()=>changes++,
+}));
+assert.ok(sheetHtml.includes('Развёртка DXF'));
+assert.ok(!sheetHtml.includes('Подготовка развёртки DXF'));
+assert.ok(!cache.has(path.resolve(__dirname,'sheetDxf.ts')));
+assert.equal(changes,0);
 console.log('Exact panel SSR and numeric validation checks passed');
