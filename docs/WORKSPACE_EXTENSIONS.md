@@ -27,9 +27,12 @@ packages and from any estimate of product maturity.
 
 The command reuses the existing circular sketch, named extrusion cap,
 OCCT Boolean cut, rebuild order and document history. Edit the circle and
-the cut separately in feature history. The initial placement checks apply
-when creating the hole. Later edits use the existing sketch and cut rules.
-There is no new file schema or independent hole feature record.
+the cut separately in feature history. New blind holes carry a `blindHole: true` marker on the cap-supported cut
+in native schema 53. On rebuild the solved circle must stay strictly inside
+the rectangular stock and the depth must remain below its absolute thickness.
+Touching a side or the opposite cap rejects the edit. The cut editor keeps
+the target fixed and permits either cap. Older unmarked cuts remain ordinary
+cuts because a circular profile alone does not establish the design intent.
 
 Through holes, threads, counterbores, countersinks, arbitrary planar faces
 and multiple holes on an already cut body are outside this first delivery.
@@ -116,8 +119,8 @@ These improvements are tracked separately from the four Ribbon entries.
   oblique dimensions, reference points and double reflection.
 - Add optional associative symmetry. Propagate source edits, prevent cycles
   and test deletion, undo and reopen. Keep independent copies available.
-- Add a combined hole editor for center, diameter, cap and depth. Recheck
-  wall clearance and thickness on rebuild. Test invalid edits and rollback.
+- Add a combined hole editor for center, diameter, cap and depth. Reuse
+  the placement checks and test rollback across simultaneous edits.
 - Extend hole types to through holes, countersinks, counterbores and threads.
   Verify cut volume and distinguish thread annotations from modeled geometry.
 - Measure production bundle and first-load costs. Split optional modules at
