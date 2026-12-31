@@ -8,7 +8,7 @@ from playwright.sync_api import expect
 from test_drawing import save_document
 from test_kernel import prepare
 from test_regression import browser, page
-from test_sketch import create_sketch, extrude, inspect, sketch_rows
+from test_sketch import create_sketch, extrude, inspect, panel, sketch_rows
 from test_workspace_ribbon import context_ribbon, ribbon_action
 
 
@@ -62,6 +62,8 @@ def test_blind_hole_validation_atomic_history_and_native_reopen(page, tmp_path):
     model = created['sketchModel']
     assert model['extrusions'] == [extrusion]
     cut, = model['cuts']
+    assert created['schemaVersion'] == 53
+    assert cut['blindHole'] is True
     source, = [sketch for sketch in model['sketches'] if sketch['id'] == cut['sketchId']]
     geometry = source['geometry']
     assert geometry['kind'] == 'circle'
@@ -81,12 +83,14 @@ def test_blind_hole_validation_atomic_history_and_native_reopen(page, tmp_path):
     page.keyboard.press('Control+z')
     expect(sketch_rows(page)).to_have_count(1)
     undone = save_document(page, tmp_path, 'hole-undone.json')
+    assert undone['schemaVersion'] == base['schemaVersion']
     assert undone['sketchModel'] == base['sketchModel']
     assert undone['exactModel'] == base['exactModel']
 
     page.keyboard.press('Control+y')
     expect(sketch_rows(page)).to_have_count(2)
     redone = save_document(page, tmp_path, 'hole-redone.json')
+    assert redone['schemaVersion'] == 53
     assert redone['sketchModel'] == model
     assert redone['exactModel'] == created['exactModel']
 
@@ -101,3 +105,14 @@ def test_blind_hole_validation_atomic_history_and_native_reopen(page, tmp_path):
     assert reopened['schemaVersion'] == created['schemaVersion']
     assert reopened['sketchModel'] == model
     assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(expected_volume, rel=1e-7)
+
+    panel(page).locator(f'[data-cut-id="{cut["id"]}"]').get_by_role('button').first.click()
+    panel(page).get_by_role('button', name='Изменить вырезание', exact=True).click()
+    edit = page.get_by_role('dialog', name='Вырезание по эскизу', exact=True)
+    expect(edit.get_by_label('Исходное тело', exact=True)).to_be_disabled()
+    expect(edit.get_by_label('Опора вырезания', exact=True).locator('option[value=""]')).to_have_count(0)
+    edit.get_by_label('Глубина вырезания', exact=True).fill('4')
+    expect(edit.get_by_role('button', name='ОК', exact=True)).to_be_disabled()
+    expect(edit.get_by_text('Глубина глухого отверстия должна быть меньше толщины детали')).to_be_visible()
+    edit.get_by_role('button', name='Отмена', exact=True).click()
+    assert save_document(page, tmp_path, 'hole-rejected.json')['sketchModel'] == model

@@ -75,6 +75,18 @@ const capCutDocument = {
 };
 const capCutWith = patch => ({...capCutDocument,sketchModel:{...capCutDocument.sketchModel,cuts:[{...capCut,...patch}]}});
 assert.equal(capCutDocument.schemaVersion,47);
+const {createHole} = load(path.resolve(__dirname,'../sketch/hole.ts'));
+const blindModel = createHole({...document.sketchModel,sketches:[capSourceSketch],extrusions:[capExtrusion]},
+  {...targetCap,x:4,y:3,diameter:2,depth:5},{cutId:capCut.id,bodyId:capCut.bodyId,sketchId:capCutSketch.id});
+const blindDoc = {...capCutDocument,schemaVersion:53,sketchModel:blindModel};
+assert.equal(exportsObject.sceneSchema(blindDoc.exactModel,undefined,blindModel),53);
+for (const schemaVersion of [1, 4, 5, 47, 52]) {
+  assert.throws(()=>validateDocument({...blindDoc,schemaVersion}),/схему 53/);
+}
+const savedBlindDoc = parseDocument(serializeDocument(blindDoc));
+assert.equal(savedBlindDoc.schemaVersion,53);
+assert.equal(savedBlindDoc.sketchModel.cuts[0].blindHole,true);
+assert.equal(validateDocument({...capCutDocument,schemaVersion:53}).schemaVersion,47);
 assert.deepEqual(plain(parseDocument(serializeDocument(capCutDocument))).sketchModel.cuts,[capCut]);
 assert.throws(()=>parseDocument(JSON.stringify({...capCutDocument,schemaVersion:28})),/схему 29/);
 const legacyCut = {id:capCut.id,sketchId:capCut.sketchId,bodyId:capCut.bodyId,targetBodyId:capCut.targetBodyId,depth:-5};
@@ -297,7 +309,7 @@ const detachedAssembly = validateDocument(assemblyDocument);
 detachedAssembly.assemblyInstances[0].position[0]=99;
 assert.equal(occurrence.position[0],1);
 assert.deepEqual(plain(parseDocument(serializeDocument(document))), plain(document));
-for (const value of [null, [], 42, {}, {...document,schemaVersion:53}, {...document,name:' '}, {...document,id:''}, {...document,modifiedAt:'bad'}, {...document,items:[item,item]}]) assert.throws(() => validateDocument(value));
+for (const value of [null, [], 42, {}, {...document,schemaVersion:54}, {...document,name:' '}, {...document,id:''}, {...document,modifiedAt:'bad'}, {...document,items:[item,item]}]) assert.throws(() => validateDocument(value));
 const group = {id:'module',name:'Module',position:[10,0,0],rotation:[0,0,90]};
 const subgroup = {id:'stage',name:'Stage',parentId:group.id,position:[2,0,0],rotation:[0,0,90]};
 const nestedPart = {...occurrence,parentId:subgroup.id,position:[3,0,0],rotation:[0,0,0]};

@@ -10,9 +10,10 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 52;
+export const DOCUMENT_SCHEMA_VERSION = 53;
 // Preserve compatibility with schema 47 readers when no newer recipe or mate is present.
-export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[]): 47 | 48 | 49 | 50 | 51 | 52 {
+export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[], sketches?: SketchModelState): 47 | 48 | 49 | 50 | 51 | 52 | 53 {
+  if (sketches?.cuts?.some(cut => cut.blindHole)) return 53;
   if (mates?.some(mate => 'coaxial' in mate && mate.cylinderFaces !== undefined)) return 52;
   if (model.bodies.some(body => body.surface)) return 51;
   if (model.bodies.some(body => body.sheetStrip)) return 50;
@@ -64,6 +65,10 @@ export function validateDocument(value: unknown): CadDocument {
   const items=validateItems(value.items);
   validateSceneAnnotationReferences(items,modelAnnotations);
   const exactModel=Number(value.schemaVersion)>=4?validateExactModelState(value.exactModel):createExactModelState();
+  if(value.schemaVersion<53 && record(value.sketchModel) && Array.isArray(value.sketchModel.cuts)
+    && value.sketchModel.cuts.some(cut=>record(cut) && Object.hasOwn(cut,'blindHole'))) {
+    throw Error('Глухие отверстия требуют схему 53');
+  }
   if(value.schemaVersion<34 && record(value.sketchModel) && Object.hasOwn(value.sketchModel,'draftFeatures')) {
     throw new Error('Уклоны требуют схему 34');
   }
@@ -192,7 +197,7 @@ export function validateDocument(value: unknown): CadDocument {
   if(value.schemaVersion<25 && hasAssemblyDrawingView(drawing,'hideOccluded'))throw Error('Скрытие рёбер вида требует схему 25');
   if(value.schemaVersion<24 && hasAssemblyDrawingView(drawing))throw Error('Виды сборки требуют схему 24');
   if(value.schemaVersion<23 && hasDrawingBomMetadata(drawing))throw Error('Позиции спецификации требуют схему 23');
-  return {schemaVersion: sceneSchema(exactModel,assemblyFixedMates), ...(hasGroups ? {assemblyGroups}:{}), ...(hasMates ? {assemblyFixedMates}:{}), ...(hasAssembly ? {assemblyInstances}:{}), sketchModel, exactModel, modelAnnotations, drawing, id: value.id, name: value.name, items, modifiedAt: value.modifiedAt};
+  return {schemaVersion: sceneSchema(exactModel,assemblyFixedMates,sketchModel), ...(hasGroups ? {assemblyGroups}:{}), ...(hasMates ? {assemblyFixedMates}:{}), ...(hasAssembly ? {assemblyInstances}:{}), sketchModel, exactModel, modelAnnotations, drawing, id: value.id, name: value.name, items, modifiedAt: value.modifiedAt};
 }
 /** Legacy bendcore-items arrays require explicit metadata to avoid identity loss. */
 export function parseDocument(json: string, legacy?: LegacyDocumentMetadata): CadDocument {

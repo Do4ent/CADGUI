@@ -49,3 +49,11 @@ const textField = renderToStaticMarkup(React.createElement(ParameterField,
   {label:'Имя', icon:'profile', inputMode:'text', value:'Копия', onChange(){}}));
 assert.match(textField, /inputMode="text"/i);
 console.log('PASS shared select labels, selection, help and text keyboard');
+for (const help of [undefined, 'От центра']) {
+  const size = renderToStaticMarkup(React.createElement(ParameterField,
+    {label:'Радиус', icon:'length', value:'1', unit:'мм', help, onChange(){}}));
+  const fieldId = size.match(/<input[^>]* id="([^"]+)"/)[1];
+  assert.equal(size.split('мм').length, 2);
+  assert.ok(size.includes(`id="${fieldId}-unit"`));
+  assert.ok(size.includes(`aria-describedby="${fieldId}-unit${help ? ' ' + fieldId + '-description' : ''}"`));
+}

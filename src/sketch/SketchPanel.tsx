@@ -1130,6 +1130,7 @@ export function SketchPanel({
           </span>
           <select
             aria-label="Исходное тело"
+            disabled={session.draft.blindHole}
             value={session.draft.targetBodyId}
             onChange={(e) => {
               setError("");
@@ -1158,7 +1159,7 @@ export function SketchPanel({
                 ? {...draft, targetCap: {featureId: targetExtrusion.id, role}}
                 : draft});
             }}>
-            <option value="">Плоскость эскиза</option>
+            {!session.draft.blindHole && <option value="">Плоскость эскиза</option>}
             <option value="start-cap">Начальная грань выдавливания</option>
             <option value="end-cap">Конечная грань выдавливания</option>
           </select>
@@ -1181,6 +1182,8 @@ export function SketchPanel({
       errors.push(
         "Выберите существующее исходное тело без циклической зависимости",
       );
+    if (session.draft.blindHole && targetExtrusion && session.draft.depth >= Math.abs(targetExtrusion.depth))
+      errors.push("Глубина глухого отверстия должна быть меньше толщины детали");
     if (usesCap && !hasCapSupport) errors.push("Выберите доступную грань выдавливания");
     if (!usesCap && Math.abs(Number(raw.cutDepth)) < 1e-5)
       errors.push(

@@ -24,9 +24,70 @@ export function solveSketch(source:Sketch):SketchSolveResult{const s=parseSketch
  const initialResidual=Math.max(0,...rows.map(r=>Math.abs(dot(r.a,x)-r.b)));const solved=[...x];if(initialResidual>EPS)for(const q of basis){const delta=q.b-dot(q.a,x);for(let i=0;i<n;i++)solved[i]+=delta*q.a[i];}const residual=Math.max(0,...rows.map(r=>Math.abs(dot(r.a,solved)-r.b)));if(solved.some(v=>!Number.isFinite(v)||Math.abs(v)>LIMIT)||residual>EPS*10)inconsistent=true;const rank=basis.length,dof=n-rank;return{status:inconsistent?'inconsistent':dof?'under-constrained':'fully-constrained',dof,rank,redundant,residual,points:s.points.map((p,i)=>({id:p.id,x:solved[i*2],y:solved[i*2+1]})),...(inconsistent?{message:'Противоречивые ограничения или выход за допустимые координаты'}:{})};}
 export function createSketchModelState():SketchModelState{return{version:1,units:'mm',sketches:[],extrusions:[]};}
 export function createRectangleSketch(id:string,width=20,height=10):Sketch{num(width);num(height);if(width<1e-5||height<1e-5)fail('положительные размеры от 0.00001');const points=[{id:'p1',x:0,y:0},{id:'p2',x:width,y:0},{id:'p3',x:width,y:height},{id:'p4',x:0,y:height}];return parseSketch({id,name:'Прямоугольник',plane:'XY',origin:[0,0,0],closed:true,points,constraints:[{id:'h1',kind:'horizontal',a:'p1',b:'p2'},{id:'v1',kind:'vertical',a:'p2',b:'p3'},{id:'h2',kind:'horizontal',a:'p3',b:'p4'},{id:'v2',kind:'vertical',a:'p4',b:'p1'},{id:'fix',kind:'fixed',pointId:'p1',x:0,y:0},{id:'width',kind:'dx',a:'p1',b:'p2',value:width},{id:'height',kind:'dy',a:'p1',b:'p4',value:height}]});}
+type Point = [number, number];
+
+const MIN_RADIUS = 1e-5;
+export const MIN_HOLE_DEPTH = 1e-5;
+const RIGHT_ANGLE_TOLERANCE = 1e-9;
+
+function rectangleEdges(points: Point[]) {
+  const edges = points.map(([x, y], i) => {
+    const [nextX, nextY] = points[(i + 1) % points.length];
+    const length = Math.hypot(nextX - x, nextY - y);
+    return {start: [x, y] as Point, ux: (nextX - x) / length, uy: (nextY - y) / length};
+  });
+  if (!edges.every(({ux, uy}, i) => {
+    const next = edges[(i + 1) % edges.length];
+    return Math.abs(ux * next.ux + uy * next.uy) <= RIGHT_ANGLE_TOLERANCE;
+  })) return undefined;
+  const winding = Math.sign(edges[0].ux * edges[1].uy - edges[0].uy * edges[1].ux);
+  return {edges, winding};
+}
+
+export function assertBlindHolePlacement(
+  profile: ReturnType<typeof rectangleEdges>, origin: [number, number, number],
+  thickness: number, x: number, y: number, radius: number, depth: number,
+): void {
+  if (!profile) throw Error('Отверстие требует исходное прямоугольное выдавливание в плоскости XY.');
+  if (!Number.isFinite(radius) || radius < MIN_RADIUS) throw Error('Диаметр отверстия должен быть от 0.00002 мм.');
+  if (!Number.isFinite(depth) || depth < MIN_HOLE_DEPTH || depth >= Math.abs(thickness)) {
+    throw Error('Глубина отверстия должна быть от 0.00001 мм и меньше глубины выдавливания.');
+  }
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error('Укажите координаты центра отверстия.');
+
+  const {edges, winding} = profile;
+  const [originX, originY] = origin;
+  const localX = x - originX;
+  const localY = y - originY;
+  const fits = edges.every(({start: [edgeX, edgeY], ux, uy}) =>
+    winding * (ux * (localY - edgeY) - uy * (localX - edgeX)) > radius,
+  );
+  if (!fits) throw Error('Вся окружность отверстия должна быть внутри грани выдавливания.');
+}
+
+export function holeRectangle(sketch: Sketch | undefined) {
+ if (!sketch || sketch.plane !== 'XY' || !sketch.closed || sketch.geometry ||
+     sketch.holes?.length || sketch.points.length !== 4) return undefined;
+ try {
+  return rectangleEdges(profilePoints(sketch));
+ } catch {
+  return undefined;
+ }
+}
+function assertBlindHoleProfile(source: Sketch, extrusion: SketchExtrusion, sketch: Sketch, depth: number): void {
+ if (sketch.plane !== 'XY' || sketch.holes?.length || sketch.geometry?.kind !== 'circle') {
+  throw Error('Глухое отверстие требует один круглый профиль в плоскости XY.');
+ }
+ const circle = curvedProfile(sketch);
+ if (circle?.kind !== 'circle') return fail('некорректный круглый профиль отверстия');
+ const [x, y] = sketchPointToWorld(sketch.plane, sketch.origin, circle.center);
+ assertBlindHolePlacement(holeRectangle(source), source.origin, extrusion.depth, x, y, circle.radius, depth);
+}
 function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions: readonly SketchExtrusion[]): SketchCut {
  const hasTargetCap=!!value&&typeof value==='object'&&Object.hasOwn(value,'targetCap');
- const cut=obj(value,['id','sketchId','bodyId','targetBodyId','depth',...(hasTargetCap?['targetCap']:[])]);
+ const hasBlindHole=!!value&&typeof value==='object'&&Object.hasOwn(value,'blindHole');
+ const cut=obj(value,['id','sketchId','bodyId','targetBodyId','depth',...(hasTargetCap?['targetCap']:[]),...(hasBlindHole?['blindHole']:[])]);
+ if(hasBlindHole&&(cut.blindHole!==true||!hasTargetCap))return fail('глухое отверстие требует опору на грань выдавливания');
  const id=text(cut.id),sketchId=text(cut.sketchId),bodyId=text(cut.bodyId),targetBodyId=text(cut.targetBodyId),depth=num(cut.depth);
  const sketch=sketches.find(source=>source.id===sketchId);
  if(!sketch||bodyId===targetBodyId||Math.abs(depth)<1e-5)return fail('неверные опоры/глубина выреза');
@@ -37,9 +98,10 @@ function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions:
  if(role!=='start-cap'&&role!=='end-cap')return fail('неверная грань выдавливания');
  const extrusion=extrusions.find(feature=>feature.id===featureId&&feature.bodyId===targetBodyId);
  const source=extrusion&&sketches.find(item=>item.id===extrusion.sketchId);
- if(!source||source.plane!==sketch.plane)return fail('неверная опора на грань выдавливания');
+ if(!extrusion||!source||source.plane!==sketch.plane)return fail('неверная опора на грань выдавливания');
  if(depth<1e-5)return fail('глубина выреза от грани должна быть положительной');
- return{id,sketchId,bodyId,targetBodyId,depth,targetCap:{featureId,role}};
+ if(hasBlindHole)assertBlindHoleProfile(source,extrusion,sketch,depth);
+ return{id,sketchId,bodyId,targetBodyId,depth,targetCap:{featureId,role},...(hasBlindHole?{blindHole:true}:{})};
 }
 function parseEdgeModifier(value: unknown): EdgeModifierFeature {
  const raw=obj(value,['id','bodyId','sourceBodyId','edgeKey','kind','size']);
