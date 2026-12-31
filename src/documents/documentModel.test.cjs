@@ -62,7 +62,8 @@ const dependentOrder = {...orderedDocument.sketchModel,bodyBooleans:[
 assert.throws(()=>validateDocument({...orderedDocument,sketchModel:dependentOrder}),/учитывать их зависимости/);
 console.log('PASS schema28 derived order persistence, migration, membership and dependency validation');
 
-const {createRectangleSketch,pruneSketchExtrusions,removeSketch,removeSketchRevolution,validateSketchModelState} = load(path.resolve(__dirname,'../sketch/model.ts'));
+const {createRectangleSketch,detachMirror,pruneSketchExtrusions,removeSketch,removeSketchRevolution,validateSketchModelState} = load(path.resolve(__dirname,'../sketch/model.ts'));
+const {mirrorSketch} = load(path.resolve(__dirname,'../sketch/mirror.ts'));
 const capSourceSketch = createRectangleSketch('cap-source',20,20);
 const rotatedDoc = {...document,schemaVersion:54,sketchModel:{...document.sketchModel,
  sketches:[{...capSourceSketch,constraintAngle:63}]}};
@@ -73,6 +74,27 @@ const savedRotated = parseDocument(serializeDocument(rotatedDoc));
 assert.equal(savedRotated.schemaVersion,54);
 assert.equal(savedRotated.sketchModel.sketches[0].constraintAngle,63);
 assert.equal(validateDocument({...document,schemaVersion:54}).schemaVersion,47);
+const mirrorSource = {...document.sketchModel,sketches:[capSourceSketch]};
+const linkedMirror = mirrorSketch(mirrorSource,capSourceSketch.id,
+  {axis:'line',angle:32,offset:8,name:'Linked mirror',linked:true},['mirror']);
+const linkedMirrorDoc = {...document,schemaVersion:55,sketchModel:linkedMirror};
+assert.equal(exportsObject.sceneSchema(document.exactModel,undefined,linkedMirror),55);
+for (const schemaVersion of [1,4,5,47,54]) {
+  assert.throws(()=>validateDocument({...linkedMirrorDoc,schemaVersion}),/схему 55/);
+}
+assert.throws(()=>validateDocument({...document,schemaVersion:54,sketchModel:{
+  ...mirrorSource,sketches:[{...capSourceSketch,mirrorLink:null}],
+}}),/схему 55/);
+const savedMirror = parseDocument(serializeDocument(linkedMirrorDoc));
+assert.equal(savedMirror.schemaVersion,55);
+assert.deepEqual(plain(savedMirror.sketchModel.sketches.find(sketch=>sketch.id==='mirror').mirrorLink),
+  {sourceId:capSourceSketch.id,axis:'line',angle:32,offset:8});
+const detachedMirrorDoc = parseDocument(serializeDocument({
+  ...linkedMirrorDoc,sketchModel:detachMirror(savedMirror.sketchModel,'mirror'),
+}));
+assert.equal(detachedMirrorDoc.schemaVersion,54);
+assert.ok(!Object.hasOwn(detachedMirrorDoc.sketchModel.sketches.find(sketch=>sketch.id==='mirror'),'mirrorLink'));
+assert.equal(validateDocument({...document,schemaVersion:55}).schemaVersion,47);
 const capCutSketch = createRectangleSketch('cap-cut-profile',5,5);
 const capExtrusion = {id:'source-extrusion',sketchId:capSourceSketch.id,bodyId:'cap-body',depth:-10};
 const targetCap = {featureId:capExtrusion.id,role:'end-cap'};
