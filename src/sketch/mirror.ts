@@ -45,7 +45,7 @@ function reflectSketch(
   if (reflectedAngle > 180) reflectedAngle -= 360;
   const reflected = {
     ...snapshot, points, constraints,
-    ...(Math.abs(reflectedAngle) > 1e-12 ? {constraintAngle: reflectedAngle} : {}),
+    ...(reflectedAngle !== 0 ? {constraintAngle: reflectedAngle} : {}),
   };
   if (geometry?.kind === 'arc') {
     return {...reflected, geometry: {...geometry, ccw: !geometry.ccw}};

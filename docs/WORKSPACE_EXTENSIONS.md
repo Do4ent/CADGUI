@@ -77,6 +77,12 @@ panel. In the local sketch plane, U is horizontal and V is vertical. The
 offset is the perpendicular coordinate of the mirror line in millimeters.
 For example, V with offset 5 maps (2, 3) to (8, 3).
 
+Select Произвольная прямая to set a direction between −180° and 180°
+counterclockwise from U. The signed offset measures distance from the local
+origin along the left normal to that direction. Reversing the direction and
+the offset gives the same line. At 45° with zero offset, (2, 3) maps to (3, 2).
+At 90°, a positive offset places the line on the negative U side.
+
 The dialog draws the source as a solid line and the copy as a dashed line.
 Give the copy a unique name. Confirmation adds the sketch and its independent
 inner contours in one undoable edit. Cancel discards the preview. The copy
@@ -85,8 +91,11 @@ angles and arc traversal. The width and height editors display magnitudes
 and preserve the signed direction when editing. Extrude the new sketch to
 create a separate solid. Later changes to the source do not drive the copy.
 
-The command supports the two offset axes in the sketch plane. Arbitrary
-lines, mirrored solid features and assembly symmetry remain separate work.
+Schema 54 stores the orientation of rotated sketch constraint axes.
+Horizontal, vertical, ΔX and ΔY use those axes in both solvers. Fixed points
+and point coordinates remain in the sketch plane. Unrotated documents retain
+their previous schema. Mirrored solid features and assembly symmetry remain
+separate work.
 The document limit of 20 sketches includes each copied inner contour.
 
 Run `node src/sketch/mirror.test.cjs` and
@@ -139,8 +148,6 @@ depend on the machine and exclude deployment network latency.
 
 These improvements are tracked separately from the four Ribbon entries.
 
-- Support reflection about an arbitrary line in the sketch plane. Validate
-  oblique dimensions, reference points and double reflection.
 - Add optional associative symmetry. Propagate source edits, prevent cycles
   and test deletion, undo and reopen. Keep independent copies available.
 - Add a combined hole editor for center, diameter, cap and depth. Reuse

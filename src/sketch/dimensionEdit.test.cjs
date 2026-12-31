@@ -127,3 +127,24 @@ test('existing profile validation rejects a solved edit that degenerates a linke
   assert.throws(() => editDimension(state, 'rect', 'signed-width', 0), /нулевое ребро/);
   assert.deepEqual(state, before);
 });
+
+test('rotated projections drive linear and nonlinear sketches in the same frame', () => {
+  const {solveSketch} = require('./model');
+  for (const extra of [[], [{id:'side',kind:'distance',a:'p1',b:'p4',value:10}]]) {
+    const source = createRectangleSketch('r');
+    const angle = 33 * Math.PI / 180;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const rotated = {...source, constraintAngle:33, constraints:[...source.constraints,...extra],
+      points:source.points.map(({id,x,y})=>({id,x:c*x-s*y,y:s*x+c*y}))};
+    const edited = editDimension(modelWith(rotated),'r','width',28).sketches[0];
+    const result = solveSketch(edited);
+    assert.equal(result.status,'fully-constrained');
+    near(result.points[1].x,28*c);
+    near(result.points[1].y,28*s);
+    near(result.points[3].x,-10*s);
+    near(result.points[3].y,10*c);
+  }
+  for (const constraintAngle of [-181,-180,181,NaN,Infinity,'54',null]) {
+    assert.throws(()=>solveSketch({...createRectangleSketch('r'),constraintAngle}));
+  }
+});

@@ -10,9 +10,10 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 53;
+export const DOCUMENT_SCHEMA_VERSION = 54;
 // Preserve compatibility with schema 47 readers when no newer recipe or mate is present.
-export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[], sketches?: SketchModelState): 47 | 48 | 49 | 50 | 51 | 52 | 53 {
+export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[], sketches?: SketchModelState): 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 {
+  if (sketches?.sketches.some(sketch => sketch.constraintAngle)) return 54;
   if (sketches?.cuts?.some(cut => cut.blindHole)) return 53;
   if (mates?.some(mate => 'coaxial' in mate && mate.cylinderFaces !== undefined)) return 52;
   if (model.bodies.some(body => body.surface)) return 51;
@@ -65,6 +66,10 @@ export function validateDocument(value: unknown): CadDocument {
   const items=validateItems(value.items);
   validateSceneAnnotationReferences(items,modelAnnotations);
   const exactModel=Number(value.schemaVersion)>=4?validateExactModelState(value.exactModel):createExactModelState();
+  if(value.schemaVersion<54 && record(value.sketchModel) && Array.isArray(value.sketchModel.sketches)
+    && value.sketchModel.sketches.some(sketch=>record(sketch) && Object.hasOwn(sketch,'constraintAngle'))) {
+    throw Error('Повёрнутые оси ограничений требуют схему 54');
+  }
   if(value.schemaVersion<53 && record(value.sketchModel) && Array.isArray(value.sketchModel.cuts)
     && value.sketchModel.cuts.some(cut=>record(cut) && Object.hasOwn(cut,'blindHole'))) {
     throw Error('Глухие отверстия требуют схему 53');

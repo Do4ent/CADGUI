@@ -180,6 +180,7 @@ export function SketchEditor({sketch,onChange,disabled=false,onValidityChange}:S
   attempt({...sketch,constraints:[...sketch.constraints,constraint]});
  }catch(error){setFailure({message:error instanceof Error?error.message:String(error)})}};
  return <div className="sketch-editor" data-sketch-editor-valid={editorValid} data-sketch-draft-status={failure?'rejected':summary.result?.status??'invalid'} style={{display:'grid',gap:8}}>
+  {sketch.constraintAngle!==undefined && <small>Оси ограничений повёрнуты на {sketch.constraintAngle}°. Горизонтальность, вертикальность, ΔX и ΔY заданы по этим осям. Координаты точек заданы в плоскости эскиза.</small>}
   <div role="status" data-sketch-solver-status={summary.result?.status} style={{fontSize:12}}>Статус: {summary.result?.status==='fully-constrained'?'полностью определён':summary.result?.status==='under-constrained'?'недоопределён':'противоречивый'} · DOF: {summary.result?.dof??'—'} · Ранг: {summary.result?.rank??'—'} · Избыточность: {summary.result?.redundant??'—'} · Невязка: {summary.result?.residual.toPrecision(3)??'—'}</div>
   <div role="group" aria-label="Диагностика эскиза" style={{display:'flex',gap:6,flexWrap:'wrap'}}>
    <button type="button" style={square} disabled={disabled||!failure?.candidate||!!pending}

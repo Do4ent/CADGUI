@@ -294,3 +294,15 @@ test('invalid parameters, IDs, sources and model limits fail atomically', () => 
   assert.throws(() => mirrorSketch(full, 'panel0', params, ['copy']));
   equal(initial, snapshot);
 });
+
+test('a small nonzero angle remains significant on a long fixed segment', () => {
+  const points = [{id:'a', x:0, y:-500000}, {id:'b', x:0, y:500000}];
+  const source = {...createRectangleSketch('long'), closed:false, points, constraints:[
+    ...points.map(({id,x,y})=>({id:'fix-'+id,kind:'fixed',pointId:id,x,y})),
+    {id:'parallel',kind:'vertical',a:'a',b:'b'},
+  ]};
+  const next = mirrorSketch(model(source), 'long', {axis:'line',angle:4e-13,offset:0,name:'Tilt'}, ['tilt']);
+  const copy = byId(next,'tilt');
+  assert.equal(copy.constraintAngle,8e-13);
+  assert.equal(solveSketch(copy).status,'fully-constrained');
+});

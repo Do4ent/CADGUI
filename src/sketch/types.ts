@@ -12,7 +12,9 @@ export type SketchConstraint=
  |{id:string;kind:'fixed';pointId:string;x:number;y:number};
 export type SketchSegment={id:string;kind:'line';start:string;end:string}|{id:string;kind:'arc';center:string;start:string;end:string;ccw:boolean};
 export type SketchGeometry={kind:'mixed';segments:SketchSegment[]}|{kind:'circle';center:string;rim:string}|{kind:'arc';center:string;start:string;end:string;ccw:boolean};
-export type Sketch={id:string;name:string;plane:SketchPlane;origin:[number,number,number];points:SketchPoint[];closed:boolean;constraints:SketchConstraint[];geometry?:SketchGeometry;holes?:string[]};
+/** Horizontal/vertical and signed offsets use axes rotated in the sketch plane.
+ * Fixed points and geometry remain in plane coordinates. */
+export type Sketch={constraintAngle?:number;id:string;name:string;plane:SketchPlane;origin:[number,number,number];points:SketchPoint[];closed:boolean;constraints:SketchConstraint[];geometry?:SketchGeometry;holes?:string[]};
 export type SketchExtrusion={id:string;sketchId:string;bodyId:string;depth:number};
 export type SketchCut={id:string;sketchId:string;bodyId:string;targetBodyId:string;depth:number;targetCap?:ExtrusionCapReference;blindHole?:true};
 export type SketchRevolution={id:string;sketchId:string;bodyId:string;axis:'u'|'v';offset:number;angle:number};
