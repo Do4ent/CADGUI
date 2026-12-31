@@ -1,7 +1,7 @@
 import {modifierTitle} from './edgeModifier';
 import {orderedRootFeatures} from './rootFeatureOrder';
 import {orderedRebuildFeatures} from './cutGraph';
-import type {SketchModelState} from './types';
+import type {SketchCut,SketchModelState} from './types';
 import type {ExactModelState} from '../kernel/types';
 
 export type FeatureHistoryKind='sketch'|'extrusion'|'revolution'|'cut'|'fusion'|'body-boolean'|'edge-modifier'|'shell'|'draft'|'body';
@@ -10,6 +10,10 @@ export type FeatureHistoryDiagnostic=Readonly<{code:'missing-source'|'missing-re
 export type FeatureHistory=Readonly<{nodes:readonly FeatureHistoryNode[];diagnostics:readonly FeatureHistoryDiagnostic[]}>;
 type Pending={node:Omit<FeatureHistoryNode,'upstream'|'downstream'|'status'>;sketchInputs:string[];bodyInputs:string[]};
 const key=(kind:FeatureHistoryKind,id:string)=>`${kind}:${id}`;
+
+export function cutLabel(cut: SketchCut) {
+ return cut.throughHole ? 'Сквозное отверстие' : cut.blindHole ? 'Глухое отверстие' : 'Вырезание';
+}
 
 /** A detached inspection view including the effective rebuild order of derived bodies. */
 export function buildFeatureHistory(state:SketchModelState,exactModel?:ExactModelState):FeatureHistory {
@@ -34,7 +38,7 @@ export function buildFeatureHistory(state:SketchModelState,exactModel?:ExactMode
   if (kind === 'extrusion' || kind === 'revolution') {
    add(kind,feature.id,kind==='extrusion'?'Выдавливание':'Вращение',[feature.sketchId],[],feature.bodyId,feature.sketchId);
   } else if (kind === 'cut') {
-   add(kind,feature.id,feature.blindHole?'Глухое отверстие':'Вырезание',[feature.sketchId],[feature.targetBodyId],feature.bodyId,feature.sketchId);
+   add(kind,feature.id,cutLabel(feature),[feature.sketchId],[feature.targetBodyId],feature.bodyId,feature.sketchId);
   } else {
    add(kind,feature.id,kind==='fusion'?'Объединение':feature.operation==='common'?'Пересечение':'Вычитание',[],[feature.aBodyId,feature.bBodyId],feature.bodyId);
   }
