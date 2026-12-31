@@ -42,6 +42,7 @@ async function main() {
   const load = createLoader(occt);
   const {ExactKernelBackend} = load('../kernel/backend.ts');
   const {createExactModelState} = load('../kernel/model.ts');
+  const {traceBooleanChain} = load('booleanChain.ts');
   const {createCircleSketch, createRectangleSketch, validateSketchModelState} = load('model.ts');
   const {updateDerivedFeatureOrder} = load('cutGraph.ts');
   const {editDimension} = load('dimensionEdit.ts');
@@ -119,6 +120,29 @@ async function main() {
     assert.match(validateHole(variant, params), /прямоугольное/);
     assert.throws(() => createHole(variant, params, ids), /прямоугольное/);
   }
+
+  const throughParams = {...params, through: true, depth: NaN};
+  assert.equal(validateHole(source, throughParams), '');
+  const through = createHole(source, throughParams, ids);
+  const throughCut = through.cuts[0];
+  const throughSketch = through.sketches[1];
+  assert.ok(throughCut.throughHole);
+  assert.equal(Object.hasOwn(throughCut, 'blindHole'), false);
+  assert.equal(throughCut.depth, extrusion.depth);
+  assert.deepEqual({...holeParameters(through, ids.cutId)}, {...throughParams, depth: extrusion.depth});
+  assert.equal(validateSketchModelState(JSON.parse(JSON.stringify(through))).cuts[0].throughHole, true);
+  assert.throws(() => validateSketchModelState({...through, cuts: [{...throughCut, throughHole: false}]}), /сквозное отверстие/);
+  assert.throws(() => validateSketchModelState({...through, cuts: [{...throughCut, blindHole: true}]}), /сквозное отверстие/);
+  const {targetCap: throughCap, ...unsupportedThroughCut} = throughCut;
+  assert.throws(() => validateSketchModelState({...through, cuts: [unsupportedThroughCut]}), /опору на грань/);
+  assert.throws(() => validateSketchModelState({...through, sketches: [plate, {...tapered, id: throughSketch.id}]}), /круглый профиль/);
+  assert.throws(() => editDimension(through, plate.id, 'width', 7.5), /внутри/);
+  assert.throws(() => editDimension(through, throughSketch.id, 'radius', 2.5), /внутри/);
+  assert.match(validateHole(source, {...throughParams, x: 4}), /внутри/);
+  const resizedStock = {...through, extrusions: [{...extrusion, depth: -6}]};
+  const canonicalThrough = validateSketchModelState(resizedStock);
+  assert.equal(canonicalThrough.cuts[0].depth, 6);
+  assert.equal(holeParameters(resizedStock, ids.cutId).depth, 6);
 
   const cut = modified.cuts[0];
   const circleSketch = modified.sketches[1];
@@ -229,6 +253,27 @@ async function main() {
     const backend = new ExactKernelBackend(kernel);
     const run = async request => backend.execute(request);
     const inspect = async brep => backend.inspectPlanarFaces(brep);
+    const inspectThrough = async (bodies, thickness) => {
+      const output = bodies.bodies.find(body => body.id === ids.bodyId);
+      const result = await run({op: 'inspect', brep: output.brep});
+      assert.equal(result.topology.solids, 1);
+      assert.equal(result.topology.faces, 7);
+      near(result.volume, (80 - Math.PI) * Math.abs(thickness));
+      const {faces, cylinders, edgeFaces} = backend.inspectPlanarFaces(output.brep, true);
+      assert.equal(faces.length, 6);
+      assert.equal(cylinders.length, 1);
+      const [cylinder] = cylinders;
+      near(cylinder.radius, 1);
+      const caps = faces.filter(face => Math.abs(face.normal[2]) > 1 - 1e-6);
+      assert.equal(caps.length, 2);
+      for (const [z, direction] of [[plate.origin[2], -1], [plate.origin[2] + thickness, 1]]) {
+        const cap = caps.find(face => Math.abs(face.origin[2] - z) < 1e-6);
+        assert.ok(cap);
+        near(cap.normal[2], direction * Math.sign(thickness));
+        assert.ok(edgeFaces.some(adjacent => adjacent.includes(cap.faceIndex) && adjacent.includes(cylinder.faceIndex)));
+      }
+    };
+
     for (const depth of [10, -10]) {
       for (const role of ['start-cap', 'end-cap']) {
         const initial = {...source, extrusions: [{...extrusion, depth}]};
@@ -276,6 +321,31 @@ async function main() {
         near(changedFloor.origin[0], newParams.x);
         near(changedFloor.origin[1], newParams.y);
         near(changedFloor.normal[2], -normal);
+
+        const throughFromBlind = editHole(next, ids.cutId, {...throughParams, role: newRole});
+        const expectedCut = {...throughCut, targetCap: {...throughCap, role: newRole}};
+        assert.equal(JSON.stringify(throughFromBlind.cuts[0]), JSON.stringify(expectedCut));
+        const throughOriginZ = plate.origin[2] + (newRole === 'end-cap' ? depth : 0);
+        assert.deepEqual(Array.from(throughFromBlind.sketches[1].origin), [params.x, params.y, throughOriginZ]);
+        const throughBodies = await rebuildSketchBodies(throughFromBlind, rebuilt, run, inspect);
+        await inspectThrough(throughBodies, depth);
+
+        const changedThickness = -Math.sign(depth) * 6;
+        const changedStock = {...throughFromBlind, extrusions: [{...extrusion, depth: changedThickness}]};
+        const resizedThroughBodies = await rebuildSketchBodies(changedStock, throughBodies, run, inspect);
+        await inspectThrough(resizedThroughBodies, changedThickness);
+
+        const blindAgain = editHole(changedStock, ids.cutId, {...params, role});
+        assert.equal(blindAgain.cuts[0].blindHole, true);
+        assert.equal(Object.hasOwn(blindAgain.cuts[0], 'throughHole'), false);
+        assert.equal(blindAgain.cuts[0].id, ids.cutId);
+        assert.equal(blindAgain.cuts[0].sketchId, ids.sketchId);
+        assert.equal(blindAgain.cuts[0].bodyId, ids.bodyId);
+        const blindBodies = await rebuildSketchBodies(blindAgain, resizedThroughBodies, run, inspect);
+        const blindOutput = blindBodies.bodies.find(body => body.id === ids.bodyId);
+        near((await run({op: 'inspect', brep: blindOutput.brep})).volume, 80 * 6 - params.depth * Math.PI);
+        assert.equal((await inspect(blindOutput.brep)).faces.length, 7);
+
       }
     }
     const chainedBodies = await rebuildSketchBodies(chained, createExactModelState(), run, inspect);
@@ -286,6 +356,24 @@ async function main() {
     const changedChainOutput = changedChainBodies.bodies.find(body => body.id === downstream.bodyId);
     near((await run({op: 'inspect', brep: changedChainOutput.brep})).volume, 800 - 36 * Math.PI);
 
+
+    const secondCircle = {...createCircleSketch('second-circle', 0.5), origin: [-2, 1, 13]};
+    const secondCut = {...downstream, sketchId: secondCircle.id};
+    const throughChain = updateDerivedFeatureOrder({
+      ...through, sketches: [...through.sketches, secondCircle], cuts: [throughCut, secondCut],
+    });
+    const throughChainBodies = await rebuildSketchBodies(throughChain, createExactModelState(), run, inspect);
+    const throughChainOutput = throughChainBodies.bodies.find(body => body.id === secondCut.bodyId);
+    near((await run({op: 'inspect', brep: throughChainOutput.brep})).volume, 800 - 11 * Math.PI);
+    const history = await traceBooleanChain(resizedStock, await rebuildSketchBodies(
+      resizedStock, createExactModelState(), run, inspect,
+    ), ids.cutId, {
+      inspectPlanarFaces: inspect,
+      inspectBooleanTopology: async request => backend.inspectBooleanTopology(request),
+    });
+    assert.ok(history.some(row => row.kind === 'face' && row.key.includes('start-cap')));
+    assert.ok(history.some(row => row.kind === 'face' && row.key.includes('end-cap')));
+    assert.ok(history.every(row => !row.key.includes('cut-floor')));
 
     const legacyThrough = {...modified, cuts: [{...legacyCut, depth: 12}]};
     const legacyBodies = await rebuildSketchBodies(legacyThrough, createExactModelState(), run, inspect);
@@ -299,7 +387,7 @@ async function main() {
     const {faces} = await inspect(output.brep);
     assert.ok(faces.some(face => Math.abs(face.origin[2] - (plate.origin[2] - 6 + params.depth)) < 1e-6));
     assert.equal(kernel.shapeCount, 0);
-    console.log('PASS: Blind hole validation, feature order, and OCCT cavity volume and orientation on signed extrusions');
+    console.log('PASS: Blind and through holes, cap topology, and chained OCCT rebuilds on signed extrusions');
   } finally {
     kernel[Symbol.dispose]();
   }

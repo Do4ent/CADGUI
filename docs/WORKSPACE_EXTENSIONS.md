@@ -49,8 +49,32 @@ a failed rebuild leave the document unchanged. The sketch, cut and body
 retain their IDs. Resume suppressed operations before editing. The separate
 sketch and cut editors remain available.
 
-Through holes, threads, counterbores, countersinks, arbitrary planar faces
-and multiple holes on an already cut body are outside this first delivery.
+## Hole extensions
+
+Track these four follow-ups separately from the original Ribbon entries.
+
+| Step | Scope | Status |
+| --- | --- | --- |
+| 1 | Through holes with a live section and thickness-driven depth | Implemented |
+| 2 | Countersinks | Planned |
+| 3 | Counterbores | Planned |
+| 4 | Threads with a distinction between annotations and modeled geometry | Planned |
+
+### Through holes
+
+On the same rectangular XY stock, choose Тип отверстия → Сквозное.
+Set the center, diameter and entry cap. The section shows the exit on
+the opposite cap. In blind mode it shows the remaining floor instead.
+The section is a schematic preview. Confirmation uses the existing OCCT cut.
+
+Schema 56 stores `throughHole: true` and the selected cap. On each rebuild
+the cut uses the absolute extrusion depth, even when the extrusion reverses.
+The circle must remain strictly inside the stock. Earlier fixed-depth cuts
+retain their original behavior. Select Сквозное отверстие in history and
+choose Изменить отверстие to change the placement or switch to Глухое
+with a positive depth below the current thickness. The generic depth
+editor is unavailable for through holes. Arbitrary planar faces and
+multiple holes on an already cut body remain outside this scope.
 
 ## Checks
 
@@ -60,6 +84,10 @@ and multiple holes on an already cut body are outside this first delivery.
   2 mm deep must have a volume of 320 − 2π mm³ before and after reopen.
   Move the center to (6, 5), change the diameter to 3 mm and depth to 3 mm,
   and switch to the start cap. Verify 320 − 6.75π mm³, undo, redo and reopen.
+- For the same 2 mm diameter through hole, verify 320 − 4π mm³, then
+  increase stock thickness to 7 mm and verify 560 − 7π mm³. Undo, redo,
+  reopen and change to a 2 mm blind hole. Check the 5 mm remaining floor
+  and volume of 560 − 2π mm³.
 
 ## Linear assembly pattern
 
@@ -181,8 +209,7 @@ depend on the machine and exclude deployment network latency.
 
 These improvements are tracked separately from the four Ribbon entries.
 
-- Extend hole types to through holes, countersinks, counterbores and threads.
-  Verify cut volume and distinguish thread annotations from modeled geometry.
+- Continue the [hole extensions](#hole-extensions) and verify cut volumes.
 - Evaluate preloading on drawing-tab focus or pointer intent. Measure first
   command latency and unnecessary downloads for assembly-only sessions.
 - Add a lightweight CI path for documentation and skill-only changes. Test

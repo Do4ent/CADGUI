@@ -24,7 +24,7 @@ import {describeSuppressionBranch,planBranchSuppression,planBranchResume} from '
 import {getFeatureSuppressionEligibility,planFeatureSuppression,planFeatureResume} from './featureSuppression';
 import { useEffect, useMemo, useRef, useState } from "react";
 import {FeatureHistoryTree} from './FeatureHistoryTree';
-import {buildFeatureHistory} from './featureHistory';
+import {buildFeatureHistory,cutLabel} from './featureHistory';
 import { Dialog } from "../components/dialog/Dialog";
 import { ParameterField } from "../components/dialog/ParameterField";
 import { TechnicalIcon } from "../components/icons/TechnicalIcon";
@@ -614,7 +614,7 @@ export function SketchPanel({
     (state.cuts ?? []).find(
       (c) => c.id === cutId && c.sketchId === sketch?.id,
     ) || (state.cuts ?? []).find((c) => c.sketchId === sketch?.id);
-  const editableHole = cut?.blindHole && !sketch?.mirrorLink &&
+  const editableHole = (cut?.blindHole || cut?.throughHole) && !sketch?.mirrorLink &&
     !state.suppressedFeatures?.some(record =>
       record.featureId === cut.id || record.featureId === cut.targetCap?.featureId);
   const startHole = (existing?: SketchCut) => {
@@ -634,7 +634,7 @@ export function SketchPanel({
         const outline = profilePoints(profile).map(([x,y]): [number,number] =>
           [x + profile.origin[0], y + profile.origin[1]]);
         return {id:target.id, name:(index+1)+" · "+body.name, outline,
-          ...holeCenter(profile), thickness:Math.abs(target.depth)};
+          ...holeCenter(profile), thickness:Math.abs(target.depth), signedDepth:target.depth};
       });
       if (!targets.length) throw Error("Выберите выдавливание для отверстия");
       generation.current++;
@@ -693,7 +693,7 @@ export function SketchPanel({
     });
   };
   const editCut = (existing?: SketchCut) => {
-    if (!sketch) return;
+    if (!sketch || existing?.throughHole) return;
     generation.current++;
     setRaw({ cutDepth: String(existing?.depth ?? 20) });
     setError("");
@@ -1779,8 +1779,8 @@ export function SketchPanel({
           () => editCut(),
           !sketch?.closed || exactModel.bodies.length === 0,
         )}
-        {cut?.blindHole && button("Изменить отверстие", () => startHole(cut), !editableHole || !!session, "circle")}
-        {button("Изменить вырезание", () => cut && editCut(cut), !cut)}
+        {(cut?.blindHole || cut?.throughHole) && button("Изменить отверстие", () => startHole(cut), !editableHole || !!session, "circle")}
+        {!cut?.throughHole && button("Изменить вырезание", () => cut && editCut(cut), !cut)}
         {button("Удалить вырезание и зависимые тела", removeCut, !cut)}
         {button("Удалить эскиз и тела", remove, !sketch || !!mirrorLink?.ownerId)}
       </div>
@@ -1863,7 +1863,7 @@ export function SketchPanel({
                         onSelectBody(c.bodyId);
                       }}
                     >
-                      {c.blindHole ? "Глухое отверстие" : "Вырезание"} · {c.depth} мм
+                      {cutLabel(c)} · {c.depth} мм
                     </button>
                     <small>
                       Эскиз: {s.name}; исходное тело:{" "}

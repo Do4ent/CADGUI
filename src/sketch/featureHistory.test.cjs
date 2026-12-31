@@ -25,3 +25,8 @@ Object.assign(withHole.cuts.find(c=>c.id==='first'),{blindHole:true,targetCap:{f
 const holeNode=buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first');
 assert.equal(node('cut:first').label,'Вырезание');
 assert.deepEqual(holeNode,{...node('cut:first'),label:'Глухое отверстие'});
+const through=withHole.cuts.find(c=>c.id==='first');
+delete through.blindHole;
+through.throughHole=true;
+assert.deepEqual(buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first'),
+  {...node('cut:first'),label:'Сквозное отверстие'});

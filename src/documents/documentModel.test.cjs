@@ -106,7 +106,7 @@ const capCutDocument = {
 };
 const capCutWith = patch => ({...capCutDocument,sketchModel:{...capCutDocument.sketchModel,cuts:[{...capCut,...patch}]}});
 assert.equal(capCutDocument.schemaVersion,47);
-const {createHole} = load(path.resolve(__dirname,'../sketch/hole.ts'));
+const {createHole,editHole} = load(path.resolve(__dirname,'../sketch/hole.ts'));
 const blindModel = createHole({...document.sketchModel,sketches:[capSourceSketch],extrusions:[capExtrusion]},
   {...targetCap,x:4,y:3,diameter:2,depth:5},{cutId:capCut.id,bodyId:capCut.bodyId,sketchId:capCutSketch.id});
 const blindDoc = {...capCutDocument,schemaVersion:53,sketchModel:blindModel};
@@ -114,6 +114,27 @@ assert.equal(exportsObject.sceneSchema(blindDoc.exactModel,undefined,blindModel)
 for (const schemaVersion of [1, 4, 5, 47, 52]) {
   assert.throws(()=>validateDocument({...blindDoc,schemaVersion}),/схему 53/);
 }
+const throughParams = {...targetCap,x:4,y:3,diameter:2,depth:5,through:true};
+const throughModel = editHole(blindModel,capCut.id,throughParams);
+const throughDoc = {...blindDoc,schemaVersion:56,sketchModel:throughModel};
+assert.equal(exportsObject.sceneSchema(throughDoc.exactModel,undefined,throughModel),56);
+for (const schemaVersion of [1,4,5,47,53,54,55]) {
+  assert.throws(()=>validateDocument({...throughDoc,schemaVersion}),/схему 56/);
+}
+const savedThrough = parseDocument(serializeDocument(throughDoc));
+assert.equal(savedThrough.schemaVersion,56);
+const throughCut = savedThrough.sketchModel.cuts[0];
+assert.equal(throughCut.depth,Math.abs(capExtrusion.depth));
+assert.equal(throughCut.throughHole,true);
+assert.ok(!Object.hasOwn(throughCut,'blindHole'));
+for (const patch of [{throughHole:false},{blindHole:true},{targetCap:null}]) {
+  assert.throws(()=>validateDocument({...throughDoc,sketchModel:{...throughModel,cuts:[{...throughCut,...patch}]}}));
+}
+const backToBlind = editHole(savedThrough.sketchModel,capCut.id,{...throughParams,through:false});
+assert.equal(validateDocument({...throughDoc,sketchModel:backToBlind}).schemaVersion,53);
+assert.equal(validateDocument({...capCutDocument,schemaVersion:56}).schemaVersion,47);
+console.log('PASS schema56 through hole persistence, depth, compatibility and downgrade');
+
 const savedBlindDoc = parseDocument(serializeDocument(blindDoc));
 assert.equal(savedBlindDoc.schemaVersion,53);
 assert.equal(savedBlindDoc.sketchModel.cuts[0].blindHole,true);

@@ -64,13 +64,17 @@ function rectangleEdges(points: Point[]) {
   return {edges, winding};
 }
 
-export function assertBlindHolePlacement(
+export function resolveHolePlacementDepth(
   profile: ReturnType<typeof rectangleEdges>, origin: [number, number, number],
-  thickness: number, x: number, y: number, radius: number, depth: number,
-): void {
+  thickness: number, x: number, y: number, radius: number, depth: number, through: boolean,
+): number {
   if (!profile) throw Error('Отверстие требует исходное прямоугольное выдавливание в плоскости XY.');
   if (!Number.isFinite(radius) || radius < MIN_RADIUS) throw Error('Диаметр отверстия должен быть от 0.00002 мм.');
-  if (!Number.isFinite(depth) || depth < MIN_HOLE_DEPTH || depth >= Math.abs(thickness)) {
+  if (through) {
+    if (!Number.isFinite(thickness) || Math.abs(thickness) < MIN_HOLE_DEPTH) {
+      throw Error('Недопустимая глубина выдавливания для сквозного отверстия.');
+    }
+  } else if (!Number.isFinite(depth) || depth < MIN_HOLE_DEPTH || depth >= Math.abs(thickness)) {
     throw Error('Глубина отверстия должна быть от 0.00001 мм и меньше глубины выдавливания.');
   }
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error('Укажите координаты центра отверстия.');
@@ -83,6 +87,7 @@ export function assertBlindHolePlacement(
     winding * (ux * (localY - edgeY) - uy * (localX - edgeX)) > radius,
   );
   if (!fits) throw Error('Вся окружность отверстия должна быть внутри грани выдавливания.');
+  return through ? Math.abs(thickness) : depth;
 }
 
 export function holeRectangle(sketch: Sketch | undefined) {
@@ -94,20 +99,22 @@ export function holeRectangle(sketch: Sketch | undefined) {
   return undefined;
  }
 }
-function assertBlindHoleProfile(source: Sketch, extrusion: SketchExtrusion, sketch: Sketch, depth: number): void {
+function holeProfileDepth(source: Sketch, extrusion: SketchExtrusion, sketch: Sketch, depth: number, through: boolean): number {
  if (sketch.plane !== 'XY' || sketch.holes?.length || sketch.geometry?.kind !== 'circle') {
-  throw Error('Глухое отверстие требует один круглый профиль в плоскости XY.');
+  throw Error('Отверстие требует один круглый профиль в плоскости XY.');
  }
  const circle = curvedProfile(sketch);
  if (circle?.kind !== 'circle') return fail('некорректный круглый профиль отверстия');
  const [x, y] = sketchPointToWorld(sketch.plane, sketch.origin, circle.center);
- assertBlindHolePlacement(holeRectangle(source), source.origin, extrusion.depth, x, y, circle.radius, depth);
+ return resolveHolePlacementDepth(holeRectangle(source), source.origin, extrusion.depth, x, y, circle.radius, depth, through);
 }
 function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions: readonly SketchExtrusion[]): SketchCut {
  const hasTargetCap=!!value&&typeof value==='object'&&Object.hasOwn(value,'targetCap');
  const hasBlindHole=!!value&&typeof value==='object'&&Object.hasOwn(value,'blindHole');
- const cut=obj(value,['id','sketchId','bodyId','targetBodyId','depth',...(hasTargetCap?['targetCap']:[]),...(hasBlindHole?['blindHole']:[])]);
+ const hasThroughHole=!!value&&typeof value==='object'&&Object.hasOwn(value,'throughHole');
+ const cut=obj(value,['id','sketchId','bodyId','targetBodyId','depth',...(hasTargetCap?['targetCap']:[]),...(hasBlindHole?['blindHole']:[]),...(hasThroughHole?['throughHole']:[])]);
  if(hasBlindHole&&(cut.blindHole!==true||!hasTargetCap))return fail('глухое отверстие требует опору на грань выдавливания');
+ if(hasThroughHole&&(cut.throughHole!==true||!hasTargetCap||hasBlindHole))return fail('сквозное отверстие требует опору на грань выдавливания и исключает глухое отверстие');
  const id=text(cut.id),sketchId=text(cut.sketchId),bodyId=text(cut.bodyId),targetBodyId=text(cut.targetBodyId),depth=num(cut.depth);
  const sketch=sketches.find(source=>source.id===sketchId);
  if(!sketch||bodyId===targetBodyId||Math.abs(depth)<1e-5)return fail('неверные опоры/глубина выреза');
@@ -120,8 +127,10 @@ function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions:
  const source=extrusion&&sketches.find(item=>item.id===extrusion.sketchId);
  if(!extrusion||!source||source.plane!==sketch.plane)return fail('неверная опора на грань выдавливания');
  if(depth<1e-5)return fail('глубина выреза от грани должна быть положительной');
- if(hasBlindHole)assertBlindHoleProfile(source,extrusion,sketch,depth);
- return{id,sketchId,bodyId,targetBodyId,depth,targetCap:{featureId,role},...(hasBlindHole?{blindHole:true}:{})};
+ const resolvedDepth=hasBlindHole||hasThroughHole?holeProfileDepth(source,extrusion,sketch,depth,hasThroughHole):depth;
+ return {id,sketchId,bodyId,targetBodyId,depth:resolvedDepth,targetCap:{featureId,role},
+  ...(hasThroughHole?{throughHole:true}:hasBlindHole?{blindHole:true}:{}),
+ };
 }
 function parseEdgeModifier(value: unknown): EdgeModifierFeature {
  const raw=obj(value,['id','bodyId','sourceBodyId','edgeKey','kind','size']);
