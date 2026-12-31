@@ -306,3 +306,74 @@ test('a small nonzero angle remains significant on a long fixed segment', () => 
   assert.equal(copy.constraintAngle,8e-13);
   assert.equal(solveSketch(copy).status,'fully-constrained');
 });
+
+const {detachMirror, removeSketch, upsertSketch} = load('model.ts');
+const {editDimension} = load('dimensionEdit.ts');
+const linked = {axis:'line',angle:32,offset:-2,linked:true,name:'First'};
+
+test('linked chains refresh by ID, preserve snapshots and detach at any root', () => {
+  const first = mirrorSketch(model(createRectangleSketch('r')), 'r', linked, ['a']);
+  const chain = mirrorSketch(first, 'a', {...linked,name:'Second'}, ['b']);
+  const withSnapshot = mirrorSketch(chain, 'a', {...linked,name:'Static',linked:false}, ['c']);
+  assert.ok(!byId(withSnapshot,'c').mirrorLink);
+  const original = data(withSnapshot);
+  const edited = editDimension({...withSnapshot,sketches:[...withSnapshot.sketches].reverse()}, 'r','width',24);
+  near(byId(edited,'b').points[1].x,24);
+  near(byId(edited,'c').points[1].x,20);
+  equal(withSnapshot,original);
+  assert.throws(()=>editDimension(edited,'a','width',22),/зеркальную связь/);
+  const detached = detachMirror(edited,'a');
+  const resized = editDimension(detached,'r','width',30);
+  near(byId(resized,'b').points[1].x,24);
+  near(byId(editDimension(resized,'a','width',26),'b').points[1].x,26);
+  const frozen = validateSketchModelState(removeSketch(edited,'r'));
+  assert.ok(!byId(frozen,'a').mirrorLink);
+  assert.equal(byId(frozen,'b').mirrorLink.sourceId,'a');
+  equal(byId(frozen,'a').points,byId(edited,'a').points);
+});
+
+test('linked holes retain identity, move with sources and detach as a group', () => {
+  const outer = {...createRectangleSketch('r'), holes:['h']};
+  const hole = {...createCircleSketch('h',1),origin:[5,5,0]};
+  const first = mirrorSketch(model(outer,hole),'r',linked,['a','ah']);
+  assert.equal(byId(first,'ah').mirrorLink.ownerId,'a');
+  const updated = upsertSketch(first,{...hole,origin:[7,5,0]});
+  const ordinary = mirrorSketch(model(outer,{...hole,origin:[7,5,0]}),'r',{...linked,linked:false},['a','ah']);
+  equal(sketchRegion(updated,'a'),sketchRegion(ordinary,'a'));
+  assert.throws(()=>upsertSketch(updated,{...outer,holes:[]}));
+  assert.throws(()=>upsertSketch(updated,{...hole,origin:[0,0,0]}));
+  assert.throws(()=>removeSketch(updated,'ah'));
+  assert.throws(()=>detachMirror(updated,'ah'));
+  for(const changed of [detachMirror(updated,'a'),removeSketch(updated,'r'),
+    removeSketch(updated,'h'),removeSketch(updated,'a')]) {
+    const next = validateSketchModelState(changed);
+    assert.ok(next.sketches.every(item=>!item.mirrorLink));
+    equal(byId(next,'ah').origin,byId(updated,'ah').origin);
+  }
+  const orphan = data(updated);
+  byId(orphan,'ah').mirrorLink.ownerId = 'r';
+  assert.throws(()=>validateSketchModelState(orphan));
+});
+
+test('linked mirror inputs reject cycles, stale snapshots and invalid or missing references', () => {
+  const state = mirrorSketch(model(createRectangleSketch('r')),'r',linked,['a']);
+  for (const patch of [{sourceId:'a'},{sourceId:'missing'},{offset:4},{axis:'x'},{angle:181},{extra:true}]) {
+    const bad = data(state);
+    Object.assign(byId(bad,'a').mirrorLink,patch);
+    assert.throws(()=>validateSketchModelState(bad));
+  }
+  const cycle = data(state);
+  byId(cycle,'r').mirrorLink = {...byId(cycle,'a').mirrorLink,sourceId:'a'};
+  assert.throws(()=>validateSketchModelState(cycle),/Циклическая/);
+  const stale = data(state);
+  byId(stale,'r').constraints.find(c=>c.id==='width').value=26;
+  assert.throws(()=>validateSketchModelState(stale),/не соответствует/);
+});
+
+test('link validation solves reflected coordinates at the same tolerance as stored geometry', () => {
+  const point = {...createRectangleSketch('p'),closed:false,points:[{id:'q',x:9e-9,y:9e-9}],
+    constraints:[{id:'anchor',kind:'fixed',pointId:'q',x:0,y:0}]};
+  const state = mirrorSketch(model(point),'p',{...linked,angle:22.5,offset:0},['a']);
+  equal(byId(state,'a').points,[{id:'q',x:0,y:0}]);
+  equal(validateSketchModelState(data(state)),state);
+});

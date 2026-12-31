@@ -35,7 +35,7 @@ their existing command IDs.
 | Фаска | Use the same edge selection to open chamfer parameters. |
 | Оболочка | Select a resolved extrusion cap in the history inspector. |
 | Массив | [Linear assembly pattern](WORKSPACE_EXTENSIONS.md#linear-assembly-pattern) along a world axis with signed spacing and independent copies. |
-| Зеркало | [Mirror a sketch](WORKSPACE_EXTENSIONS.md#sketch-mirror) about U, V or a line defined by angle and signed offset in its local plane. |
+| Зеркало | [Mirror a sketch](WORKSPACE_EXTENSIONS.md#sketch-mirror) about U, V or a line defined by angle and signed offset in its local plane. Optionally link the copy to the source. |
 | Сечение | Toggle viewport clipping between XY and off. Use the viewport selector to change planes. |
 | Размер | [Edit a saved sketch dimension](WORKSPACE_EXTENSIONS.md#sketch-dimension) and preview the solved shape. Create constraints in the sketch editor. |
 | Лист | Switch to the drawing and add one sheet in drawing history. |

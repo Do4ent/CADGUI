@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
 import type {Sketch,SketchModelState,SketchRegion,SketchRegionBoundary} from './types';
-import {sketchRegion,validateSketchModelState} from './model';
+import {sketchRegion,upsertSketch,validateSketchModelState} from './model';
 export type HoleContoursEditorProps={sketch:Sketch;state:SketchModelState;onChange:(sketch:Sketch)=>void;onValidityChange?:(valid:boolean)=>void;disabled?:boolean};
 export function regionBoundarySvg(boundary:SketchRegionBoundary):string {
  if(boundary.kind==='circle'){const [x,y]=boundary.center,r=boundary.radius;return `M ${x+r} ${-y} A ${r} ${r} 0 1 0 ${x-r} ${-y} A ${r} ${r} 0 1 0 ${x+r} ${-y} Z`}
@@ -14,8 +14,14 @@ export function regionViewBox(region:SketchRegion):[number,number,number,number]
 }
 /** Validate the entire source state with the draft inserted; no BREP/cache is used. */
 export function holeDraftRegion(state:SketchModelState,sketch:Sketch):{sketch:Sketch;region:SketchRegion|null;diagnostic?:string}{
- const next=structuredClone(state),draft=structuredClone(sketch),index=next.sketches.findIndex(s=>s.id===draft.id);if(index<0)next.sketches.push(draft);else next.sketches[index]=draft;
- const valid=validateSketchModelState(next),accepted=valid.sketches.find(s=>s.id===sketch.id)!;try{return {sketch:accepted,region:sketchRegion(valid,sketch.id)}}catch(error){if(accepted.holes?.length)throw error;return {sketch:accepted,region:null,diagnostic:error instanceof Error?error.message:String(error)}};
+ // A draft may be repairing a missing reference. Validate after replacing it.
+ const index=state.sketches.findIndex(item=>item.id===sketch.id);
+ const sketches=[...state.sketches];
+ sketches[index<0?sketches.length:index]=sketch;
+ const valid=state.sketches.some(item=>item.mirrorLink?.sourceId===sketch.id)
+   ? upsertSketch(state,sketch)
+   : validateSketchModelState({...state,sketches});
+ const accepted=valid.sketches.find(s=>s.id===sketch.id)!;try{return {sketch:accepted,region:sketchRegion(valid,sketch.id)}}catch(error){if(accepted.holes?.length)throw error;return {sketch:accepted,region:null,diagnostic:error instanceof Error?error.message:String(error)}};
 }
 export function holeContourCompatibility(outer:Sketch,inner:Sketch):string {
  if(inner.id===outer.id)return 'Контур не может ссылаться на себя';if(!inner.closed)return 'Внутренний контур должен быть замкнут';if(inner.holes?.length)return 'Вложенные отверстия не поддерживаются';if(inner.plane!==outer.plane)return 'Нужна та же плоскость';const normal=outer.plane==='XY'?2:outer.plane==='XZ'?1:0;if(Math.abs(inner.origin[normal]-outer.origin[normal])>1e-7)return 'Контуры должны лежать в одной плоскости';return '';
