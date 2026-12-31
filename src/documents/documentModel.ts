@@ -65,6 +65,10 @@ export function validateDocument(value: unknown): CadDocument {
   const items=validateItems(value.items);
   validateSceneAnnotationReferences(items,modelAnnotations);
   const exactModel=Number(value.schemaVersion)>=4?validateExactModelState(value.exactModel):createExactModelState();
+  if(value.schemaVersion<53 && record(value.sketchModel) && Array.isArray(value.sketchModel.cuts)
+    && value.sketchModel.cuts.some(cut=>record(cut) && Object.hasOwn(cut,'blindHole'))) {
+    throw Error('Глухие отверстия требуют схему 53');
+  }
   if(value.schemaVersion<34 && record(value.sketchModel) && Object.hasOwn(value.sketchModel,'draftFeatures')) {
     throw new Error('Уклоны требуют схему 34');
   }
@@ -81,7 +85,6 @@ export function validateDocument(value: unknown): CadDocument {
     throw new Error('Порядок корневых операций требует схему 30');
   }
   const sketchModel=Number(value.schemaVersion)>=5?validateSketchModelState(value.sketchModel):createSketchModelState();
-  if(value.schemaVersion<53 && sketchModel.cuts?.some(cut=>cut.blindHole)) throw Error('Глухие отверстия требуют схему 53');
   if(Number(value.schemaVersion)<13 && sketchModel.suppressedFeatures!==undefined) throw new Error('Suppression requires document schema 13');
   if(Number(value.schemaVersion)<28 && sketchModel.derivedFeatureOrder!==undefined) throw new Error('Порядок перестроения требует схему 28');
   if(Number(value.schemaVersion)<29 && sketchModel.cuts?.some(cut=>cut.targetCap!==undefined)) throw new Error('Вырез от грани выдавливания требует схему 29');

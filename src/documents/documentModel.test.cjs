@@ -80,7 +80,9 @@ const blindModel = createHole({...document.sketchModel,sketches:[capSourceSketch
   {...targetCap,x:4,y:3,diameter:2,depth:5},{cutId:capCut.id,bodyId:capCut.bodyId,sketchId:capCutSketch.id});
 const blindDoc = {...capCutDocument,schemaVersion:53,sketchModel:blindModel};
 assert.equal(exportsObject.sceneSchema(blindDoc.exactModel,undefined,blindModel),53);
-assert.throws(()=>validateDocument({...blindDoc,schemaVersion:52}),/схему 53/);
+for (const schemaVersion of [1, 4, 5, 47, 52]) {
+  assert.throws(()=>validateDocument({...blindDoc,schemaVersion}),/схему 53/);
+}
 const savedBlindDoc = parseDocument(serializeDocument(blindDoc));
 assert.equal(savedBlindDoc.schemaVersion,53);
 assert.equal(savedBlindDoc.sketchModel.cuts[0].blindHole,true);
