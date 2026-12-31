@@ -1,9 +1,7 @@
-import {validateSketchModelState} from './model';
+import {SKETCH_TEXT_LIMIT as NAME_LIMIT, validateSketchModelState} from './model';
 import type {Sketch, SketchConstraint, SketchModelState} from './types';
 
 export type MirrorParams = {axis: 'u' | 'v'; offset: number; name: string};
-
-const NAME_LIMIT = 200;
 
 function reflectedCoordinates(axis: MirrorParams['axis'], offset: number, x: number, y: number) {
   return axis === 'u' ? {x, y: 2 * offset - y} : {x: 2 * offset - x, y};
@@ -55,7 +53,7 @@ export function mirrorSketch(
   if (!source) throw new Error('Исходный эскиз отсутствует');
   const copyName = name.trim();
   if (!copyName || copyName.length > NAME_LIMIT) {
-    throw new Error('Введите имя эскиза длиной от 1 до 200 символов');
+    throw new Error(`Введите имя эскиза длиной от 1 до ${NAME_LIMIT} символов`);
   }
   const usedNames = new Set(model.sketches.map(sketch => sketch.name.trim().toLowerCase()));
   if (usedNames.has(copyName.toLowerCase())) throw new Error('Эскиз с таким именем уже существует');

@@ -10,7 +10,7 @@ packages and from any estimate of product maturity.
 | 1 | Отверстие | Blind circular hole on a terminal rectangular XY extrusion. Check both cap roles, signed depth, volume, placement, cancellation, history and reopen. | Implemented |
 | 2 | Массив | Linear pattern of assembly occurrences. Reuse shared source bodies and occurrence transforms. Validate count, step, axis and names. Verify atomic undo and reopen. | Implemented |
 | 3 | Зеркало | Mirror a sketch profile about a selected axis in the sketch plane. Validate geometry, winding, references, constraints and double reflection. | Implemented |
-| 4 | Размер | Launch sketch dimension editing from the Ribbon. Reuse the constraint solver and show conflicts before commit. Test edits, cancellation, undo and reopen. | Planned |
+| 4 | Размер | Launch sketch dimension editing from the Ribbon. Reuse the constraint solver and show conflicts before commit. Test edits, cancellation, undo and reopen. | Implemented |
 
 ## Blind circular hole
 
@@ -84,10 +84,33 @@ The document limit of 20 sketches includes each copied inner contour.
 Run `node src/sketch/mirror.test.cjs` and
 `pytest -q e2e/test_sketch_mirror.py` against the preview server.
 
+## Sketch dimension
+
+Select a saved sketch with dimensional constraints and choose Эскиз → Размер
+or Размер эскиза in the sketch panel. Pick a constraint and enter a new
+value in millimeters or degrees. A decimal comma or point is accepted.
+Preset widths and heights preserve their direction on mirrored profiles.
+General X and Y offsets and directed angles retain their sign.
+
+The preview overlays the solved sketch on its original outline. Invalid
+values and solver conflicts block confirmation. Confirm to rebuild dependent
+bodies and record one history entry. Cancel leaves the document unchanged.
+Create new constraints in the sketch editor. This command edits existing
+constraints and does not add drawing annotations.
+
+Run `node src/sketch/dimensionEdit.test.cjs` and
+`pytest -q e2e/test_sketch_dimension.py`. Changing a 2 × 3 × 4 mm
+extrusion to a width of 5.5 mm changes the volume from 24 to 66 mm³.
+Verify cancellation, undo, redo and native document reopen.
+
 ## Accepted follow-up work
 
 These improvements are tracked separately from the four Ribbon entries.
 
+- Support reflection about an arbitrary line in the sketch plane. Validate
+  oblique dimensions, reference points and double reflection.
+- Add optional associative symmetry. Propagate source edits, prevent cycles
+  and test deletion, undo and reopen. Keep independent copies available.
 - Add a combined hole editor for center, diameter, cap and depth. Recheck
   wall clearance and thickness on rebuild. Test invalid edits and rollback.
 - Extend hole types to through holes, countersinks, counterbores and threads.
@@ -98,7 +121,7 @@ These improvements are tracked separately from the four Ribbon entries.
   rename, deletion, mixed changes and missing diff data. Preserve full
   verification for application, test, build and workflow changes.
 
-- Shared parameter selects are implemented in the hole, pattern and mirror
+- Shared parameter selects are implemented in the hole, pattern, mirror and dimension
   dialogs. Reuse them as more parameter dialogs are updated.
 - Add collision diagnostics to the assembly pattern preview. Distinguish
   overlapping bounding boxes from verified solid interference.

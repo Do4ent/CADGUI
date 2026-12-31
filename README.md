@@ -124,8 +124,8 @@ The original CI baseline was [`920fe95`, CI 41439426314](https://github.com/Do4e
 ### Workspace command coverage
 
 The [workspace audit](docs/WORKSPACE_COMMAND_PLAN.md#ribbon-audit-for-stage-9)
-lists the 17 former Ribbon demos. Sixteen now use working commands, including
-[blind holes, linear assembly patterns and sketch mirrors](docs/WORKSPACE_EXTENSIONS.md).
-Standalone sketch dimension remains disabled with guidance.
+lists the 17 former Ribbon demos. All 17 now use working commands, including
+[blind holes, linear assembly patterns, sketch mirrors and dimension editing](docs/WORKSPACE_EXTENSIONS.md).
+Choose Эскиз → Размер to change a saved dimensional constraint and preview the solved profile.
 The roadmap tracks acceptance of the documented prototype scope. General CAD
 feature coverage is assessed separately.

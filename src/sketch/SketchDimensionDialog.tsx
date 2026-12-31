@@ -74,7 +74,7 @@ export function SketchDimensionDialog({source, sourceState, busy, error, stale, 
       return {error: failure instanceof Error ? failure.message : String(failure)};
     }
   }, [build, changed, dimensionId, source.id, stale, value]);
-  const message = stale ? 'Эскиз изменился. Откройте редактирование размера снова.' : draft?.error || error;
+  const message = stale ? 'Эскиз изменился. Откройте редактирование размера снова.' : error;
   const icon = dimension?.unit === '°' ? 'angle' : 'length';
 
   return <Dialog open title="Размер эскиза" onCancel={onCancel} confirmDisabled={busy || stale || !draft?.outline}
@@ -86,9 +86,10 @@ export function SketchDimensionDialog({source, sourceState, busy, error, stale, 
           const next = dimensions.find(item => item.id === event.target.value);
           if (next) setDraftInput({id: next.id, text: String(next.value)});
         }}>
-        {dimensions.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        {dimensions.map(item => <option key={item.id} value={item.id}>{dimensions.some(other => other !== item && other.label === item.label)
+          ? `${item.label} · ${item.id}` : item.label}</option>)}
       </ParameterSelect>
-      <ParameterField label="Значение" icon={icon} value={text} unit={dimension?.unit} error={fieldError}
+      <ParameterField label="Значение" icon={icon} value={text} unit={dimension?.unit} error={fieldError || draft?.error}
         onChange={next => { if (dimensionId !== undefined) setDraftInput({id: dimensionId, text: next}); }} />
     </fieldset>
     {sourceOutline || draft?.outline
