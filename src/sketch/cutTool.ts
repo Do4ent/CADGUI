@@ -15,9 +15,13 @@ async function resolveCutPlacement(
   sketch: Sketch,
   inspectPlanarFaces: InspectPlanarFaces,
 ): Promise<{origin: Vec3; depth: number}> {
-  if (!feature.targetCap) return {origin: sketch.origin, depth: feature.depth};
+  const {targetCap} = feature;
+  if (!targetCap) {
+    if (feature.throughHole) throw Error('Сквозное отверстие требует опору на грань выдавливания.');
+    return {origin: sketch.origin, depth: feature.depth};
+  }
 
-  const resolved = await resolveExtrusionCapReference(state, exact, feature.targetCap, inspectPlanarFaces);
+  const resolved = await resolveExtrusionCapReference(state, exact, targetCap, inspectPlanarFaces);
   if (resolved.status === 'unresolved') {
     throw new Error(`Не удалось разрешить опорную грань вырезания «${feature.id}» (${resolved.reason})`);
   }
@@ -33,7 +37,14 @@ async function resolveCutPlacement(
     sketch.origin[2] + normal[2] * offset,
   ];
   // The cap normal points out of the solid. A supported cut extends inward.
-  const depth = -Math.sign(dot(normal, resolved.face.normal)) * feature.depth;
+  let length = feature.depth;
+  if (feature.throughHole) {
+    // Rebuild and history replay both use the current stock thickness.
+    const extrusion = state.extrusions.find(item => item.id === targetCap.featureId);
+    if (!extrusion) throw Error('Не найдено исходное выдавливание отверстия.');
+    length = Math.abs(extrusion.depth);
+  }
+  const depth = -Math.sign(dot(normal, resolved.face.normal)) * length;
   return {origin, depth};
 }
 

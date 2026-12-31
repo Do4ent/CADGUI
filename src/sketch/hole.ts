@@ -1,7 +1,7 @@
 import {featureInputs, orderedSketchBodyFeatures, terminalModifiers, updateDerivedFeatureOrder} from './cutGraph';
 import type {ExtrusionCapRole} from './extrusionCapReferences';
 import {resolveMirrors} from './mirrorGeometry';
-import {assertBlindHolePlacement, createCircleSketch, curvedProfile, holeRectangle, MIN_HOLE_DEPTH, sketchPointToWorld, solveSketch, validateSketchModelState} from './model';
+import {createCircleSketch, curvedProfile, holeRectangle, MIN_HOLE_DEPTH, resolveHolePlacementDepth, sketchPointToWorld, solveSketch, validateSketchModelState} from './model';
 import type {Sketch, SketchCut, SketchExtrusion, SketchModelState} from './types';
 
 export type HoleParams = {
@@ -11,6 +11,7 @@ export type HoleParams = {
   y: number;
   diameter: number;
   depth: number;
+  through?: boolean;
 };
 
 type HoleIds = {sketchId: string; cutId: string; bodyId: string};
@@ -36,7 +37,7 @@ function eligibleTargets(state: SketchModelState, onlyId?: string): SketchExtrus
   ]);
   return state.extrusions.filter(feature =>
     (onlyId === undefined || feature.id === onlyId) &&
-    !suppressed.has(feature.id) && !used.has(feature.bodyId) && Math.abs(feature.depth) > MIN_HOLE_DEPTH &&
+    !suppressed.has(feature.id) && !used.has(feature.bodyId) && Math.abs(feature.depth) >= MIN_HOLE_DEPTH &&
     holeRectangle(profiles.get(feature.sketchId)) !== undefined,
   );
 }
@@ -48,14 +49,16 @@ function holePlacement(source: SketchModelState, params: HoleParams) {
 }
 
 function holePlacementOnExtrusion(source: SketchModelState, extrusion: SketchExtrusion, params: HoleParams) {
-  const {role, x, y, diameter, depth} = params;
+  const {role, x, y, diameter} = params;
   if (role !== 'start-cap' && role !== 'end-cap') throw Error('Выберите грань выдавливания.');
   const radius = Number.isFinite(diameter) ? diameter / 2 : NaN;
   const sketch = source.sketches.find(item => item.id === extrusion.sketchId)!;
-  assertBlindHolePlacement(holeRectangle(sketch), sketch.origin, extrusion.depth, x, y, radius, depth);
+  const depth = resolveHolePlacementDepth(
+    holeRectangle(sketch), sketch.origin, extrusion.depth, x, y, radius, params.depth, params.through === true,
+  );
   const originZ = sketch.origin[2];
   const origin = sketchPointToWorld('XY', [x, y, originZ + (role === 'end-cap' ? extrusion.depth : 0)], [0, 0]);
-  return {radius, origin};
+  return {radius, origin, depth};
 }
 
 export function validateHole(state: SketchModelState, params: HoleParams): string {
@@ -69,12 +72,12 @@ export function validateHole(state: SketchModelState, params: HoleParams): strin
 
 export function createHole(state: SketchModelState, params: HoleParams, ids: HoleIds): SketchModelState {
   const source = validateSketchModelState(state);
-  const {extrusion, radius, origin} = holePlacement(source, params);
-  const {featureId, role, depth} = params;
+  const {extrusion, radius, origin, depth} = holePlacement(source, params);
+  const {featureId, role, through} = params;
   const profile = {...createCircleSketch(ids.sketchId, radius), origin};
   const cut: SketchCut = {
     id: ids.cutId, sketchId: profile.id, bodyId: ids.bodyId, targetBodyId: extrusion.bodyId,
-    depth, targetCap: {featureId, role}, blindHole: true,
+    depth, targetCap: {featureId, role}, ...(through === true ? {throughHole: true} : {blindHole: true}),
   };
   return validateSketchModelState(updateDerivedFeatureOrder({
     ...source, sketches: [...source.sketches, profile], cuts: [...(source.cuts ?? []), cut],
@@ -83,7 +86,7 @@ export function createHole(state: SketchModelState, params: HoleParams, ids: Hol
 
 function editableHole(state: SketchModelState, cutId: string) {
   const cut = state.cuts?.find(item => item.id === cutId);
-  if (!cut?.blindHole || !cut.targetCap) throw Error('Выберите глухое отверстие.');
+  if (!(cut?.blindHole || cut?.throughHole) || !cut.targetCap) throw Error('Выберите глухое отверстие или сквозное отверстие.');
   const targetCap = cut.targetCap;
   if (state.suppressedFeatures?.some(item => item.featureId === cutId || item.featureId === targetCap.featureId)) {
     throw Error('Сначала возобновите подавленную операцию отверстия.');
@@ -93,15 +96,18 @@ function editableHole(state: SketchModelState, cutId: string) {
   const geometry = sketch?.geometry;
   const circle = sketch && curvedProfile(sketch);
   if (!extrusion || !sketch || geometry?.kind !== 'circle' || circle?.kind !== 'circle') {
-    throw Error('Не найдены опоры глухого отверстия.');
+    throw Error('Не найдены опоры отверстия.');
   }
   return {cut, targetCap, extrusion, sketch, geometry, circle};
 }
 
 export function holeParameters(state: SketchModelState, cutId: string): HoleParams {
-  const {cut, targetCap, sketch, circle} = editableHole(state, cutId);
+  const {cut, targetCap, extrusion, sketch, circle} = editableHole(state, cutId);
   const [x, y] = sketchPointToWorld(sketch.plane, sketch.origin, circle.center);
-  return {...targetCap, x, y, diameter: circle.radius * 2, depth: cut.depth};
+  return {
+    ...targetCap, x, y, diameter: circle.radius * 2,
+    ...(cut.throughHole ? {depth: Math.abs(extrusion.depth), through: true} : {depth: cut.depth}),
+  };
 }
 
 export function editHole(state: SketchModelState, cutId: string, params: HoleParams): SketchModelState {
@@ -110,7 +116,7 @@ export function editHole(state: SketchModelState, cutId: string, params: HolePar
   if (params.featureId !== targetCap.featureId) throw Error('Нельзя изменить исходное выдавливание отверстия.');
   if (sketch.mirrorLink) throw Error('Сначала разорвите зеркальную связь.');
 
-  const {radius, origin} = holePlacementOnExtrusion(source, extrusion, params);
+  const {radius, origin, depth} = holePlacementOnExtrusion(source, extrusion, params);
   const [centerX, centerY] = circle.center;
   const ratio = radius / circle.radius;
   const profile: Sketch = {
@@ -141,9 +147,12 @@ export function editHole(state: SketchModelState, cutId: string, params: HolePar
   }
 
   const sketches = source.sketches.map(item => item.id === sketch.id ? solved : item);
-  const cuts = source.cuts!.map(item => item.id === cut.id ? {
-    ...cut, depth: params.depth, targetCap: {...targetCap, role: params.role},
-  } : item);
+  const {blindHole, throughHole, ...baseCut} = cut;
+  const editedCut: SketchCut = {
+    ...baseCut, depth, targetCap: {...targetCap, role: params.role},
+    ...(params.through === true ? {throughHole: true} : {blindHole: true}),
+  };
+  const cuts = source.cuts!.map(item => item.id === cut.id ? editedCut : item);
   return validateSketchModelState({...source, sketches: resolveMirrors(sketches, solve), cuts});
 }
 
