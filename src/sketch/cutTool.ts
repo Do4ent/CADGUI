@@ -55,5 +55,6 @@ export async function sketchCutTool(
   const sketch = state.sketches.find(s => s.id === feature.sketchId);
   if (!sketch) throw Error('Эскиз вырезания отсутствует.');
   const placement = await resolveCutPlacement(state, exact, feature, sketch, inspect);
-  return {op: 'cut-region', region: sketchRegion(state, sketch.id), plane: sketch.plane, ...placement};
+  return {op: 'cut-region', region: sketchRegion(state, sketch.id), plane: sketch.plane, ...placement,
+    ...(feature.countersink ? {countersink: feature.countersink} : {})};
 }

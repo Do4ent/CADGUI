@@ -56,7 +56,7 @@ Track these four follow-ups separately from the original Ribbon entries.
 | Step | Scope | Status |
 | --- | --- | --- |
 | 1 | Through holes with a live section and thickness-driven depth | Implemented |
-| 2 | Countersinks | Planned |
+| 2 | Countersinks for blind and through holes | Implemented |
 | 3 | Counterbores | Planned |
 | 4 | Threads with a distinction between annotations and modeled geometry | Planned |
 
@@ -76,6 +76,25 @@ with a positive depth below the current thickness. The generic depth
 editor is unavailable for through holes. Arbitrary planar faces and
 multiple holes on an already cut body remain outside this scope.
 
+### Countersinks
+
+Choose Зенковка when creating or editing a blind or through hole. Set
+the entry diameter and the full included angle in degrees. The default
+entry is 4 mm at 90°. The selected cap defines the entry side. The two
+concentric circles and the schematic section update with the parameters.
+
+For bore diameter d, entry diameter D and angle A, the tapered portion
+has axial length (D − d) / (2 tan(A / 2)). The total hole depth includes
+this portion. The entire entry must fit inside the support. The angle
+must lie strictly between 0° and 180°. The radial step, tapered length
+and remaining cylindrical length must each be at least 0.00001 mm.
+
+OCCT revolves a single closed profile to produce the cutter for both
+the Boolean operation and topology replay. Schema 57 stores the entry
+diameter and angle on the marked cut. Choose Изменить отверстие in
+history and clear Зенковка to restore the plain bore. Saving then uses
+the earliest schema that supports the remaining features.
+
 ## Checks
 
 - Run `node src/sketch/hole.test.cjs` with the OCCT WASM backend.
@@ -88,6 +107,9 @@ multiple holes on an already cut body remain outside this scope.
   increase stock thickness to 7 mm and verify 560 − 7π mm³. Undo, redo,
   reopen and change to a 2 mm blind hole. Check the 5 mm remaining floor
   and volume of 560 − 2π mm³.
+- On the 4 mm plate with a 2 mm through bore, a 4 mm entry at 90°
+  creates a 1 mm taper. Verify 320 − 16π/3 mm³, undo, redo, reopen
+  and edit the entry to 5 mm at 120°.
 
 ## Linear assembly pattern
 

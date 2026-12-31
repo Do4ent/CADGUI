@@ -20,6 +20,8 @@ export type PlanarFaceInspection={
  /** Indexed by native BREP edge ordinal. Adjacent face ordinals can include nonplanar faces. */
  edgeFaces?:number[][];
 };
+/** Entry diameter in mm and included cone angle in degrees. */
+export type Countersink={diameter:number;angle:number};
 export type KernelRequest=
  |{op:'tube-route';parameters:PlanarTubeRoute}
  |{op:'tube';parameters:TubeParameters}
@@ -31,7 +33,7 @@ export type KernelRequest=
  |{op:'sheet-metal';parameters:SheetParameters}
  |{op:'export-reducer-surface';parameters:Extract<TubeParameters,{kind:'reducer'}>}
  |{op:'revolve-region';region:SketchRegion;plane:SketchPlane;origin:Vec3;axis:'u'|'v';offset:number;angle:number}
- |{op:'cut-region';target:string;region:SketchRegion;plane:SketchPlane;origin:Vec3;depth:number}
+ |{op:'cut-region';target:string;region:SketchRegion;plane:SketchPlane;origin:Vec3;depth:number;countersink?:Countersink}
  |{op:'extrude-region';region:SketchRegion;plane:SketchPlane;origin:Vec3;depth:number}
  |{op:'extrude-mixed';edges:SketchMixedEdge[];plane:SketchPlane;origin:Vec3;depth:number}
  |{op:'extrude-curve';profile:SketchCurveProfile;plane:SketchPlane;origin:Vec3;depth:number}

@@ -262,6 +262,55 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
    return backend.inspectBooleanTopology({op:'boolean-topology',operation,a:a.brep,b:b.brep,result:result.brep});
   }finally{equal(kernel.shapeCount,count);}
  }
+ {
+  const stock=request({op:'box',size:[20,20,12],origin:[10,-15,4]});
+  const region={outer:{kind:'circle',center:[2,-3],radius:2},holes:[]};
+  const countersink={diameter:8,angle:100};
+  const coneHeight=2/Math.tan(50*Math.PI/180);
+  const blindVolume=Math.PI*(coneHeight*(16+8+4)/3 + (8-coneHeight)*4);
+  for(const sign of [-1,1]){
+   const origin=[18,-2,sign===1?4:16];
+   const operand={op:'cut-region',region,plane:'XY',origin,depth:sign*8,countersink};
+   const result=request({...operand,target:stock.brep});
+   near(result.volume,stock.volume-blindVolume);
+   equal(result.topology.solids,1);
+   const count=kernel.shapeCount;
+   try{
+    const history=backend.inspectBooleanTopology({
+     op:'boolean-topology',operation:'cut',a:stock.brep,b:operand,result:result.brep,
+    });
+    const floor=history.cutToolPlanes.find(face=>face.faceIndex===history.cutEndFace);
+    ok(floor);
+    floor.origin.forEach((value,i)=>near(value,[20,-5,origin[2]+operand.depth][i]));
+    equal(floor.normal,[0,0,sign]);
+    ok(history.entries.some(entry=>entry.operand==='b'&&entry.kind==='face'&&
+     entry.index===floor.faceIndex&&entry.targets.length===1));
+   }finally{equal(kernel.shapeCount,count);}
+   const mark=kernel.checkpoint();
+   try{
+    const shape=kernel.fromBREP(result.brep);
+    const kinds=kernel.getSubShapes(shape,'face').map(face=>kernel.surfaceType(face));
+    ok(kinds.includes('cone')&&kinds.includes('cylinder'));
+   }finally{kernel.releaseSince(mark);}
+  }
+  const input={op:'cut-region',target:stock.brep,region,plane:'XY',origin:[18,-2,4],depth:8,countersink};
+  for(const patch of [
+   {plane:'XZ'},
+   {region:{...region,holes:[{kind:'circle',center:[2,-3],radius:1}]}},
+   {countersink:null},
+   {countersink:{diameter:4,angle:90}},
+   {countersink:{diameter:4.000001,angle:90}},
+   {countersink:{diameter:8,angle:180}},
+   {countersink:{diameter:8,angle:179.99999}},
+   {countersink:{diameter:8,angle:0}},
+   {countersink:{diameter:Infinity,angle:90}},
+   {countersink:{diameter:8,angle:NaN}},
+   {depth:coneHeight},
+   {depth:coneHeight+1e-6},
+   {depth:-1},
+  ])reject({...input,...patch});
+  console.log('PASS OCCT countersink volume, analytic faces, signed floor replay and validation');
+ }
  function checkedBooleanEntries(operation,a,b,result){
   const inspection=booleanTopology(operation,a,b,result);
   equal(inspection.kind,'boolean-topology');

@@ -7,6 +7,7 @@ import {tubeMetrics,validateTube} from './tubeParameters';
 import {planarTubeSweep,tubeSweep} from './tubeSweep';
 import {reducerSurface,tubeLoft} from './tubeLoft';
 import {booleanTopology} from './booleanTopology';
+import {validateCountersink} from './countersink';
 import type {BooleanTopologyInspection, BooleanTopologyRequest} from './types';
 import {revolutionAxis} from '../sketch/revolution';
 import {validateSketchRegion,boundarySignedArea} from '../sketch/region';
@@ -286,6 +287,32 @@ export class ExactKernelBackend{
   return this.kernel.extrude(face, normal[0] * depth, normal[1] * depth, normal[2] * depth);
  }
 
+ private cutRegionTool(request: Omit<Extract<KernelRequest, {op: 'cut-region'}>, 'target'>): ShapeHandle {
+  const sink = request.countersink;
+  if (sink === undefined) return this.extrudeRegion(request);
+
+  const {outer, holes} = validateSketchRegion(request.region);
+  if (request.plane !== 'XY' || outer.kind !== 'circle' || holes.length) {
+   throw Error('Зенковка требует одного круглого контура в плоскости XY');
+  }
+  const depth = number(request.depth);
+  const height = validateCountersink(outer.radius * 2, sink, Math.abs(depth));
+  const diameter = number(sink.diameter, true);
+
+  const k = this.kernel;
+  const [x, y, z] = sketchPointToWorld(request.plane, vector(request.origin), outer.center);
+  const profile = [
+   {x, y, z},
+   {x: x + diameter / 2, y, z},
+   {x: x + outer.radius, y, z: z + Math.sign(depth) * height},
+   {x: x + outer.radius, y, z: z + depth},
+   {x, y, z: z + depth},
+  ];
+  const edges = profile.map((point, index) => k.makeLineEdge(point, profile[(index + 1) % profile.length]));
+  const face = k.makeFace(k.makeWire(edges));
+  return k.revolve(face, {point: {x, y, z}, direction: {x: 0, y: 0, z: 1}}, 2 * Math.PI);
+ }
+
  /** Replay on demand, without meshing or writing to the document. Ordinals
   * belong to this replay only. Never return them for a different snapshot. */
  inspectBooleanTopology(request: BooleanTopologyRequest): BooleanTopologyInspection {
@@ -299,7 +326,7 @@ export class ExactKernelBackend{
     b = this.read(operand);
    } else {
     if (request.operation !== 'cut' || operand?.op !== 'cut-region') throw Error('Некорректные операнды');
-    b = this.extrudeRegion(operand);
+    b = this.cutRegionTool(operand);
    }
    if (!k.isValid(a) || !k.isValid(b) || !this.solidOnly(a) || !this.solidOnly(b)) {
     throw Error('Некорректные операнды');
@@ -361,15 +388,15 @@ export class ExactKernelBackend{
      shape = k.revolve(face, {point, direction: {x, y, z}}, axis.radians);
      break;
     }
-    case 'cut-region':
-    case 'extrude-region':{
-     const tool = this.extrudeRegion(request);
-     if(request.op==='cut-region'){
-      const target=this.read(request.target);if(!k.isValid(target)||!this.solidOnly(target))throw Error('Нужно корректное исходное объёмное тело');
-      const common=k.common(target,tool),kind=k.getShapeType(common),hasSolid=kind==='solid'||((kind==='compound'||kind==='compsolid')&&k.subShapeCount(common,'solid')>0);
-      if(!hasSolid||!(k.getVolume(common)>0))throw Error('Профиль вырезания не удаляет материал исходного тела');
-      shape=k.cut(target,tool);if(k.isNull(shape)||!k.isValid(shape)||!this.solidOnly(shape)||!(k.getVolume(shape)>0))throw Error('Вырезание полностью удаляет тело или создаёт некорректный результат');
-     }else shape=tool;
+    case 'extrude-region':
+     shape = this.extrudeRegion(request);
+     break;
+    case 'cut-region': {
+     const tool = this.cutRegionTool(request);
+     const target=this.read(request.target);if(!k.isValid(target)||!this.solidOnly(target))throw Error('Нужно корректное исходное объёмное тело');
+     const common=k.common(target,tool),kind=k.getShapeType(common),hasSolid=kind==='solid'||((kind==='compound'||kind==='compsolid')&&k.subShapeCount(common,'solid')>0);
+     if(!hasSolid||!(k.getVolume(common)>0))throw Error('Профиль вырезания не удаляет материал исходного тела');
+     shape=k.cut(target,tool);if(k.isNull(shape)||!k.isValid(shape)||!this.solidOnly(shape)||!(k.getVolume(shape)>0))throw Error('Вырезание полностью удаляет тело или создаёт некорректный результат');
      break;
     }
     case 'extrude-mixed':{

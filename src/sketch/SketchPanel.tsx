@@ -693,7 +693,7 @@ export function SketchPanel({
     });
   };
   const editCut = (existing?: SketchCut) => {
-    if (!sketch || existing?.throughHole) return;
+    if (!sketch || existing?.throughHole || existing?.countersink) return;
     generation.current++;
     setRaw({ cutDepth: String(existing?.depth ?? 20) });
     setError("");
@@ -1780,7 +1780,7 @@ export function SketchPanel({
           !sketch?.closed || exactModel.bodies.length === 0,
         )}
         {(cut?.blindHole || cut?.throughHole) && button("Изменить отверстие", () => startHole(cut), !editableHole || !!session, "circle")}
-        {!cut?.throughHole && button("Изменить вырезание", () => cut && editCut(cut), !cut)}
+        {!cut?.throughHole && !cut?.countersink && button("Изменить вырезание", () => cut && editCut(cut), !cut)}
         {button("Удалить вырезание и зависимые тела", removeCut, !cut)}
         {button("Удалить эскиз и тела", remove, !sketch || !!mirrorLink?.ownerId)}
       </div>
