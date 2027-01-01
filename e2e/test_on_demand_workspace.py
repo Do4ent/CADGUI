@@ -1,6 +1,8 @@
 """Drawing and flat-pattern chunks are requested by their own actions."""
 import re
+from datetime import datetime, timedelta, timezone
 
+import pytest
 from playwright.sync_api import expect
 
 from test_drawing import sheet
@@ -12,6 +14,76 @@ from test_workspace_ribbon import context_ribbon, ribbon_action
 
 DRAWING_CHUNK = re.compile(r'/DrawingWorkspace(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$')
 SHEET_DXF_CHUNK = re.compile(r'/sheetDxf(?:-[\w-]+\.js|\.ts)(?:\?.*)?$')
+
+
+@pytest.mark.parametrize('intent', ['hover', 'focus'])
+def test_drawing_navigation_preloads_after_sustained_intent(page, intent):
+    drawing_requests = []
+    dxf_requests = []
+    page.route(DRAWING_CHUNK, lambda route: drawing_requests.append(route))
+    page.route(SHEET_DXF_CHUNK, lambda route: dxf_requests.append(route))
+    reload_editor(page)
+
+    navigation = page.get_by_role('navigation', name='Рабочие среды')
+    drawing = navigation.get_by_role('button', name='Чертёж', exact=True)
+    page.keyboard.press('Alt+2')
+    assembly = navigation.get_by_role('button', name='Сборка', exact=True)
+    expect(assembly).to_have_class('active')
+    model_view = page.locator('.multi-view-tools')
+    drawing_loading = page.get_by_role('status').filter(has_text='Загрузка чертежа')
+    expect(model_view).to_be_visible()
+    assert not drawing_requests
+    assert not dxf_requests
+
+    clock_start = datetime.now(timezone.utc)
+    page.clock.install(time=clock_start)
+    page.clock.pause_at(clock_start + timedelta(seconds=1))
+    # Dispatch enter and leave in the same browser task so a short pass is deterministic.
+    drawing.evaluate("""(button, intent) => {
+      if (intent === 'focus') {
+        button.focus();
+        button.blur();
+      } else {
+        const options = { bubbles: true, pointerType: 'mouse', relatedTarget: document.body };
+        button.dispatchEvent(new PointerEvent('pointerover', options));
+        button.dispatchEvent(new MouseEvent('mouseover', options));
+        button.dispatchEvent(new PointerEvent('pointerout', options));
+        button.dispatchEvent(new MouseEvent('mouseout', options));
+      }
+    }""", intent)
+    page.clock.run_for(200)
+    assert not drawing_requests
+
+    if intent == 'hover':
+        drawing.hover()
+    else:
+        navigation.get_by_role('button', name='Эскиз', exact=True).focus()
+        page.keyboard.press('Tab')
+        expect(drawing).to_be_focused()
+    page.clock.run_for(149)
+    assert not drawing_requests
+    with page.expect_request(DRAWING_CHUNK):
+        page.clock.run_for(1)
+
+    expect(assembly).to_have_class('active')
+    expect(model_view).to_be_visible()
+    expect(sheet(page)).to_have_count(0)
+    expect(drawing_loading).to_have_count(0)
+    assert not dxf_requests
+
+    with page.expect_response(DRAWING_CHUNK):
+        drawing_requests[0].continue_()
+    expect(sheet(page)).to_have_count(0)
+    expect(assembly).to_have_class('active')
+
+    page.clock.resume()
+    if intent == 'hover':
+        drawing.click()
+    else:
+        page.keyboard.press('Enter')
+    expect(sheet(page)).to_be_visible()
+    assert len(drawing_requests) == 1
+    assert not dxf_requests
 
 
 def test_drawing_chunk_preserves_queued_sheet_request(page, browser):
