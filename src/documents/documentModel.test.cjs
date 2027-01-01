@@ -191,6 +191,30 @@ for (const through of [false, true]) {
 }
 assert.equal(validateDocument({...capCutDocument, schemaVersion: 58}).schemaVersion, 47);
 console.log('PASS schema58 counterbore persistence, strict validation and removal');
+for (const through of [false,true]) {
+  const thread={size:'M6',depth:3,hand:through?'left':'right'};
+  const params={...throughParams,through,x:8,y:8,diameter:5,thread,counterbore:{diameter:8,depth:1}};
+  const sketchModel=editHole(blindModel,capCut.id,params);
+  const threadDoc={...throughDoc,schemaVersion:59,sketchModel};
+  for (const schemaVersion of [1,47,53,56,57,58]) {
+    assert.throws(()=>validateDocument({...threadDoc,schemaVersion}),/схему 59/);
+  }
+  const saved=parseDocument(serializeDocument(threadDoc));
+  assert.equal(saved.schemaVersion,59);
+  const [cut]=saved.sketchModel.cuts;
+  assert.deepEqual(plain(cut.thread),thread);
+  const withCut=candidate=>({...threadDoc,sketchModel:{...sketchModel,cuts:[candidate]}});
+  for (const invalid of [undefined,null,false,[],{}, {...thread,size:'M7'}, {...thread,hand:'LH'},
+    {...thread,depth:'3'}, {...thread,depth:cut.depth}, {...thread,modeled:true}]) {
+    assert.throws(()=>validateDocument(withCut({...cut,thread:invalid})));
+  }
+  const {throughHole,blindHole,counterbore,...unmarked}=cut;
+  assert.throws(()=>validateDocument(withCut(unmarked)));
+  const {thread:removed,...withoutThread}=params;
+  const cleared=editHole(saved.sketchModel,cut.id,withoutThread);
+  assert.equal(validateDocument({...threadDoc,sketchModel:cleared}).schemaVersion,58);
+}
+console.log('PASS schema59 metric thread annotation validation, persistence and removal');
 
 const savedBlindDoc = parseDocument(serializeDocument(blindDoc));
 assert.equal(savedBlindDoc.schemaVersion,53);

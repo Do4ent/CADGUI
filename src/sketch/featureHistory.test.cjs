@@ -41,3 +41,7 @@ delete through.throughHole;
 through.blindHole = true;
 assert.deepEqual(buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first'),
   {...node('cut:first'),label:'Отверстие с цековкой'});
+
+through.thread = {size:'M6',hand:'left',depth:3};
+const tapped = buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first');
+assert.match(tapped.label,/Отверстие с цековкой · M6×1 LH/);
