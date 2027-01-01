@@ -489,8 +489,16 @@ def test_through_hole_thread_validation_reopen_and_removal(page, tmp_path):
     confirm = dialog.get_by_role('button', name='ОК', exact=True)
     thread_depth.fill('5')
     expect(confirm).to_be_disabled()
+    marker = dialog.locator('[data-hole-thread-extent]')
+    expect(marker).to_have_count(0)
+    expect(dialog.locator('[data-hole-preview] circle')).to_have_count(0)
     thread_depth.fill('3')
     expect(confirm).to_be_enabled()
+    expect(marker).to_be_visible()
+    expect(dialog.locator('[data-hole-section]')).to_contain_text('M6×1 LH')
+    # The marker spans the nominal diameter, not the smaller tap drill.
+    span = marker.evaluate('el => el.getBBox().width / el.parentElement.querySelector("path").getBBox().width')
+    assert span == pytest.approx(6 / 10)
     confirm.click()
     expect(dialog).to_be_hidden(timeout=120000)
 
