@@ -116,8 +116,9 @@ function HoleSection({target, role, hole}: {
       : hole.counterbore?.depth ?? 0;
     const recessEnd = top + recessDepth / target.thickness * (bottom - top);
     if (hole.thread) {
+      const nominalRadius = Number(hole.thread.size.slice(1)) / 2;
       const threadEnd = recessEnd + hole.thread.depth / target.thickness * (bottom - top);
-      threadExtent = `M${boreLeft - 3},${recessEnd} V${threadEnd} H${boreLeft} M${boreRight + 3},${recessEnd} V${threadEnd} H${boreRight}`;
+      threadExtent = `M${scaleX(hole.x - nominalRadius)},${recessEnd} V${threadEnd} H${boreLeft} M${scaleX(hole.x + nominalRadius)},${recessEnd} V${threadEnd} H${boreRight}`;
     }
     const leftWall = hole.counterbore
       ? `V${recessEnd} H${boreLeft} V${boreEnd}`
@@ -229,14 +230,7 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
     counterbore?.diameter === initial.counterbore?.diameter && counterbore?.depth === initial.counterbore?.depth &&
     thread?.size === initial.thread?.size && thread?.depth === initial.thread?.depth && thread?.hand === initial.thread?.hand;
   const canConfirm = !busy && !validationError && !invalidDimensions && !unchanged;
-  const [xError, yError, diameterError] = dimensionErrors;
-  const previewHole = xError || yError || diameterError ? undefined : {
-    ...params,
-    countersink: !sinkDiameterError && !sinkAngleError && countersink && countersink.diameter > params.diameter
-      ? countersink : undefined,
-    counterbore: !counterboreDiameterError && counterbore && counterbore.diameter > params.diameter
-      ? counterbore : undefined,
-  };
+  const previewHole = invalidDimensions || validationError ? undefined : params;
 
   return <Dialog open title={initial ? 'Изменить отверстие' : 'Отверстие'} onCancel={onCancel} confirmDisabled={!canConfirm}
     onConfirm={() => { if (canConfirm) onConfirm(params); }}>
@@ -275,9 +269,10 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
         Резьба
       </label>
       {hasThread && <>
+        <small>Резьба показана условно. В модели строится отверстие под метчик без витков.</small>
         <ParameterSelect label="Размер резьбы" icon="length" value={threadSize}
           onChange={event => setThreadSize(event.target.value)}>
-          {metricThreads.map(({size}) => <option key={size} value={size}>{size}</option>)}
+          {metricThreads.map(({size, pitch}) => <option key={size} value={size}>{size}×{pitch}</option>)}
         </ParameterSelect>
         <ParameterField label="Глубина резьбы (мм)" icon="thickness" value={threadDepth}
           onChange={setThreadDepth} error={threadDepthError}
@@ -314,7 +309,7 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
     </fieldset>
     {target && <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8}}>
       {!!target.outline?.length && <HolePreview outline={target.outline} hole={previewHole} />}
-      <HoleSection target={target} role={role} hole={invalidDimensions || validationError ? undefined : params} />
+      <HoleSection target={target} role={role} hole={previewHole} />
     </div>}
     {validationError && <div className="bc-parameter-error" role="alert">{validationError}</div>}
     {error && error !== validationError && <div className="bc-parameter-error" role="alert">{error}</div>}
