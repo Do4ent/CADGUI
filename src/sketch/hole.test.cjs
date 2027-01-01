@@ -49,6 +49,7 @@ async function main() {
   const {createHole, editHole, holeCenter, holeParameters, holeTargets, validateHole, validateHoleEdit} = load('hole.ts');
   const {mirrorSketch} = load('mirror.ts');
   const {rebuildSketchBodies} = load('rebuild.ts');
+  const {threadLabel} = load('thread.ts');
 
   const plate = {...createRectangleSketch('plate-profile', 10, 8), origin: [-5, -4, 3]};
   const extrusion = {id: 'plate', sketchId: plate.id, bodyId: 'plate-body', depth: 10};
@@ -288,11 +289,66 @@ async function main() {
     await assert.rejects(rebuildSketchBodies(tooThin, createExactModelState(), unexpectedKernelCall), /меньше глубины/);
   }
 
+  const thread = {size: 'M6', depth: 3, hand: 'left'};
+  const threadedParams = {...params, x: 0, y: 0, diameter: 5, depth: 4, thread};
+  assert.equal(threadLabel(thread), 'M6×1 LH · 3 мм');
+  assert.equal(threadLabel({...thread, hand: 'right'}), 'M6×1 · 3 мм');
+  const threadCases = [
+    threadedParams,
+    {...threadedParams, through: true, depth: NaN},
+    {...threadedParams, counterbore: {diameter: 7, depth: 1}},
+    {...threadedParams, through: true, depth: NaN, countersink: {diameter: 7, angle: 90}},
+  ];
+  for (const threaded of threadCases) {
+    assert.equal(validateHole(source, threaded), '');
+    const model = createHole(source, threaded, ids);
+    const reloaded = validateSketchModelState(JSON.parse(JSON.stringify(model)));
+    assert.deepEqual({...reloaded.cuts[0].thread}, thread);
+    const retrieved = holeParameters(reloaded, ids.cutId);
+    assert.deepEqual({...retrieved.thread}, thread);
+    const changed = editHole(reloaded, ids.cutId, {...retrieved, thread: {...thread, hand: 'right', depth: 1}});
+    assert.deepEqual({...changed.cuts[0].thread}, {...thread, hand: 'right', depth: 1});
+    assert.equal(JSON.stringify(changed.sketches), JSON.stringify(reloaded.sketches));
+    const {thread: removed, ...unthreaded} = retrieved;
+    assert.equal(Object.hasOwn(editHole(changed, ids.cutId, unthreaded).cuts[0], 'thread'), false);
+  }
+  const threaded = createHole(source, threadCases[2], ids);
+  const threadedCut = threaded.cuts[0];
+  const {blindHole: threadedMarker, ...unmarkedThreadedCut} = threadedCut;
+  assert.throws(() => validateSketchModelState({...threaded, cuts: [unmarkedThreadedCut]}), /резьба требует/);
+  for (const invalidThread of [
+    null, [], {}, {...thread, pitch: 1}, {...thread, size: 'M7'}, {...thread, hand: 'other'},
+    {...thread, depth: 0}, {...thread, depth: -1}, {...thread, depth: Infinity}, {...thread, depth: 3.01},
+  ]) {
+    const invalid = {...threadCases[2], thread: invalidThread};
+    assert.notEqual(validateHole(source, invalid), '');
+    assert.throws(() => editHole(threaded, ids.cutId, invalid));
+    assert.throws(() => validateSketchModelState({...threaded, cuts: [{...threadedCut, thread: invalidThread}]}));
+  }
+  assert.throws(() => createHole(source, {...threadedParams, x: 2}, ids), /Наружный диаметр резьбы/);
+  assert.throws(() => createHole(source, {...threadedParams, diameter: 5.01}, ids), /Диаметр отверстия для резьбы/);
+  assert.throws(() => editDimension(threaded, ids.sketchId, 'radius', 2.45), /Диаметр отверстия для резьбы/);
+  const threadedThrough = createHole(source, threadCases[3], ids);
+  await assert.rejects(rebuildSketchBodies(
+    {...threadedThrough, extrusions: [{...extrusion, depth: -3.5}]},
+    createExactModelState(), unexpectedKernelCall,
+  ), /Глубина резьбы/);
+
   const kernel = await occt.OcctKernel.init();
   try {
     const backend = new ExactKernelBackend(kernel);
     const run = async request => backend.execute(request);
     const inspect = async brep => backend.inspectPlanarFaces(brep);
+    for (const {thread: annotation, ...geometry} of threadCases) {
+      const volumes = [];
+      for (const hole of [geometry, {...geometry, thread: annotation}]) {
+        const model = createHole(source, hole, ids);
+        const result = await rebuildSketchBodies(model, createExactModelState(), run, inspect);
+        const output = result.bodies.find(body => body.id === ids.bodyId);
+        volumes.push((await run({op: 'inspect', brep: output.brep})).volume);
+      }
+      assert.equal(volumes[0], volumes[1]);
+    }
     for (const [model, depth] of [[sunk, 2], [sunkThrough, 10]]) {
       const bodies = await rebuildSketchBodies(model, createExactModelState(), run, inspect);
       const output = bodies.bodies.find(body => body.id === ids.bodyId);

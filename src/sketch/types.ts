@@ -1,5 +1,6 @@
 import type {Counterbore, Countersink} from '../kernel/types';
 import type {ExtrusionCapReference} from './extrusionCapReferences';
+import type {HoleThread} from './thread';
 
 export type SketchPlane='XY'|'XZ'|'YZ';
 export type SketchPoint={id:string;x:number;y:number};
@@ -25,7 +26,7 @@ export type MirrorLink = {
  * Fixed points and geometry remain in plane coordinates. */
 export type Sketch={mirrorLink?:MirrorLink;constraintAngle?:number;id:string;name:string;plane:SketchPlane;origin:[number,number,number];points:SketchPoint[];closed:boolean;constraints:SketchConstraint[];geometry?:SketchGeometry;holes?:string[]};
 export type SketchExtrusion={id:string;sketchId:string;bodyId:string;depth:number};
-export type SketchCut={id:string;sketchId:string;bodyId:string;targetBodyId:string;depth:number;targetCap?:ExtrusionCapReference;blindHole?:true;throughHole?:true;countersink?:Countersink;counterbore?:Counterbore};
+export type SketchCut={id:string;sketchId:string;bodyId:string;targetBodyId:string;depth:number;targetCap?:ExtrusionCapReference;blindHole?:true;throughHole?:true;countersink?:Countersink;counterbore?:Counterbore;thread?:HoleThread};
 export type SketchRevolution={id:string;sketchId:string;bodyId:string;axis:'u'|'v';offset:number;angle:number};
 export type SketchFusion={id:string;bodyId:string;aBodyId:string;bBodyId:string};
 export type BodyBooleanFeature={id:string;bodyId:string;aBodyId:string;bBodyId:string;operation:'common'|'cut'};

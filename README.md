@@ -125,7 +125,7 @@ The original CI baseline was [`920fe95`, CI 41439426314](https://github.com/Do4e
 
 The [workspace audit](docs/WORKSPACE_COMMAND_PLAN.md#ribbon-audit-for-stage-9)
 lists the 17 former Ribbon demos. All 17 now use working commands, including
-[blind and through holes with optional countersinks or counterbores, linear assembly patterns, sketch mirrors and dimension editing](docs/WORKSPACE_EXTENSIONS.md).
+[blind and through holes with optional countersinks, counterbores and metric thread annotations, linear assembly patterns, sketch mirrors and dimension editing](docs/WORKSPACE_EXTENSIONS.md).
 Choose Эскиз → Размер to change a saved dimensional constraint and preview the solved profile.
 The roadmap tracks acceptance of the documented prototype scope. General CAD
 feature coverage is assessed separately.

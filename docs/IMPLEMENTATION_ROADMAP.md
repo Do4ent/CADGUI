@@ -68,7 +68,8 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - Schema 37 stores editable single-bend sheet parameters. [FreeCAD reference measurements](../tests/sheet-metal/README.md) cover four angles, ANSI K calibration, flat length and DXF bend placement. The kernel also builds an equal-angle two-bend Z-profile and exports its rectangular blank with two bend marks. The Z-profile dialog previews both marks and supports edits. FreeCAD verified the 90° Z-profile blank, both bend centers and formed volume. General unfolding remains open.
 - [Drawing review](reuse/DRAWING_REVIEW.md) refreshes local assembly views across sheets in one edit, lists unresolved references and checks DXF omissions and degradation in both output modes.
 - [Mechanism preview](reuse/MECHANISMS.md) supports bounded drag, numeric and keyboard input, two-drive closure with world pose checks, and one-step undo using existing mate records.
-- Schema 58 stores [counterbores](WORKSPACE_EXTENSIONS.md#counterbores) with an entry diameter and depth on both hole types. Hole extensions are at 3/4.
+- Schema 59 stores [metric thread annotations](WORKSPACE_EXTENSIONS.md#metric-thread-annotations) on blind and through holes. Hole extensions are at 4/4 for the documented scope. The solid uses the tap drill diameter. Modeled helices remain separate work.
+- Schema 58 stores [counterbores](WORKSPACE_EXTENSIONS.md#counterbores) with an entry diameter and depth on both hole types.
 - Schema 57 stores [countersinks](WORKSPACE_EXTENSIONS.md#countersinks) with an entry diameter and included angle on both hole types.
 - Schema 56 records [through holes](WORKSPACE_EXTENSIONS.md#through-holes) that follow stock thickness. A live section shows the exit or remaining floor.
 - Schema 55 stores optional [sketch mirror links](WORKSPACE_EXTENSIONS.md#sketch-mirror). Rebuilds follow source and contour edits. Detachment preserves current geometry.

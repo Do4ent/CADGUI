@@ -58,7 +58,7 @@ Track these four follow-ups separately from the original Ribbon entries.
 | 1 | Through holes with a live section and thickness-driven depth | Implemented |
 | 2 | Countersinks for blind and through holes | Implemented |
 | 3 | Counterbores for blind and through holes | Implemented |
-| 4 | Threads with a distinction between annotations and modeled geometry | Planned |
+| 4 | Metric thread annotations with tap drill selection | Implemented (annotation only) |
 
 ### Through holes
 
@@ -118,6 +118,35 @@ of a blind bore. Native schema 58 stores `cut.counterbore` as
 to a countersink. Saving uses the earliest schema that supports the
 remaining features.
 
+### Metric thread annotations
+
+Check **Резьба** in the hole dialog. Choose the size and pitch, direction
+and thread depth. The diameter field displays the matching tap drill.
+The section shows the nominal diameter and thread length with dashed
+lines. Left-hand threads include LH in the history callout.
+
+| Size | Pitch (mm) | Tap drill (mm) |
+| --- | ---: | ---: |
+| M3 | 0.5 | 2.5 |
+| M4 | 0.7 | 3.3 |
+| M5 | 0.8 | 4.2 |
+| M6 | 1 | 5 |
+| M8 | 1.25 | 6.8 |
+| M10 | 1.5 | 8.5 |
+| M12 | 1.75 | 10.2 |
+
+The presets use coarse pitches and drill sizes checked against the
+[Carbide Depot metric tap chart](https://www.carbidedepot.com/formulas-tap-metric.htm).
+The nominal diameter and any larger recess must fit strictly inside
+the cap. Thread depth begins below the countersink or counterbore and
+must fit the available cylindrical length after each rebuild.
+
+Schema 59 stores size, handedness and depth on a marked hole. Reopen
+the saved hole and clear Резьба to keep the drill and remove the callout.
+The solid and its volume describe the tap drill and any entry recess.
+Helical flanks, tolerance classes and automatic drawing callouts remain
+outside this annotation workflow.
+
 ## Checks
 
 - Run `node src/sketch/hole.test.cjs` with the OCCT WASM backend.
@@ -139,6 +168,11 @@ remaining features.
   an entry that crosses the cap edge. Verify 320 − 6π mm³, reopen in
   schema 58, then switch to a 4 mm countersink at 90° and verify
   320 − 13π/3 mm³ in schema 57.
+
+- For a 10 × 8 × 4 mm plate with an M6×1 LH through hole, use a
+  5 mm drill and 3 mm thread depth. Verify a remaining volume of
+  320 − 25π mm³, then reopen and remove the annotation. The volume
+  stays the same and this example returns to schema 56.
 
 ## Linear assembly pattern
 

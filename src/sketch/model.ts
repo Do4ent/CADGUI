@@ -11,6 +11,7 @@ import {sketchRegion} from './region';
 export {sketchRegion,validateSketchRegion,boundarySignedArea} from './region';
 import {parseMixedGeometry,mixedEdges} from './mixed';
 import {constraintAxes, projectedTerms, solveNonlinearSketch} from './nonlinear';
+import {metricThreads, type HoleThread} from './thread';
 import type {DraftFeature,EdgeModifierFeature,ShellFeature,Sketch,SketchConstraint,SketchCut,SketchExtrusion,SketchModelState,SketchPlane,SketchSolveResult} from './types';
 export type {DraftFeature,EdgeModifierFeature,ShellFeature,Sketch,SketchConstraint,SketchModelState,SketchPlane,SketchSolveResult} from './types';
 const LIMIT=1e6,EPS=1e-8;
@@ -65,12 +66,20 @@ function rectangleEdges(points: Point[]) {
   return {edges, winding};
 }
 
-type HoleEntry = Pick<SketchCut, 'countersink' | 'counterbore'>;
+type HoleEntry = Pick<SketchCut, 'countersink' | 'counterbore' | 'thread'>;
+
+function parseHoleThread(value: unknown): HoleThread {
+  const {size, depth, hand} = obj(value, ['size', 'depth', 'hand']);
+  if (typeof size !== 'string' || (hand !== 'left' && hand !== 'right')) {
+    return fail('некорректный размер или направление резьбы');
+  }
+  return {size, depth: num(depth), hand};
+}
 
 export function resolveHolePlacementDepth(
   profile: ReturnType<typeof rectangleEdges>, origin: [number, number, number],
   thickness: number, x: number, y: number, radius: number, depth: number, through: boolean,
-  {countersink, counterbore}: HoleEntry,
+  {countersink, counterbore, thread}: HoleEntry,
 ): number {
   if (!profile) throw Error('Отверстие требует исходное прямоугольное выдавливание в плоскости XY.');
   if (!Number.isFinite(radius) || radius < MIN_RADIUS) throw Error('Диаметр отверстия должен быть от 0.00002 мм.');
@@ -84,22 +93,41 @@ export function resolveHolePlacementDepth(
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error('Укажите координаты центра отверстия.');
 
   const length = through ? Math.abs(thickness) : depth;
+  const boreDiameter = 2 * radius;
   if (counterbore !== undefined) {
     if (countersink !== undefined) throw Error('Выберите зенковку или цековку.');
-    validateCounterbore(2 * radius, counterbore, length);
+    validateCounterbore(boreDiameter, counterbore, length);
   }
-  if (countersink !== undefined) validateCountersink(2 * radius, countersink, length);
-  const entryRadius = (counterbore?.diameter ?? countersink?.diameter ?? 2 * radius) / 2;
+  const recessDepth = countersink !== undefined
+    ? validateCountersink(boreDiameter, countersink, length)
+    : counterbore?.depth ?? 0;
+  let threadRadius = 0;
+  if (thread !== undefined) {
+    const annotation = parseHoleThread(thread);
+    const metric = metricThreads.find(item => item.size === annotation.size);
+    if (!metric) throw Error('Выберите стандартный размер резьбы.');
+    if (Math.abs(boreDiameter - metric.drill) > EPS) {
+      throw Error(`Диаметр отверстия для резьбы ${metric.size} должен быть ${metric.drill} мм.`);
+    }
+    // Allow roundoff when the thread reaches the end of the cylinder.
+    if (annotation.depth <= 0 || annotation.depth + recessDepth - length > 4 * Number.EPSILON * length) {
+      throw Error('Глубина резьбы должна быть положительной и не превышать глубину цилиндрической части отверстия.');
+    }
+    threadRadius = Number(metric.size.slice(1)) / 2;
+  }
+  const entryRadius = (counterbore?.diameter ?? countersink?.diameter ?? boreDiameter) / 2;
   const {edges, winding} = profile;
   const [originX, originY] = origin;
   const localX = x - originX;
   const localY = y - originY;
-  const fits = edges.every(({start: [edgeX, edgeY], ux, uy}) =>
-    winding * (ux * (localY - edgeY) - uy * (localX - edgeX)) > entryRadius,
-  );
+  const clearance = Math.min(...edges.map(({start: [edgeX, edgeY], ux, uy}) =>
+    winding * (ux * (localY - edgeY) - uy * (localX - edgeX)),
+  ));
+  const fits = clearance > entryRadius;
   if (!fits && counterbore) throw Error('Цековка должна быть полностью внутри грани выдавливания.');
   if (!fits && countersink) throw Error('Зенковка должна быть полностью внутри грани выдавливания.');
   if (!fits) throw Error('Вся окружность отверстия должна быть внутри грани выдавливания.');
+  if (clearance <= threadRadius) throw Error('Наружный диаметр резьбы должен быть полностью внутри грани выдавливания.');
   return length;
 }
 
@@ -127,7 +155,10 @@ function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions:
  const hasThroughHole=!!value&&typeof value==='object'&&Object.hasOwn(value,'throughHole');
  const hasCounterbore=!!value&&typeof value==='object'&&Object.hasOwn(value,'counterbore');
  const hasCountersink=!!value&&typeof value==='object'&&Object.hasOwn(value,'countersink');
- const cut=obj(value,['id','sketchId','bodyId','targetBodyId','depth',...(hasTargetCap?['targetCap']:[]),...(hasBlindHole?['blindHole']:[]),...(hasThroughHole?['throughHole']:[]),...(hasCountersink?['countersink']:[]),...(hasCounterbore?['counterbore']:[])]);
+ const hasThread=!!value&&typeof value==='object'&&Object.hasOwn(value,'thread');
+ const cut=obj(value,['id','sketchId','bodyId','targetBodyId','depth',...(hasTargetCap?['targetCap']:[]),...(hasBlindHole?['blindHole']:[]),...(hasThroughHole?['throughHole']:[]),...(hasCountersink?['countersink']:[]),...(hasCounterbore?['counterbore']:[]),...(hasThread?['thread']:[])]);
+ if(hasThread&&!hasBlindHole&&!hasThroughHole)return fail('резьба требует глухое или сквозное отверстие');
+ const thread=hasThread?parseHoleThread(cut.thread):undefined;
  if(hasCounterbore&&!hasBlindHole&&!hasThroughHole)return fail('цековка требует глухое или сквозное отверстие');
  const step=hasCounterbore?obj(cut.counterbore,['diameter','depth']):undefined;
  const counterbore=step?{diameter:num(step.diameter),depth:num(step.depth)}:undefined;
@@ -148,11 +179,12 @@ function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions:
  const source=extrusion&&sketches.find(item=>item.id===extrusion.sketchId);
  if(!extrusion||!source||source.plane!==sketch.plane)return fail('неверная опора на грань выдавливания');
  if(depth<1e-5)return fail('глубина выреза от грани должна быть положительной');
- const resolvedDepth=hasBlindHole||hasThroughHole?holeProfileDepth(source,extrusion,sketch,depth,hasThroughHole,{countersink,counterbore}):depth;
+ const resolvedDepth=hasBlindHole||hasThroughHole?holeProfileDepth(source,extrusion,sketch,depth,hasThroughHole,{countersink,counterbore,thread}):depth;
  return {id,sketchId,bodyId,targetBodyId,depth:resolvedDepth,targetCap:{featureId,role},
   ...(hasThroughHole?{throughHole:true}:hasBlindHole?{blindHole:true}:{}),
   ...(countersink?{countersink}:{}),
   ...(counterbore?{counterbore}:{}),
+  ...(thread?{thread}:{}),
  };
 }
 function parseEdgeModifier(value: unknown): EdgeModifierFeature {

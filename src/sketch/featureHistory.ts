@@ -1,3 +1,4 @@
+import {threadLabel} from './thread';
 import {modifierTitle} from './edgeModifier';
 import {orderedRootFeatures} from './rootFeatureOrder';
 import {orderedRebuildFeatures} from './cutGraph';
@@ -12,6 +13,11 @@ type Pending={node:Omit<FeatureHistoryNode,'upstream'|'downstream'|'status'>;ske
 const key=(kind:FeatureHistoryKind,id:string)=>`${kind}:${id}`;
 
 export function cutLabel(cut: SketchCut) {
+ const label = cutTypeLabel(cut);
+ return cut.thread ? label + ' · ' + threadLabel(cut.thread) : label;
+}
+
+function cutTypeLabel(cut: SketchCut) {
  if (cut.counterbore) return 'Отверстие с цековкой';
  if (cut.countersink) return 'Отверстие с зенковкой';
  return cut.throughHole ? 'Сквозное отверстие' : cut.blindHole ? 'Глухое отверстие' : 'Вырезание';
