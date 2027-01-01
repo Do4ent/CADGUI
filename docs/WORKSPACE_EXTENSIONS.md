@@ -320,13 +320,18 @@ moved this request before the click in all five sustained hover runs.
 The direct shortcut showed little change. Network and rendering times
 vary, so CI checks request timing and counts without a speed threshold.
 
+## Documentation-only CI
+
+The `ui` job runs a scope regression check and a whitespace check when all
+changes are eligible Markdown edits, including skill documentation. Full CI
+runs for application, test, build and workflow changes and whenever the
+scope cannot be determined. The regression check covers renames, deletions,
+mixed changes and missing diff data. See [CI setup](../CI_SETUP.md) for the
+allowlist and local commands.
+
 ## Accepted follow-up work
 
 These improvements are tracked separately from the four Ribbon entries.
-
-- Add a lightweight CI path for documentation and skill-only changes. Test
-  rename, deletion, mixed changes and missing diff data. Preserve full
-  verification for application, test, build and workflow changes.
 
 - Shared parameter selects are implemented in the hole, pattern, mirror and dimension
   dialogs. Reuse them as more parameter dialogs are updated.
