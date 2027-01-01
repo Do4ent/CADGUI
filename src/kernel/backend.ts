@@ -7,7 +7,7 @@ import {tubeMetrics,validateTube} from './tubeParameters';
 import {planarTubeSweep,tubeSweep} from './tubeSweep';
 import {reducerSurface,tubeLoft} from './tubeLoft';
 import {booleanTopology} from './booleanTopology';
-import {validateCountersink} from './countersink';
+import {validateCounterbore, validateCountersink} from './countersink';
 import type {BooleanTopologyInspection, BooleanTopologyRequest} from './types';
 import {revolutionAxis} from '../sketch/revolution';
 import {validateSketchRegion,boundarySignedArea} from '../sketch/region';
@@ -288,23 +288,28 @@ export class ExactKernelBackend{
  }
 
  private cutRegionTool(request: Omit<Extract<KernelRequest, {op: 'cut-region'}>, 'target'>): ShapeHandle {
-  const sink = request.countersink;
-  if (sink === undefined) return this.extrudeRegion(request);
+  const {countersink: sink, counterbore: step} = request;
+  if (sink === undefined && step === undefined) return this.extrudeRegion(request);
+  if (sink !== undefined && step !== undefined) throw Error('Зенковка и цековка несовместимы');
 
   const {outer, holes} = validateSketchRegion(request.region);
   if (request.plane !== 'XY' || outer.kind !== 'circle' || holes.length) {
-   throw Error('Зенковка требует одного круглого контура в плоскости XY');
+   throw Error(step === undefined ? 'Зенковка требует одного круглого контура в плоскости XY'
+     : 'Цековка требует одного круглого контура в плоскости XY');
   }
   const depth = number(request.depth);
-  const height = validateCountersink(outer.radius * 2, sink, Math.abs(depth));
-  const diameter = number(sink.diameter, true);
+  if (step !== undefined) validateCounterbore(outer.radius * 2, step, Math.abs(depth));
+  const height = step?.depth ?? validateCountersink(outer.radius * 2, sink!, Math.abs(depth));
+  const diameter = number((step ?? sink)!.diameter, true);
 
   const k = this.kernel;
   const [x, y, z] = sketchPointToWorld(request.plane, vector(request.origin), outer.center);
+  const transitionZ = z + Math.sign(depth) * height;
   const profile = [
    {x, y, z},
    {x: x + diameter / 2, y, z},
-   {x: x + outer.radius, y, z: z + Math.sign(depth) * height},
+   ...(step ? [{x: x + diameter / 2, y, z: transitionZ}] : []),
+   {x: x + outer.radius, y, z: transitionZ},
    {x: x + outer.radius, y, z: z + depth},
    {x, y, z: z + depth},
   ];
@@ -359,14 +364,20 @@ export class ExactKernelBackend{
     // Its position in the subshape list can change as the profile changes.
     const [nx, ny, nz] = sketchNormal(operand.plane);
     const [x, y, z] = operand.origin;
-    const end = nx*x + ny*y + nz*z + operand.depth;
-    const caps: number[] = [];
-    for (const {faceIndex, origin: [cx, cy, cz], normal: [fx, fy, fz]} of toolPlanes) {
-     if (Math.abs(nx*cx + ny*cy + nz*cz - end) > 1e-6) continue;
-     const alignment = (nx*fx + ny*fy + nz*fz) * Math.sign(operand.depth);
-     if (alignment >= 1 - 1e-9) caps.push(faceIndex);
+    const entry = nx*x + ny*y + nz*z;
+    const sign = Math.sign(operand.depth);
+    const axialFaceAt = (offset: number) => {
+     const matches = toolPlanes.filter(({origin: [cx, cy, cz], normal: [fx, fy, fz]}) =>
+      Math.abs(nx*cx + ny*cy + nz*cz - offset) <= 1e-6 &&
+      (nx*fx + ny*fy + nz*fz) * sign >= 1 - 1e-9);
+     return matches.length === 1 ? matches[0].faceIndex : undefined;
+    };
+    const end = axialFaceAt(entry + operand.depth);
+    if (end !== undefined) inspection.cutEndFace = end;
+    if (operand.counterbore) {
+     const shoulder = axialFaceAt(entry + sign * operand.counterbore.depth);
+     if (shoulder !== undefined) inspection.cutShoulderFace = shoulder;
     }
-    if (caps.length === 1) inspection.cutEndFace = caps[0];
    }
    return inspection;
   } finally {

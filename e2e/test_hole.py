@@ -1,4 +1,4 @@
-"""Browser acceptance for creating and editing blind, through, and countersunk holes."""
+"""Browser acceptance for creating and editing blind, through, countersunk, and counterbored holes."""
 
 import math
 
@@ -388,3 +388,84 @@ def test_through_countersink_validation_volume_history_and_reopen(page, tmp_path
     cone_depth = (entry_radius - 1) / math.tan(math.radians(120 / 2))
     extra_volume = math.pi * cone_depth * (entry_radius**2 + entry_radius - 2) / 3
     assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(320 - 4 * math.pi - extra_volume, rel=1e-7)
+
+
+def test_blind_counterbore_validation_volume_reopen_and_switch_to_countersink(page, tmp_path):
+    prepare(page)
+    create_sketch(page, width=10, height=8)
+    extrude(page, depth=4)
+
+    ribbon_action(context_ribbon(page, 'Модель'), 'hole').click()
+    dialog = page.get_by_role('dialog', name='Отверстие', exact=True)
+    expect(dialog.get_by_label('Тип отверстия', exact=True)).to_have_value('blind')
+    center_x = dialog.get_by_label('Центр X (мм)', exact=True)
+    center_x.fill('4')
+    dialog.get_by_label('Центр Y (мм)', exact=True).fill('3')
+    dialog.get_by_label('Диаметр (мм)', exact=True).fill('2')
+    dialog.get_by_label('Глубина (мм)', exact=True).fill('3')
+    dialog.get_by_role('checkbox', name='Цековка', exact=True).check()
+    diameter = dialog.get_by_label('Диаметр цековки (мм)', exact=True)
+    depth = dialog.get_by_label('Глубина цековки (мм)', exact=True)
+    confirm = dialog.get_by_role('button', name='ОК', exact=True)
+
+    depth.fill('1')
+    diameter.fill('2')
+    expect(confirm).to_be_disabled()
+    diameter.fill('4')
+    depth.fill('0')
+    expect(confirm).to_be_disabled()
+    depth.fill('3')
+    expect(confirm).to_be_disabled()
+    depth.fill('1')
+    center_x.fill('1.5')
+    expect(confirm).to_be_disabled()
+    center_x.fill('4')
+    expect(confirm).to_be_enabled()
+    confirm.click()
+    expect(dialog).to_be_hidden(timeout=120000)
+
+    created = save_document(page, tmp_path, 'counterbore-created.json')
+    assert created['schemaVersion'] == 58
+    cut, = created['sketchModel']['cuts']
+    assert cut['blindHole'] is True
+    assert cut['depth'] == 3
+    assert cut['counterbore'] == {'diameter': 4, 'depth': 1}
+    volume = 320 - math.pi * (2**2 * 1 + 1**2 * 2)
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(volume, rel=1e-7)
+
+    reopen_document(page, tmp_path / 'counterbore-created.json')
+    reopened = save_document(page, tmp_path, 'counterbore-reopened.json')
+    assert reopened['schemaVersion'] == 58
+    assert reopened['sketchModel'] == created['sketchModel']
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(volume, rel=1e-7)
+
+    history_hole = panel(page).locator(f'[data-history-id="cut:{cut["id"]}"]')
+    expect(history_hole).to_contain_text('Отверстие с цековкой')
+    history_hole.click()
+    panel(page).get_by_role('button', name='Изменить отверстие', exact=True).click()
+    edit = page.get_by_role('dialog', name='Изменить отверстие', exact=True)
+    counterbore = edit.get_by_role('checkbox', name='Цековка', exact=True)
+    countersink = edit.get_by_role('checkbox', name='Зенковка', exact=True)
+    expect(counterbore).to_be_checked()
+    expect(countersink).not_to_be_checked()
+    expect(edit.get_by_label('Диаметр цековки (мм)', exact=True)).to_have_value('4')
+    expect(edit.get_by_label('Глубина цековки (мм)', exact=True)).to_have_value('1')
+
+    countersink.check()
+    expect(counterbore).not_to_be_checked()
+    counterbore.check()
+    expect(countersink).not_to_be_checked()
+    countersink.check()
+    edit.get_by_label('Диаметр зенковки (мм)', exact=True).fill('4')
+    edit.get_by_label('Угол зенковки (°)', exact=True).fill('90')
+    edit.get_by_role('button', name='ОК', exact=True).click()
+    expect(edit).to_be_hidden(timeout=120000)
+
+    switched = save_document(page, tmp_path, 'counterbore-switched.json')
+    switched_cut, = switched['sketchModel']['cuts']
+    assert switched['schemaVersion'] == 57
+    assert 'counterbore' not in switched_cut
+    assert switched_cut == {
+        key: value for key, value in cut.items() if key != 'counterbore'
+    } | {'countersink': {'diameter': 4, 'angle': 90}}
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(320 - math.pi * (3 + 4 / 3), rel=1e-7)

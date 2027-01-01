@@ -21,6 +21,7 @@ export type PlanarFaceInspection={
  edgeFaces?:number[][];
 };
 /** Entry diameter in mm and included cone angle in degrees. */
+export type Counterbore={diameter:number;depth:number};
 export type Countersink={diameter:number;angle:number};
 export type KernelRequest=
  |{op:'tube-route';parameters:PlanarTubeRoute}
@@ -33,7 +34,7 @@ export type KernelRequest=
  |{op:'sheet-metal';parameters:SheetParameters}
  |{op:'export-reducer-surface';parameters:Extract<TubeParameters,{kind:'reducer'}>}
  |{op:'revolve-region';region:SketchRegion;plane:SketchPlane;origin:Vec3;axis:'u'|'v';offset:number;angle:number}
- |{op:'cut-region';target:string;region:SketchRegion;plane:SketchPlane;origin:Vec3;depth:number;countersink?:Countersink}
+ |{op:'cut-region';target:string;region:SketchRegion;plane:SketchPlane;origin:Vec3;depth:number;countersink?:Countersink;counterbore?:Counterbore}
  |{op:'extrude-region';region:SketchRegion;plane:SketchPlane;origin:Vec3;depth:number}
  |{op:'extrude-mixed';edges:SketchMixedEdge[];plane:SketchPlane;origin:Vec3;depth:number}
  |{op:'extrude-curve';profile:SketchCurveProfile;plane:SketchPlane;origin:Vec3;depth:number}
@@ -76,6 +77,7 @@ export type BooleanTopologyInspection = {
   kind: 'boolean-topology';
   entries: BooleanTopologyEntry[];
   cutEndFace?: number;
+  cutShoulderFace?: number;
   /** Planes indexed on operand b of a replayed sketch cut. */
   cutToolPlanes?: PlanarFaceDescriptor[];
   /** Adjacent result face indices for each result edge of a replayed sketch cut. */

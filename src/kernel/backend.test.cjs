@@ -259,7 +259,7 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  function booleanTopology(operation,a,b,result){
   const count=kernel.shapeCount;
   try{
-   return backend.inspectBooleanTopology({op:'boolean-topology',operation,a:a.brep,b:b.brep,result:result.brep});
+   return backend.inspectBooleanTopology({op:'boolean-topology',operation,a:a.brep,b:b.op==='cut-region'?b:b.brep,result:result.brep});
   }finally{equal(kernel.shapeCount,count);}
  }
  {
@@ -310,6 +310,73 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
    {depth:-1},
   ])reject({...input,...patch});
   console.log('PASS OCCT countersink volume, analytic faces, signed floor replay and validation');
+ }
+ {
+  const {validateCounterbore}=load('countersink.ts',{});
+  validateCounterbore(8,{diameter:8.00002,depth:7.99999},8);
+  validateCounterbore(8,{diameter:10,depth:1e-5},8);
+  for(const step of [
+   {diameter:8.000019,depth:3},
+   {diameter:10,depth:7.999991},
+   {diameter:10,depth:9e-6},
+  ])assert.throws(()=>validateCounterbore(8,step,8));
+
+  const stock=request({op:'box',size:[20,20,12],origin:[10,-15,4]});
+  const region={outer:{kind:'circle',center:[2,-3],radius:2},holes:[]};
+  const counterbore={diameter:8,depth:3};
+  const corners=[[-1,-5],[5,-5],[5,-1],[-1,-1]];
+  const wire={kind:'wire',edges:corners.map((start,i)=>({
+   kind:'line',start,end:corners[(i+1)%corners.length],
+  }))};
+  const input={op:'cut-region',target:stock.brep,region,plane:'XY',origin:[18,-2,4],depth:8,counterbore};
+  for(const sign of [-1,1]){
+   const origin=[18,-2,sign===1?4:16];
+   for(const depth of [8,14]){
+    const operand={op:'cut-region',region,plane:'XY',origin,depth:sign*depth,counterbore};
+    const result=request({...operand,target:stock.brep});
+    const boreLength=Math.min(depth,12);
+    const removedVolume=Math.PI*(16*counterbore.depth+4*(boreLength-counterbore.depth));
+    near(result.volume,stock.volume-removedVolume);
+    equal(result.topology.solids,1);
+    const radii=planarFaces(result.brep).cylinders.map(face=>face.radius).sort((a,b)=>a-b);
+    equal(radii.length,2);
+    near(radii[0],2);
+    near(radii[1],4);
+
+    const history=booleanTopology('cut',stock,operand,result);
+    const shoulder=history.cutToolPlanes.find(face=>face.faceIndex===history.cutShoulderFace);
+    const floor=history.cutToolPlanes.find(face=>face.faceIndex===history.cutEndFace);
+    ok(shoulder&&floor&&shoulder.faceIndex!==floor.faceIndex);
+    for(const [face,offset,targetCount] of [
+     [shoulder,counterbore.depth,1],
+     [floor,depth,depth<12?1:0],
+    ]){
+     face.origin.forEach((value,i)=>near(value,[20,-5,origin[2]+sign*offset][i]));
+     equal(face.normal,[0,0,sign]);
+     const entry=history.entries.find(entry=>entry.operand==='b'&&entry.kind==='face'&&entry.index===face.faceIndex);
+     ok(entry);
+     equal(entry.targets.length,targetCount);
+    }
+   }
+  }
+  for(const patch of [
+   {plane:'XZ'},
+   {region:{...region,holes:[{kind:'circle',center:[2,-3],radius:1}]}},
+   {region:{outer:wire,holes:[]}},
+   {counterbore:null},
+   {counterbore:{diameter:4,depth:3}},
+   {counterbore:{diameter:4.000019,depth:3}},
+   {counterbore:{diameter:Infinity,depth:3}},
+   {counterbore:{diameter:8,depth:NaN}},
+   {counterbore:{diameter:8,depth:-3}},
+   {counterbore:{diameter:8,depth:0}},
+   {counterbore:{diameter:8,depth:9e-6}},
+   {counterbore:{diameter:8,depth:8}},
+   {counterbore:{diameter:8,depth:7.999991}},
+   {counterbore:{diameter:8,depth:9}},
+   {countersink:{diameter:8,angle:100}},
+  ])reject({...input,...patch});
+  console.log('PASS OCCT counterbore volumes, signed shoulder and floor replay, and validation');
  }
  function checkedBooleanEntries(operation,a,b,result){
   const inspection=booleanTopology(operation,a,b,result);

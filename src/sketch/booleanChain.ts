@@ -140,7 +140,7 @@ export async function traceBooleanChain(
     const tool = node.kind === 'cut'
       ? await sketchCutTool(state, exact, node.feature, brep => client.inspectPlanarFaces(brep))
       : undefined;
-    const {entries, cutEndFace, cutToolPlanes, resultEdgeFaces} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
+    const {entries, cutEndFace, cutShoulderFace, cutToolPlanes, resultEdgeFaces} = await client.inspectBooleanTopology(node.kind === 'cut' ? {
       op: 'boolean-topology', operation: 'cut', a: a.brep, result: result.brep,
       b: tool!,
     } : {
@@ -154,6 +154,9 @@ export async function traceBooleanChain(
       const cut = node.feature;
       const names = cutWallNames(state, cut, tool, cutToolPlanes ?? []);
       for (const name of names.values()) walls.add(name.key);
+      if (cut.counterbore && cutShoulderFace !== undefined) names.set(cutShoulderFace, {
+        key: 'face:' + JSON.stringify([cut.id, cut.sketchId, 'counterbore-shoulder']), label: 'Уступ цековки',
+      });
       if (cutEndFace !== undefined) names.set(cutEndFace, {
         key: 'face:' + JSON.stringify([cut.id, cut.sketchId, 'cut-floor']), label: 'Дно вырезания',
       });

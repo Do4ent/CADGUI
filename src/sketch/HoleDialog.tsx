@@ -28,11 +28,12 @@ export interface HoleDialogProps {
   onCancel: () => void;
 }
 
+const positiveDimension = {min: 0, exclusiveMin: true};
 const dimensions = [
   {key: 'x', label: 'Центр X (мм)', icon: 'direction', rules: {}},
   {key: 'y', label: 'Центр Y (мм)', icon: 'direction', rules: {}},
-  {key: 'diameter', label: 'Диаметр (мм)', icon: 'length', rules: {min: 0, exclusiveMin: true}},
-  {key: 'depth', label: 'Глубина (мм)', icon: 'thickness', rules: {min: 0, exclusiveMin: true}},
+  {key: 'diameter', label: 'Диаметр (мм)', icon: 'length', rules: positiveDimension},
+  {key: 'depth', label: 'Глубина (мм)', icon: 'thickness', rules: positiveDimension},
 ] as const;
 
 const capLabels: Record<HoleParams['role'], string> = {
@@ -55,7 +56,7 @@ function defaultDimensions(target?: HoleTarget) {
 
 function HolePreview({outline, hole}: {
   outline: NonNullable<HoleTarget['outline']>;
-  hole?: Pick<HoleParams, 'x' | 'y' | 'diameter' | 'countersink'>;
+  hole?: Pick<HoleParams, 'x' | 'y' | 'diameter' | 'countersink' | 'counterbore'>;
 }) {
   const xs = outline.map(([x]) => x);
   const ys = outline.map(([, y]) => y);
@@ -67,13 +68,15 @@ function HolePreview({outline, hole}: {
   const padding = Math.max(width, height) * 0.08;
   const viewBox = [left - padding, -top - padding, width + 2 * padding, height + 2 * padding].join(' ');
 
+  const recess = hole?.countersink ?? hole?.counterbore;
+
   return <svg role="img" aria-label="Вид отверстия в плоскости XY" data-hole-preview viewBox={viewBox}
     style={previewStyle}>
     <g transform="scale(1 -1)">
       <polygon points={outline.map(point => point.join(',')).join(' ')}
         fill="currentColor" fillOpacity={0.06} stroke="currentColor" strokeOpacity={0.65}
         vectorEffect="non-scaling-stroke" />
-      {hole?.countersink && <circle cx={hole.x} cy={hole.y} r={hole.countersink.diameter / 2}
+      {hole && recess && <circle cx={hole.x} cy={hole.y} r={recess.diameter / 2}
         fill="#258db4" fillOpacity={0.12} stroke="#258db4" vectorEffect="non-scaling-stroke" />}
       {hole && <circle cx={hole.x} cy={hole.y} r={hole.diameter / 2}
         fill="#258db4" fillOpacity={0.2} stroke="#258db4" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
@@ -102,15 +105,23 @@ function HoleSection({target, role, hole}: {
     const boreLeft = scaleX(hole.x - hole.diameter / 2);
     const boreRight = scaleX(hole.x + hole.diameter / 2);
     const boreEnd = top + hole.depth / target.thickness * (bottom - top);
-    const mouthRadius = (hole.countersink?.diameter ?? hole.diameter) / 2;
+    const recess = hole.countersink ?? hole.counterbore;
+    const mouthRadius = (recess?.diameter ?? hole.diameter) / 2;
     const mouthLeft = scaleX(hole.x - mouthRadius);
     const mouthRight = scaleX(hole.x + mouthRadius);
-    const taperEnd = hole.countersink
-      ? top + countersinkHeight(hole.diameter, hole.countersink) / target.thickness * (bottom - top)
-      : top;
-    const leftWall = `L${boreLeft},${taperEnd} V${boreEnd}`;
-    const rightWall = `L${boreRight},${taperEnd} V${boreEnd}`;
-    const rightWallReversed = `V${taperEnd} L${mouthRight},${top}`;
+    const recessDepth = hole.countersink
+      ? countersinkHeight(hole.diameter, hole.countersink)
+      : hole.counterbore?.depth ?? 0;
+    const recessEnd = top + recessDepth / target.thickness * (bottom - top);
+    const leftWall = hole.counterbore
+      ? `V${recessEnd} H${boreLeft} V${boreEnd}`
+      : `L${boreLeft},${recessEnd} V${boreEnd}`;
+    const rightWall = hole.counterbore
+      ? `V${recessEnd} H${boreRight} V${boreEnd}`
+      : `L${boreRight},${recessEnd} V${boreEnd}`;
+    const rightWallReversed = hole.counterbore
+      ? `V${recessEnd} H${mouthRight} V${top}`
+      : `V${recessEnd} L${mouthRight},${top}`;
     if (hole.through) {
       stock = `M${stockLeft},${top} H${mouthLeft} ${leftWall} H${stockLeft} Z M${mouthRight},${top} H${stockRight} V${bottom} H${boreRight} ${rightWallReversed} Z`;
       bore = `M${mouthLeft},${top} ${leftWall} M${mouthRight},${top} ${rightWall}`;
@@ -144,9 +155,15 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
   const [featureId, setFeatureId] = useState(initial?.featureId ?? targets[0]?.id ?? '');
   const [role, setRole] = useState<HoleParams['role']>(initial?.role ?? 'end-cap');
   const [through, setThrough] = useState(initial?.through === true);
-  const [hasCountersink, setHasCountersink] = useState(initial?.countersink !== undefined);
+  const [recessType, setRecessType] = useState<'countersink' | 'counterbore' | undefined>(
+    initial?.countersink ? 'countersink' : initial?.counterbore ? 'counterbore' : undefined,
+  );
+  const hasCountersink = recessType === 'countersink';
+  const hasCounterbore = recessType === 'counterbore';
   const [sinkDiameter, setSinkDiameter] = useState(String(initial?.countersink?.diameter ?? 4));
   const [sinkAngle, setSinkAngle] = useState(String(initial?.countersink?.angle ?? 90));
+  const [counterboreDiameter, setCounterboreDiameter] = useState(String(initial?.counterbore?.diameter ?? 4));
+  const [counterboreDepth, setCounterboreDepth] = useState(String(initial?.counterbore?.depth ?? 1));
   const target = targets.find(item => item.id === featureId);
   const [values, setValues] = useState(() => initial ? {
     x: String(initial.x),
@@ -160,9 +177,14 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
   const countersink = hasCountersink
     ? {diameter: Number(decimal(sinkDiameter)), angle: Number(decimal(sinkAngle))}
     : undefined;
-  const sinkDiameterError = countersink && validateNumber(decimal(sinkDiameter), {min: 0, exclusiveMin: true});
-  const sinkAngleError = countersink && (validateNumber(decimal(sinkAngle), {min: 0, exclusiveMin: true})
+  const sinkDiameterError = countersink && validateNumber(decimal(sinkDiameter), positiveDimension);
+  const sinkAngleError = countersink && (validateNumber(decimal(sinkAngle), positiveDimension)
     ?? (countersink.angle >= 180 ? 'Значение должно быть меньше 180' : undefined));
+  const counterbore = hasCounterbore
+    ? {diameter: Number(decimal(counterboreDiameter)), depth: Number(decimal(counterboreDepth))}
+    : undefined;
+  const counterboreDiameterError = counterbore && validateNumber(decimal(counterboreDiameter), positiveDimension);
+  const counterboreDepthError = counterbore && validateNumber(decimal(counterboreDepth), positiveDimension);
   const visibleDimensions = dimensions.filter(({key}) => key !== 'depth' || !through);
   const dimensionErrors = visibleDimensions.map(({key, rules}) => validateNumber(parse(key), rules));
   const params: HoleParams = {
@@ -174,18 +196,23 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
     depth: through ? target?.thickness ?? 0 : Number(parse('depth')),
     ...(through ? {through: true} : {}),
     ...(countersink ? {countersink} : {}),
+    ...(counterbore ? {counterbore} : {}),
   };
-  const invalidDimensions = dimensionErrors.some(Boolean) || !!sinkDiameterError || !!sinkAngleError;
+  const invalidDimensions = dimensionErrors.some(Boolean) || !!sinkDiameterError || !!sinkAngleError
+    || !!counterboreDiameterError || !!counterboreDepthError;
   const validationError = !target ? 'Выберите выдавливание.' : invalidDimensions ? '' : validate(params);
   const unchanged = initial !== undefined && role === initial.role && through === (initial.through === true) &&
     visibleDimensions.every(({key}) => params[key] === initial[key]) &&
-    countersink?.diameter === initial.countersink?.diameter && countersink?.angle === initial.countersink?.angle;
+    countersink?.diameter === initial.countersink?.diameter && countersink?.angle === initial.countersink?.angle &&
+    counterbore?.diameter === initial.counterbore?.diameter && counterbore?.depth === initial.counterbore?.depth;
   const canConfirm = !busy && !validationError && !invalidDimensions && !unchanged;
   const [xError, yError, diameterError] = dimensionErrors;
   const previewHole = xError || yError || diameterError ? undefined : {
     ...params,
     countersink: !sinkDiameterError && !sinkAngleError && countersink && countersink.diameter > params.diameter
       ? countersink : undefined,
+    counterbore: !counterboreDiameterError && counterbore && counterbore.diameter > params.diameter
+      ? counterbore : undefined,
   };
 
   return <Dialog open title={initial ? 'Изменить отверстие' : 'Отверстие'} onCancel={onCancel} confirmDisabled={!canConfirm}
@@ -216,7 +243,7 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
           onChange={value => setValues(previous => ({...previous, [key]: value}))}
           error={target ? dimensionErrors[index] : undefined}/>)}
       <label style={{display: 'flex', alignItems: 'center', gap: 5}}>
-        <input type="checkbox" checked={hasCountersink} onChange={event => setHasCountersink(event.target.checked)}/>
+        <input type="checkbox" checked={hasCountersink} onChange={event => setRecessType(event.target.checked ? 'countersink' : undefined)}/>
         <span aria-hidden="true"><TechnicalIcon kind="angle" size={18}/></span>
         Зенковка
       </label>
@@ -225,6 +252,18 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
           onChange={setSinkDiameter} error={sinkDiameterError}/>
         <ParameterField label="Угол зенковки (°)" icon="angle" value={sinkAngle}
           onChange={setSinkAngle} error={sinkAngleError}/>
+      </>}
+      <label style={{display: 'flex', alignItems: 'center', gap: 5}}>
+        <input type="checkbox" checked={hasCounterbore}
+          onChange={event => setRecessType(event.target.checked ? 'counterbore' : undefined)}/>
+        <span aria-hidden="true"><TechnicalIcon kind="profile" size={18}/></span>
+        Цековка
+      </label>
+      {hasCounterbore && <>
+        <ParameterField label="Диаметр цековки (мм)" icon="length" value={counterboreDiameter}
+          onChange={setCounterboreDiameter} error={counterboreDiameterError}/>
+        <ParameterField label="Глубина цековки (мм)" icon="thickness" value={counterboreDepth}
+          onChange={setCounterboreDepth} error={counterboreDepthError}/>
       </>}
     </fieldset>
     {target && <div style={{display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8}}>

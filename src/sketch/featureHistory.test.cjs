@@ -33,3 +33,11 @@ assert.deepEqual(buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:f
 through.countersink={diameter:4,angle:90};
 assert.deepEqual(buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first'),
   {...node('cut:first'),label:'Отверстие с зенковкой'});
+delete through.countersink;
+through.counterbore = {diameter: 4, depth: 0.5};
+assert.deepEqual(buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first'),
+  {...node('cut:first'),label:'Отверстие с цековкой'});
+delete through.throughHole;
+through.blindHole = true;
+assert.deepEqual(buildFeatureHistory(withHole,exact).nodes.find(n=>n.id==='cut:first'),
+  {...node('cut:first'),label:'Отверстие с цековкой'});
