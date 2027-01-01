@@ -26,7 +26,9 @@ def test_drawing_navigation_preloads_after_sustained_intent(page, intent):
 
     navigation = page.get_by_role('navigation', name='Рабочие среды')
     drawing = navigation.get_by_role('button', name='Чертёж', exact=True)
-    model = navigation.get_by_role('button', name='Модель', exact=True)
+    page.keyboard.press('Alt+2')
+    assembly = navigation.get_by_role('button', name='Сборка', exact=True)
+    expect(assembly).to_have_class('active')
     model_view = page.locator('.multi-view-tools')
     drawing_loading = page.get_by_role('status').filter(has_text='Загрузка чертежа')
     expect(model_view).to_be_visible()
@@ -63,7 +65,7 @@ def test_drawing_navigation_preloads_after_sustained_intent(page, intent):
     with page.expect_request(DRAWING_CHUNK):
         page.clock.run_for(1)
 
-    expect(model).to_have_class('active')
+    expect(assembly).to_have_class('active')
     expect(model_view).to_be_visible()
     expect(sheet(page)).to_have_count(0)
     expect(drawing_loading).to_have_count(0)
@@ -72,8 +74,9 @@ def test_drawing_navigation_preloads_after_sustained_intent(page, intent):
     with page.expect_response(DRAWING_CHUNK):
         drawing_requests[0].continue_()
     expect(sheet(page)).to_have_count(0)
-    expect(model).to_have_class('active')
+    expect(assembly).to_have_class('active')
 
+    page.clock.resume()
     if intent == 'hover':
         drawing.click()
     else:

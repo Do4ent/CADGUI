@@ -268,7 +268,7 @@ Verify cancellation, undo, redo and native document reopen.
 
 ## Drawing and flat-pattern loading
 
-The assembly workspace loads the drawing editor on first use. While it loads,
+The drawing editor stays out of the initial assembly bundle. While it loads,
 Ribbon requests run in order after the editor mounts. Changing documents
 clears pending requests. The flat-pattern exporter loads on demand and
 discards results after a selection, revision or document change.
@@ -290,13 +290,40 @@ and the drawing SVG. The shortcut followed the first measurement by 1.2 s.
 The smaller entry shifts work to the first drawing command. These timings
 depend on the machine and exclude deployment network latency.
 
+### Drawing tab preloading
+
+The Чертёж workspace button starts the existing dynamic import after
+150 ms of mouse hover or visible keyboard focus. A short pass or focus
+change cancels the timer. Touch, mouse drags, hidden pages and browsers
+reporting data saver skip speculative loading. Activation by click, Enter,
+shortcut or Ribbon can still load the editor immediately. Only activation
+mounts it. Leaving after the request starts can still cost one download.
+The flat-pattern exporter remains independent.
+
+Compare two running production previews with
+`python scripts/benchmark_drawing_workspace.py --baseline http://127.0.0.1:4498 --candidate http://127.0.0.1:4499 --runs 5`.
+Each of the four scenarios used five fresh Chromium contexts per version
+with alternating order, local HTTP and a 600 ms observation window.
+The timer runs from trusted input to insertion of the drawing SVG.
+These are local medians for this change against b936604. The earlier
+bundle split above used a different revision and measurement protocol.
+
+| Scenario | Baseline | With preloading |
+| --- | ---: | ---: |
+| Click after 600 ms hover | 90.4 ms | 56.1 ms |
+| Direct Alt+4 | 111.1 ms | 110.1 ms |
+| Assembly only, drawing requests | 0/5 runs | 0/5 runs |
+| Brief mouse pass, drawing requests | 0/5 runs | 0/5 runs |
+
+Both versions requested the drawing chunk once per opening. Preloading
+moved this request before the click in all five sustained hover runs.
+The direct shortcut showed little change. Network and rendering times
+vary, so CI checks request timing and counts without a speed threshold.
+
 ## Accepted follow-up work
 
 These improvements are tracked separately from the four Ribbon entries.
 
-- Continue the [hole extensions](#hole-extensions) and verify cut volumes.
-- Evaluate preloading on drawing-tab focus or pointer intent. Measure first
-  command latency and unnecessary downloads for assembly-only sessions.
 - Add a lightweight CI path for documentation and skill-only changes. Test
   rename, deletion, mixed changes and missing diff data. Preserve full
   verification for application, test, build and workflow changes.
