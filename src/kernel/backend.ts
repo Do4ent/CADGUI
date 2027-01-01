@@ -38,18 +38,34 @@ export class ExactKernelBackend{
  /** Exact common solid volume in mm³ in occurrence world coordinates. */
  interferenceVolume(a:InterferenceOperand,b:InterferenceOperand):number{
   const k=this.kernel,mark=k.checkpoint();
+  try{return this.interferenceSolids(a,b).volume;}
+  finally{k.releaseSince(mark);}
+ }
+
+ /** Mesh the common solid in the same world coordinates as the occurrences. */
+ interferencePreview(a:InterferenceOperand,b:InterferenceOperand):KernelBodyResult{
+  const k=this.kernel,mark=k.checkpoint();
   try{
-   const overlap=k.common(this.placeInterferenceOperand(a),this.placeInterferenceOperand(b));
-   if(k.isNull(overlap)||!k.isValid(overlap)) throw Error('Некорректный результат проверки пересечений');
-   let total=0;
-   for(const solid of k.getSubShapes(overlap,'solid')){
-    const volume=k.getVolume(solid);
-    if(!Number.isFinite(volume)||volume<=0) throw Error('Некорректный объём пересечения');
-    total+=volume;
-   }
-   if(!Number.isFinite(total)) throw Error('Некорректный объём пересечения');
-   return total;
+   const {solids}=this.interferenceSolids(a,b);
+   if(!solids.length) throw Error('Тела не имеют общего объёмного материала');
+   const shape=solids.length===1?solids[0]:k.makeCompound(solids);
+   return this.bodyResult(shape);
   }finally{k.releaseSince(mark);}
+ }
+
+ private interferenceSolids(a:InterferenceOperand,b:InterferenceOperand){
+  const k=this.kernel;
+  const overlap=k.common(this.placeInterferenceOperand(a),this.placeInterferenceOperand(b));
+  if(k.isNull(overlap)||!k.isValid(overlap)) throw Error('Некорректный результат проверки пересечений');
+  const solids=k.getSubShapes(overlap,'solid');
+  let volume=0;
+  for(const solid of solids){
+   const solidVolume=k.getVolume(solid);
+   if(!Number.isFinite(solidVolume)||solidVolume<=0) throw Error('Некорректный объём пересечения');
+   volume+=solidVolume;
+  }
+  if(!Number.isFinite(volume)) throw Error('Некорректный объём пересечения');
+  return {solids,volume};
  }
 
  private placeInterferenceOperand(operand:InterferenceOperand):ShapeHandle{
@@ -518,27 +534,34 @@ export class ExactKernelBackend{
     case 'export-step':{shape=this.read(request.brep);if(!k.isValid(shape)||!this.solidOnly(shape))throw Error('Некорректная геометрия STEP');return k.exportStep(shape,{unit:'mm',schema:'AP214'});}
     default:throw Error('Неизвестная операция геометрического ядра');
    }
+   return this.bodyResult(shape,request);
+  }finally{k.releaseSince(mark);}
+ }
+
+ private bodyResult(shape:ShapeHandle,request?:KernelRequest):KernelBodyResult{
+   const k=this.kernel;
    if(k.isNull(shape)||!k.isValid(shape))throw Error('Ядро отклонило некорректное тело');
-   const surface=request.op==='surface'||request.op==='inspect-surface'||request.op==='import-surface';
+   const surface=request?.op==='surface'||request?.op==='inspect-surface'||request?.op==='import-surface';
    if(surface&&!k.isShell(shape)&&!k.isFace(shape))throw Error('Ожидалась грань или оболочка');
    const solids=surface?0:this.solidOnly(shape);if(!surface&&(!solids||solids>100))throw Error('Операция должна содержать от 1 до 100 объёмных тел');
    const volume=surface?0:k.getVolume(shape),area=k.getSurfaceArea(shape),bounds=k.getBoundingBox(shape,{precise:true,useTriangulation:false}),center=surface?k.getSurfaceCenterOfMass(shape):k.getCenterOfMass(shape);
-   if(request.op==='surface'&&Math.abs(area-surfaceArea(request.parameters))>area*1e-5)
+   if(request?.op==='surface'&&Math.abs(area-surfaceArea(request.parameters))>area*1e-5)
     throw Error('Не удалось подтвердить площадь поверхности');
-   if(!Number.isFinite(volume)||(!surface&&volume<=0)||!Number.isFinite(area)||area<=0||!Object.values(bounds).every(v=>Number.isFinite(v)&&Math.abs(v)<=MAX_COORDINATE)||!Object.values(center).every(Number.isFinite))throw Error('Не удалось получить корректные свойства объёмной геометрии');
-   if(request.op==='sheet-metal'||request.op==='sheet-z'||request.op==='sheet-strip'){
+   // Assembly placements use world coordinates and may exceed the local model limit.
+   if(!Number.isFinite(volume)||(!surface&&volume<=0)||!Number.isFinite(area)||area<=0||!Object.values(bounds).every(v=>Number.isFinite(v)&&(!request||Math.abs(v)<=MAX_COORDINATE))||!Object.values(center).every(Number.isFinite))throw Error('Не удалось получить корректные свойства объёмной геометрии');
+   if(request?.op==='sheet-metal'||request?.op==='sheet-z'||request?.op==='sheet-strip'){
     const expected=request.op==='sheet-strip'?stripMetrics(request.parameters).volume:
       request.op==='sheet-z'?zSheetMetrics(request.parameters).volume:sheetMetrics(request.parameters).volume;
     if(solids!==1||Math.abs(volume-expected)>expected*1e-5)throw Error('Не удалось подтвердить объём листовой детали');
    }
-   if(request.op==='tube'){
+   if(request?.op==='tube'){
     const expected=tubeMetrics(request.parameters).volume;
     if(solids!==1||Math.abs(volume-expected)>expected*1e-5)throw Error('Не удалось подтвердить объём полой трубы');
    }
    const native=k.toBREP(shape);brep(native);
    // Creation replies are cached under the emitted BREP. Read that snapshot
    // back before meshing so its native ordinals are the ones the catalog uses.
-   const renderShape=request.op==='inspect'||request.op==='inspect-surface'?shape:this.read(native);
+   const renderShape=request?.op==='inspect'||request?.op==='inspect-surface'?shape:this.read(native);
    const mesh=k.meshShape(renderShape,{linearDeflection:.05,angularDeflection:.2,relative:false});
    if(!mesh.triangleCount||mesh.triangleCount>MAX_TRIANGLES||mesh.positions.length!==mesh.normals.length||mesh.positions.length%3||mesh.indices.length!==mesh.triangleCount*3||!mesh.positions.every(Number.isFinite)||!mesh.normals.every(Number.isFinite)||!mesh.indices.every(index=>index<mesh.positions.length/3))throw Error('Неподдерживаемая или слишком сложная сетка отображения');
    const groups=mesh.faceGroups??new Int32Array();
@@ -549,6 +572,5 @@ export class ExactKernelBackend{
    for(let i=0;i<outline.edgeGroups.length;i+=3){const start=outline.edgeGroups[i],end=start+outline.edgeGroups[i+1];for(let j=start;j+5<end;j+=3){lines.push(...outline.points.slice(j,j+3),...outline.points.slice(j+3,j+6));if(lines.length>3_000_000)throw Error('Слишком много рёбер отображения');}}
    if(!lines.every(Number.isFinite))throw Error('Некорректные рёбра отображения');
    return {brep:native,mesh:{positions:mesh.positions,normals:mesh.normals,indices:mesh.indices,faceGroups:groups,...faceIndices},lines:new Float32Array(lines),volume,area,bounds:[[bounds.xmin,bounds.ymin,bounds.zmin],[bounds.xmax,bounds.ymax,bounds.zmax]],center:[center.x,center.y,center.z],topology:{solids,faces:k.subShapeCount(shape,'face'),edges:k.subShapeCount(shape,'edge'),vertices:k.subShapeCount(shape,'vertex')}} satisfies KernelBodyResult;
-  }finally{k.releaseSince(mark);}
  }
 }
