@@ -223,6 +223,30 @@ about Z with two copies at 1 mm spacing along X has three interfering
 pairs. The first pair overlaps by 16 mm³. At 45° with one copy 3.2 mm
 away along X, the boxes overlap but the solids are separated.
 
+### Whole-assembly interference
+
+Open **Сборка → Вхождения деталей → Проверка пересечений** with at least
+two active occurrences. Choose **Проверить** to check every unordered pair
+in the current assembly, including nested occurrences and hidden solids.
+The command uses the solved placements and excludes suppressed outputs.
+It needs no pattern or selection.
+
+World-space bounding boxes eliminate separated pairs and contact with
+zero box overlap. Missing bounds send a solid pair to the exact check.
+The OCCT worker reports each positive common volume in mm³ with both
+occurrence names. The table shows up to 100 results per page. Surface
+or unavailable bodies count toward skipped pairs and make the result partial.
+
+**Остановить** retains completed results. **Проверить** starts a fresh
+scan. Closing the dialog or changing documents discards the scan without
+changing geometry, saved data or undo history. A partial result cannot
+establish clearance.
+
+Run `node src/documents/assemblyInterference.test.cjs` and
+`python -m pytest -q e2e/test_assembly_interference.py` against the preview.
+The browser test checks a 12 mm³ overlap, moves one part clear and verifies
+that Undo restores the previous placement.
+
 ## Sketch mirror
 
 Select a sketch and choose Эскиз → Зеркало or Зеркало эскиза in the sketch
