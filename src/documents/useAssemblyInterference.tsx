@@ -8,8 +8,10 @@ import type {CadDocument} from './documentModel';
 import {checkPatternPairs, type PatternCheck} from './patternInterference';
 
 type Plan = ReturnType<typeof planAssemblyInterference>;
-type Session = {source: CadDocument; plan?: Plan; error?: string};
-type Hit = NonNullable<PatternCheck['example']>;
+type PairIds = readonly [string, string];
+type Highlight = {index: number; ids: PairIds};
+type Session = {source: CadDocument; plan?: Plan; error?: string; highlight?: Highlight};
+type Hit = NonNullable<PatternCheck['example']> & {ids: PairIds};
 
 export function useAssemblyInterference(doc: CadDocument, inAssembly: boolean,
   blocked: boolean, runtime: ExactSelectionRuntime) {
@@ -40,11 +42,18 @@ export function useAssemblyInterference(doc: CadDocument, inAssembly: boolean,
     }
   }
 
-  return {reason, open, dialog: active ?
-    <Analysis session={active} close={() => setSession(undefined)}/> : null};
+  function highlight(pair?: Highlight) {
+    setSession(current => current && current === active ? {...current, highlight: pair} : current);
+  }
+  return {reason, open, pair: active?.highlight?.ids, dialog: active ?
+    <Analysis session={active} highlight={highlight} close={() => setSession(undefined)}/> : null};
 }
 
-function Analysis({session, close}: {session: Session; close: () => void}) {
+function Analysis({session, highlight, close}: {
+  session: Session;
+  highlight: (pair?: Highlight) => void;
+  close: () => void;
+}) {
   const {plan, error} = session;
   const [check, setCheck] = useState<PatternCheck>();
   const [hits, setHits] = useState<Hit[]>([]);
@@ -54,13 +63,16 @@ function Analysis({session, close}: {session: Session; close: () => void}) {
   function start() {
     if (!plan) return;
     stop.current?.();
+    highlight();
     setHits([]);
     stop.current = checkPatternPairs(plan.pairs, plan.world, plan.bodies, new KernelClient(),
       setCheck, ([a, b], volume) => {
-        setHits(previous => [...previous, {names: [a.name, b.name], volume}]);
+        setHits(previous => [...previous, {ids: [a.id, b.id], names: [a.name, b.name], volume}]);
       });
   }
   return <AssemblyInterferenceDialog total={plan?.total ?? 0} skipped={plan?.skipped ?? 0}
     candidates={plan?.pairs.length ?? 0} check={check} hits={hits} error={error}
+    selectedIndex={session.highlight?.index ?? null}
+    onSelect={index => highlight(index !== null && hits[index] ? {index, ids: hits[index].ids} : undefined)}
     onCheck={start} onStop={() => stop.current?.(true)} onCancel={close}/>;
 }
