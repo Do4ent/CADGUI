@@ -2,6 +2,7 @@ import {featureInputs, orderedSketchBodyFeatures, terminalModifiers, updateDeriv
 import type {ExtrusionCapRole} from './extrusionCapReferences';
 import {resolveMirrors} from './mirrorGeometry';
 import {createCircleSketch, curvedProfile, holeRectangle, MIN_HOLE_DEPTH, resolveHolePlacementDepth, sketchPointToWorld, solveSketch, validateSketchModelState} from './model';
+import type {HoleThread} from './thread';
 import type {Sketch, SketchCut, SketchExtrusion, SketchModelState} from './types';
 
 export type HoleParams = {
@@ -14,6 +15,7 @@ export type HoleParams = {
   through?: boolean;
   countersink?: SketchCut['countersink'];
   counterbore?: SketchCut['counterbore'];
+  thread?: HoleThread;
 };
 
 type HoleIds = {sketchId: string; cutId: string; bodyId: string};
@@ -81,6 +83,7 @@ export function createHole(state: SketchModelState, params: HoleParams, ids: Hol
     id: ids.cutId, sketchId: profile.id, bodyId: ids.bodyId, targetBodyId: extrusion.bodyId,
     ...(params.counterbore ? {counterbore: params.counterbore} : {}),
     ...(params.countersink ? {countersink: params.countersink} : {}),
+    ...(params.thread ? {thread: params.thread} : {}),
     depth, targetCap: {featureId, role}, ...(through === true ? {throughHole: true} : {blindHole: true}),
   };
   return validateSketchModelState(updateDerivedFeatureOrder({
@@ -111,6 +114,7 @@ export function holeParameters(state: SketchModelState, cutId: string): HolePara
   return {
     ...(cut.countersink ? {countersink: {...cut.countersink}} : {}),
     ...(cut.counterbore ? {counterbore: {...cut.counterbore}} : {}),
+    ...(cut.thread ? {thread: {...cut.thread}} : {}),
     ...targetCap, x, y, diameter: circle.radius * 2,
     ...(cut.throughHole ? {depth: Math.abs(extrusion.depth), through: true} : {depth: cut.depth}),
   };
@@ -153,10 +157,11 @@ export function editHole(state: SketchModelState, cutId: string, params: HolePar
   }
 
   const sketches = source.sketches.map(item => item.id === sketch.id ? solved : item);
-  const {blindHole, throughHole, countersink, counterbore, ...baseCut} = cut;
+  const {blindHole, throughHole, countersink, counterbore, thread, ...baseCut} = cut;
   const editedCut: SketchCut = {
     ...(params.counterbore ? {counterbore: params.counterbore} : {}),
     ...(params.countersink ? {countersink: params.countersink} : {}),
+    ...(params.thread ? {thread: params.thread} : {}),
     ...baseCut, depth, targetCap: {...targetCap, role: params.role},
     ...(params.through === true ? {throughHole: true} : {blindHole: true}),
   };
