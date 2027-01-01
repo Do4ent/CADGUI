@@ -71,7 +71,9 @@ export function assessPatternOverlap(
   world: ReadonlyMap<string, AssemblyWorldPose>,
   sourceBounds: ReadonlyMap<string, KernelBodyResult['bounds']>,
   candidate?: (copy: AssemblyInstance, other: AssemblyInstance) => void,
+  options?: {overlapToleranceMm?: number; includeUnchecked?: boolean},
 ): PatternOverlap {
+  const tolerance = options?.overlapToleranceMm ?? overlapToleranceMm;
   const boxes = instances.map(instance => {
     const bounds = sourceBounds.get(instance.sourceBodyId);
     const pose = world.get(instance.id);
@@ -91,6 +93,7 @@ export function assessPatternOverlap(
       const otherBox = boxes[otherIndex];
       if (!copyBox || !otherBox) {
         result.uncheckedPairs++;
+        if (options?.includeUnchecked) candidate?.(instances[copyIndex], instances[otherIndex]);
         continue;
       }
 
@@ -99,7 +102,7 @@ export function assessPatternOverlap(
         Math.min(copyBox.max.y, otherBox.max.y) - Math.max(copyBox.min.y, otherBox.min.y),
         Math.min(copyBox.max.z, otherBox.max.z) - Math.max(copyBox.min.z, otherBox.min.z),
       );
-      if (overlap > overlapToleranceMm) {
+      if (overlap > tolerance) {
         result.overlappingPairs++;
         candidate?.(instances[copyIndex], instances[otherIndex]);
         result.example ??= [instances[copyIndex].name, instances[otherIndex].name];
