@@ -197,8 +197,31 @@ The document limit is 100 occurrences. Names start at suffix 2 and cannot
 reuse an existing occurrence or group name. The command checks the local
 and world placement bounds before committing.
 
-Run `node src/documents/assemblyPattern.test.cjs` and
-`pytest -q e2e/test_assembly_pattern.py` against the preview server.
+### Exact interference in the pattern preview
+
+Choose **Проверить пересечения тел** when the preview reports overlapping
+boxes. For each candidate pair, a separate OCCT worker applies the resolved
+world positions and rotations to the two source BREP shapes. It computes
+the common solid volume in mm³. Only positive volume counts as interference.
+Contact along a face, an edge or a point contributes zero.
+
+The result gives the number of interfering pairs and the names and volume
+of the first positive pair. Each pair is counted once. Existing pairs without
+new copies, pairs with unavailable bounds and overlaps below the bounding
+box threshold are outside this check. Surfaces are skipped. A partial check
+or a kernel failure does not certify clearance of the remaining pairs.
+
+Choose **Остановить проверку** to retain the partial count. Changing the
+draft, closing the dialog or switching documents discards the check.
+Confirmation remains available. The analysis creates no document history
+entry and does not change source geometry.
+
+Run `node src/documents/assemblyPattern.test.cjs`, `node src/kernel/backend.test.cjs`
+and `node src/kernel/client.test.cjs`. Against the production preview, run
+`pytest -q e2e/test_assembly_pattern.py`. A 2 × 3 × 4 mm box rotated 90°
+about Z with two copies at 1 mm spacing along X has three interfering
+pairs. The first pair overlaps by 16 mm³. At 45° with one copy 3.2 mm
+away along X, the boxes overlap but the solids are separated.
 
 ## Sketch mirror
 
@@ -335,7 +358,5 @@ These improvements are tracked separately from the four Ribbon entries.
 
 - Shared parameter selects are implemented in the hole, pattern, mirror and dimension
   dialogs. Reuse them as more parameter dialogs are updated.
-- Offer optional exact solid interference checks for candidate pairs flagged
-  by assembly pattern bounding boxes.
 - Verify AnyIO compatibility before adopting pytest 10. The current test
   requirements cap pytest below 10 and do not directly install AnyIO.

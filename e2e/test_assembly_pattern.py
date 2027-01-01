@@ -1,4 +1,4 @@
-"""Linear assembly patterns preview world-space copies and commit them atomically."""
+"""Linear assembly patterns preview, check, and commit world-space copies."""
 
 from playwright.sync_api import expect
 
@@ -37,7 +37,9 @@ def test_assembly_pattern_preview_cancel_validation_and_history(page, tmp_path):
     step = dialog.get_by_label('Шаг (мм)', exact=True)
     prefix = dialog.get_by_label('Префикс имени', exact=True)
     confirm = dialog.get_by_role('button', name='ОК', exact=True)
+    check = dialog.get_by_role('button', name='Проверить пересечения тел', exact=True)
     overlap = dialog.get_by_text('Перекрытие габаритных рамок', exact=False)
+    intersections = dialog.get_by_text('Пересечений тел: 3', exact=False)
 
     def fill_pattern(direction, spacing):
         seed_field.select_option(seed_id)
@@ -66,6 +68,18 @@ def test_assembly_pattern_preview_cancel_validation_and_history(page, tmp_path):
     expect(overlap).to_contain_text('Проверка пересечений тел не выполнялась.')
     expect(confirm).to_be_enabled()
     assert_preview([[9, 3, 5], [10, 3, 5]])
+    check.click()
+    expect(intersections).to_be_visible(timeout=120000)
+    # The first adjacent pair shares a 2 × 2 × 4 mm box.
+    expect(dialog).to_contain_text('· 16 мм³.')
+    expect(confirm).to_be_enabled()
+    assert_preview([[9, 3, 5], [10, 3, 5]])
+
+    prefix.fill('Черновик')
+    expect(intersections).not_to_be_visible()
+    expect(overlap).to_contain_text('пар: 3')
+    expect(overlap).to_contain_text('Проверка пересечений тел не выполнялась.')
+    prefix.fill('Опора')
     step.fill('3')
     expect(overlap).not_to_be_visible()
     assert_preview([[11, 3, 5], [14, 3, 5]])
@@ -144,3 +158,36 @@ def test_assembly_pattern_preview_cancel_validation_and_history(page, tmp_path):
     assert reopened['exactModel'] == source
     for occurrence in occurrences:
         assert_world_pose(page, occurrence['id'], occurrence['position'], 90)
+
+
+def test_assembly_pattern_exact_check_rejects_rotated_box_bounds_false_positive(page, tmp_path):
+    prepare(page)
+    create_box(page)
+    source = save_document(page, tmp_path, 'pattern-oblique-source.json')['exactModel']
+    source_id = source['bodies'][0]['id']
+    page.get_by_role('button', name='Сборка', exact=True).click()
+    add_occurrence(page, source_id, 'Повернутая опора', [8, 3, 5], [0, 0, 45])
+    before = save_document(page, tmp_path, 'pattern-oblique-before.json')
+
+    ribbon = page.get_by_label('Контекстные команды: Сборка', exact=True)
+    ribbon.locator('[data-ribbon-action="pattern"]').click()
+    dialog = page.get_by_role('dialog', name='Линейный массив', exact=True)
+    dialog.get_by_label('Ось массива', exact=True).select_option('X')
+    dialog.get_by_label('Количество', exact=True).fill('2')
+    dialog.get_by_label('Префикс имени', exact=True).fill('Новая опора')
+    # 3.2 mm is below the rotated AABB's X span (5/sqrt(2)), while its
+    # projection onto the box's local X exceeds the 2 mm solid width.
+    dialog.get_by_label('Шаг (мм)', exact=True).fill('3.2')
+    overlap = dialog.get_by_text('Перекрытие габаритных рамок', exact=False)
+    expect(overlap).to_contain_text('пар: 1', timeout=120000)
+
+    dialog.get_by_role('button', name='Проверить пересечения тел', exact=True).click()
+    expect(dialog.get_by_text('Пересечений тел: 0', exact=False)).to_be_visible(timeout=120000)
+    expect(overlap).to_contain_text('пар: 1')
+    expect(dialog.get_by_role('button', name='ОК', exact=True)).to_be_enabled()
+    dialog.get_by_role('button', name='Отмена', exact=True).click()
+    expect(dialog).not_to_be_visible()
+    expect(page.locator('[data-assembly-instance]')).to_have_count(1)
+    canceled = save_document(page, tmp_path, 'pattern-oblique-canceled.json')
+    assert canceled['assemblyInstances'] == before['assemblyInstances']
+    assert canceled['exactModel'] == source

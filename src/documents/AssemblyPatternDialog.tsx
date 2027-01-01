@@ -5,19 +5,25 @@ import {validateNumber} from '../components/dialog/validation';
 import {ParameterSelect} from '../components/dialog/ParameterSelect';
 import type {AssemblyInstance} from './assemblyInstances';
 import type {PatternOverlap, PatternParams} from './assemblyPattern';
+import type {PatternCheck} from './patternInterference';
 
 interface Props {
   instances: readonly AssemblyInstance[];
   error: string;
   overlap?: PatternOverlap;
+  exact?: PatternCheck;
   onPreview: (params: PatternParams | null) => void;
+  onCheck: () => void;
+  onStop: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 type PatternDraft = Omit<PatternParams, 'count' | 'step'> & {count: string; step: string};
 
-export function AssemblyPatternDialog({instances, error, overlap, onPreview, onConfirm, onCancel}: Props) {
+const volumeFormat = new Intl.NumberFormat('ru-RU', {maximumSignificantDigits: 6});
+
+export function AssemblyPatternDialog({instances, error, overlap, exact, onPreview, onCheck, onStop, onConfirm, onCancel}: Props) {
   const [draft, setDraft] = useState<PatternDraft>(() => ({
     sourceId: instances[0]?.id ?? '',
     axis: 'X',
@@ -45,6 +51,7 @@ export function AssemblyPatternDialog({instances, error, overlap, onPreview, onC
   }, [params, onPreview]);
 
   const previewReady = params !== null && params === previewedParams;
+  const checkRunning = exact?.status === 'running';
   return <Dialog open title="Линейный массив" onCancel={onCancel} onConfirm={onConfirm}
     confirmDisabled={!previewReady || Boolean(error)}>
     <ParameterSelect label="Исходное вхождение" icon="profile" value={hasSource ? draft.sourceId : ''} onChange={event => {
@@ -73,11 +80,28 @@ export function AssemblyPatternDialog({instances, error, overlap, onPreview, onC
     <ParameterField label="Префикс имени" icon="profile" inputMode="text" value={draft.prefix}
       onChange={prefix => setDraft({...draft, prefix})}
       help="Имена независимых копий состоят из префикса, пробела и номера, начиная с 2."/>
+    {previewReady && !!overlap?.overlappingPairs && <div>
+      <button type="button" onClick={checkRunning ? onStop : onCheck}>
+        {checkRunning ? 'Остановить проверку' : 'Проверить пересечения тел'}
+      </button>
+    </div>}
     <div role="status" aria-atomic="true">
       {previewReady && overlap?.example && <div>
         Перекрытие габаритных рамок · пар: {overlap.overlappingPairs}.
         {' '}Например, «{overlap.example[0]}» и «{overlap.example[1]}».
-        {' '}Проверка пересечений тел не выполнялась.
+        {!exact && ' Проверка пересечений тел не выполнялась.'}
+      </div>}
+      {previewReady && exact && <div>
+        {exact.status === 'running' && <>Проверка пересечений тел · пар: {exact.checked} из {exact.total}.</>}
+        {exact.status === 'error' && exact.checked === 0 && <>Проверка пересечений тел недоступна.</>}
+        {exact.status !== 'running' && (exact.status === 'done' || exact.checked > 0) && <>
+          {exact.checked < exact.total && <>Проверка частичная · пар: {exact.checked} из {exact.total}.{' '}</>}
+          Пересечений тел: {exact.hits}.
+        </>}
+        {exact.example && <>
+          {' '}Например, «{exact.example.names[0]}» и «{exact.example.names[1]}» · {volumeFormat.format(exact.example.volume)} мм³.
+        </>}
+        {exact.status === 'error' && exact.error && <> {exact.error}</>}
       </div>}
       {previewReady && !!overlap?.uncheckedPairs && <div>
         Не удалось проверить габаритные рамки · пар: {overlap.uncheckedPairs}.

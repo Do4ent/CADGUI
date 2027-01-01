@@ -7,9 +7,39 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  const ok=(v)=>{checks++;assert.ok(v);},equal=(a,b)=>{checks++;assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));},near=(a,b)=>{checks++;assert.ok(Math.abs(a-b)<=1e-6*Math.max(1,Math.abs(b)),`${a} != ${b}`);};
  const request=input=>{const count=kernel.shapeCount;try{return backend.execute(input);}finally{equal(kernel.shapeCount,count);}};
  const reject=input=>{checks++;assert.throws(()=>request(input));};
+ const overlap=(a,b)=>{
+  const count=kernel.shapeCount;
+  try{return backend.interferenceVolume(a,b);}
+  finally{equal(kernel.shapeCount,count);}
+ };
+ const placed=(body,position=[0,0,0],quaternion=[0,0,0,1])=>({brep:body.brep,position,quaternion});
  function mesh(body){const m=body.mesh;ok(body.volume>0&&body.area>0);ok(m.positions.length>0&&m.positions.length===m.normals.length);ok(m.indices.length>0&&m.indices.length%3===0);ok(m.positions.every(Number.isFinite)&&m.normals.every(Number.isFinite));ok(m.indices.every(i=>i>=0&&i<m.positions.length/3));ok(m.faceGroups.length>0&&m.faceGroups.length%3===0);let covered=0;for(let i=0;i<m.faceGroups.length;i+=3){const start=m.faceGroups[i],count=m.faceGroups[i+1];ok(start>=0&&start%3===0&&count>0&&count%3===0&&start+count<=m.indices.length);covered+=count;}equal(covered,m.indices.length);ok(body.lines.length>0&&body.lines.length%6===0&&body.lines.every(Number.isFinite));}
  try{
  const box=request({op:'box',size:[2,3,4],origin:[0,0,0]});near(box.volume,24);near(box.area,52);equal(box.topology.solids,1);equal(box.topology.faces,6);for(let i=0;i<3;i++){near(box.bounds[0][i],0);near(box.bounds[1][i],[2,3,4][i]);}mesh(box);
+ {
+  const base=placed(box),s=Math.SQRT1_2;
+  near(overlap(base,placed(box,[1,0,0])),12);
+  near(overlap(placed(box,[2e6,0,0]),placed(box,[2e6+1,0,0])),12);
+  const rotatedZ=placed(box,[3,0,0],[0,0,s,s]);
+  const rotatedX=placed(box,[1,4,0],[s,0,0,s]);
+  near(overlap(rotatedZ,rotatedX),12);
+  near(overlap(rotatedX,rotatedZ),12);
+  const offset=request({op:'box',size:[2,3,4],origin:[1,2,3]});
+  near(overlap(rotatedZ,placed(offset,[5,-1,-3],[0,0,s,s])),24);
+  for(const p of [[2,0,0],[2,3,0],[2,3,4],[5,0,0]]) equal(overlap(base,placed(box,p)),0);
+  const round=request({op:'cylinder',radius:1,height:2,origin:[0,0,0]});
+  // Both projections overlap along X and Y, while the cylinders are separate.
+  equal(overlap(placed(round),placed(round,[1.5,1.5,0])),0);
+  for(const invalid of [
+   {...base,brep:'invalid'},
+   {...base,brep:'CASCADE Topology V3\nmalformed'},
+   placed(box,[Infinity,0,0]),
+   placed(box,[0,0,0],[0,0,0,0]),
+   placed(box,[0,0,0],[0,0,0,2]),
+   placed(box,[0,0,0],[0,0,0,NaN]),
+  ]) assert.throws(()=>overlap(base,invalid));
+  console.log('PASS OCCT interference volume, world poses, contact, and overlapping bounds');
+ }
  for(const parameters of [
   {kind:'loft',radius:10,endRadius:20,length:60,keep:50,extension:20},
   {kind:'sweep',radius:10,pathRadius:40,angle:90,keep:100,extension:0},
@@ -20,6 +50,7 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   near(skin.area,parameters.kind==='loft'?Math.PI*(25*Math.hypot(30,5)+600):400*Math.PI**2);
   near(request({op:'inspect-surface',brep:skin.brep}).area,skin.area);
   reject({op:'inspect',brep:skin.brep});
+  assert.throws(()=>overlap(placed(box),placed(skin)),/объёмные тела/);
   const text=request({op:'export-surface',brep:skin.brep});
   near(request({op:'import-surface',text}).area,skin.area);
   reject({op:'import-step',text});
@@ -191,6 +222,7 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  equal(planarFaces(bore.brep).cylinders,boreCatalog.cylinders);
  const shifted=request({op:'box',size:[2,3,4],origin:[1,0,0]});for(const [kind,value] of [['fuse',36],['common',12],['cut',12]]){const result=request({op:'boolean',kind,a:box.brep,b:shifted.brep});near(result.volume,value);mesh(result);}
  const distant=request({op:'box',size:[2,3,4],origin:[10,0,0]}),disjoint=request({op:'boolean',kind:'fuse',a:box.brep,b:distant.brep});near(disjoint.volume,48);equal(disjoint.topology.solids,2);mesh(disjoint);
+ near(overlap(placed(disjoint),placed(disjoint,[1,0,0])),24);
  const bevelSize=.5;
  const bevel={op:'edge-modifier',brep:box.brep,edgeIndex:0,size:bevelSize};
  for(const [kind,section] of [['fillet',1-Math.PI/4],['chamfer',.5]]){

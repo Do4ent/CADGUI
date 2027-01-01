@@ -1,4 +1,6 @@
-import {useCallback,useEffect,useMemo,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {KernelClient} from '../kernel/client';
+import {checkPatternPairs, type PatternCheck, type PatternPair} from './patternInterference';
 import {AssemblyPatternDialog} from './AssemblyPatternDialog';
 import {assessPatternOverlap,linearPattern,type PatternParams} from './assemblyPattern';
 import {resolveAssemblyHierarchy} from './assemblyHierarchy';
@@ -44,7 +46,7 @@ export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:
    return {next,copies,world};
   }catch(error){return {error:error instanceof Error?error.message:String(error)};}
  },[active,count,doc]);
- const overlap=useMemo(()=>{
+ const assessment=useMemo(()=>{
   if(!result?.next)return undefined;
   const sourceBounds=new Map<string,KernelBodyResult['bounds']>();
   const bodies=new Map(doc.exactModel.bodies.map(body=>[body.id,body]));
@@ -53,8 +55,23 @@ export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:
    const bounds=body&&exactRuntime?.inspection(body)?.result?.bounds;
    if(bounds)sourceBounds.set(id,bounds);
   }
-  return assessPatternOverlap(result.next,count,result.world,sourceBounds);
+  const pairs:PatternPair[]=[];
+  const overlap=assessPatternOverlap(result.next,count,result.world,sourceBounds,(a,b)=>pairs.push([a,b]));
+  // Unrelated inspections also bump exactVersion. Only invalidate the
+  // check when this draft or its own set of available bounds changes.
+  return {overlap,pairs,bodies,world:result.world,boundsKey:JSON.stringify([...sourceBounds])};
  },[result,count,doc.exactModel.bodies,exactRuntime,exactVersion]);
+ const [exact,setExact]=useState<PatternCheck>();
+ const stop=useRef<ReturnType<typeof checkPatternPairs>>();
+ useLayoutEffect(()=>{
+  setExact(undefined);
+  return ()=>{stop.current?.();stop.current=undefined;};
+ },[result,assessment?.boundsKey]);
+ function check(){
+  if(!assessment?.pairs.length)return;
+  stop.current?.();
+  stop.current=checkPatternPairs(assessment.pairs,assessment.world,assessment.bodies,new KernelClient(),setExact);
+ }
  const cancel=()=>setSession(null);
  const confirm=()=>{
   if(!active||!result?.next)return;
@@ -63,5 +80,6 @@ export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:
  };
  return {open,reason,copies:result?.copies,dialog:active&&doc.assemblyInstances?
   <AssemblyPatternDialog instances={doc.assemblyInstances} error={active.error||result?.error||''}
-   overlap={overlap} onPreview={preview} onConfirm={confirm} onCancel={cancel}/>:null};
+   overlap={assessment?.overlap} exact={exact} onCheck={check} onStop={()=>stop.current?.(true)}
+   onPreview={preview} onConfirm={confirm} onCancel={cancel}/>:null};
 }

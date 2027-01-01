@@ -83,8 +83,16 @@ export type BooleanTopologyInspection = {
   /** Adjacent result face indices for each result edge of a replayed sketch cut. */
   resultEdgeFaces?: number[][];
 };
-export type KernelWorkerRequest=KernelRequest|BooleanTopologyRequest|{op:'planar-faces';brep:string;includeEdges?:boolean};
-export type KernelWorkerOutput=KernelOutput|PlanarFaceInspection|BooleanTopologyInspection;
+export type InterferenceOperand = {
+  brep: string;
+  position: Vec3;
+  /** Unit world rotation in Three.js x, y, z, w order. */
+  quaternion: [number, number, number, number];
+};
+export type KernelWorkerRequest=KernelRequest|BooleanTopologyRequest|{op:'planar-faces';brep:string;includeEdges?:boolean}|
+ {op:'interference-volume';a:InterferenceOperand;b:InterferenceOperand};
+export type KernelWorkerOutput=KernelOutput|PlanarFaceInspection|BooleanTopologyInspection|
+ {kind:'interference-volume';volume:number};
 export type KernelWorkerReply={id:number;result:KernelWorkerOutput}|{id:number;error:string};
 /** Transient session-local reference, not persistent topology naming. */
 export type ExactSelection={reference:import('./references').GeometryReference;renderScope:string|null};
