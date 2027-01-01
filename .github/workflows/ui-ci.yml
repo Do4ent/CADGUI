@@ -21,7 +21,17 @@ jobs:
         id: changes
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node scripts/ci-scope.cjs "$GITHUB_EVENT_NAME" "$BASE_SHA" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+        shell: bash
+        run: |
+          # A proposed classifier cannot decide how its own change is tested.
+          scope=full
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             result=$(git show "$BASE_SHA:scripts/ci-scope.cjs" 2>/dev/null |
+               node - "$GITHUB_EVENT_NAME" "$BASE_SHA" "$GITHUB_SHA") &&
+             [[ "$result" == "scope=docs" ]]; then
+            scope=docs
+          fi
+          echo "scope=$scope" | tee -a "$GITHUB_OUTPUT"
       - name: Check documentation and scope rules
         if: steps.changes.outputs.scope == 'docs'
         env:

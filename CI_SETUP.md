@@ -14,6 +14,10 @@ non-executable `.md` file in one of these locations:
 - At the repository root as `README.md`, `AGENTS.md`, `TEST_REPORT.md`,
   `CI_SETUP.md`, or `THIRD_PARTY_NOTICES.md`
 
+The workflow runs the classifier stored in the base commit. Changes to
+the classifier itself take the full route. A missing script or unexpected
+result also selects full CI.
+
 The classifier uses Git's raw diff with rename detection disabled. A rename
 is evaluated as a deletion and an addition so both paths must qualify.
 For deletions it checks the removed path and its previous file mode. A mode
