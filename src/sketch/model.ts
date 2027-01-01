@@ -1,4 +1,4 @@
-import {validateCountersink} from '../kernel/countersink';
+import {validateCounterbore, validateCountersink} from '../kernel/countersink';
 import {resolveMirrors} from './mirrorGeometry';
 import type {MirrorLink} from './types';
 import {suppressionFeatures,suppressedOutputIds,validateSuppressedFeatureRecords} from './suppressionValidation';
@@ -65,10 +65,12 @@ function rectangleEdges(points: Point[]) {
   return {edges, winding};
 }
 
+type HoleEntry = Pick<SketchCut, 'countersink' | 'counterbore'>;
+
 export function resolveHolePlacementDepth(
   profile: ReturnType<typeof rectangleEdges>, origin: [number, number, number],
   thickness: number, x: number, y: number, radius: number, depth: number, through: boolean,
-  countersink?: SketchCut['countersink'],
+  {countersink, counterbore}: HoleEntry,
 ): number {
   if (!profile) throw Error('Отверстие требует исходное прямоугольное выдавливание в плоскости XY.');
   if (!Number.isFinite(radius) || radius < MIN_RADIUS) throw Error('Диаметр отверстия должен быть от 0.00002 мм.');
@@ -82,8 +84,12 @@ export function resolveHolePlacementDepth(
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error('Укажите координаты центра отверстия.');
 
   const length = through ? Math.abs(thickness) : depth;
+  if (counterbore !== undefined) {
+    if (countersink !== undefined) throw Error('Выберите зенковку или цековку.');
+    validateCounterbore(2 * radius, counterbore, length);
+  }
   if (countersink !== undefined) validateCountersink(2 * radius, countersink, length);
-  const entryRadius = countersink ? countersink.diameter / 2 : radius;
+  const entryRadius = (counterbore?.diameter ?? countersink?.diameter ?? 2 * radius) / 2;
   const {edges, winding} = profile;
   const [originX, originY] = origin;
   const localX = x - originX;
@@ -91,6 +97,7 @@ export function resolveHolePlacementDepth(
   const fits = edges.every(({start: [edgeX, edgeY], ux, uy}) =>
     winding * (ux * (localY - edgeY) - uy * (localX - edgeX)) > entryRadius,
   );
+  if (!fits && counterbore) throw Error('Цековка должна быть полностью внутри грани выдавливания.');
   if (!fits && countersink) throw Error('Зенковка должна быть полностью внутри грани выдавливания.');
   if (!fits) throw Error('Вся окружность отверстия должна быть внутри грани выдавливания.');
   return length;
@@ -105,21 +112,25 @@ export function holeRectangle(sketch: Sketch | undefined) {
   return undefined;
  }
 }
-function holeProfileDepth(source: Sketch, extrusion: SketchExtrusion, sketch: Sketch, depth: number, through: boolean, countersink?: SketchCut['countersink']): number {
+function holeProfileDepth(source: Sketch, extrusion: SketchExtrusion, sketch: Sketch, depth: number, through: boolean, entry: HoleEntry): number {
  if (sketch.plane !== 'XY' || sketch.holes?.length || sketch.geometry?.kind !== 'circle') {
   throw Error('Отверстие требует один круглый профиль в плоскости XY.');
  }
  const circle = curvedProfile(sketch);
  if (circle?.kind !== 'circle') return fail('некорректный круглый профиль отверстия');
  const [x, y] = sketchPointToWorld(sketch.plane, sketch.origin, circle.center);
- return resolveHolePlacementDepth(holeRectangle(source), source.origin, extrusion.depth, x, y, circle.radius, depth, through, countersink);
+ return resolveHolePlacementDepth(holeRectangle(source), source.origin, extrusion.depth, x, y, circle.radius, depth, through, entry);
 }
 function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions: readonly SketchExtrusion[]): SketchCut {
  const hasTargetCap=!!value&&typeof value==='object'&&Object.hasOwn(value,'targetCap');
  const hasBlindHole=!!value&&typeof value==='object'&&Object.hasOwn(value,'blindHole');
  const hasThroughHole=!!value&&typeof value==='object'&&Object.hasOwn(value,'throughHole');
+ const hasCounterbore=!!value&&typeof value==='object'&&Object.hasOwn(value,'counterbore');
  const hasCountersink=!!value&&typeof value==='object'&&Object.hasOwn(value,'countersink');
- const cut=obj(value,['id','sketchId','bodyId','targetBodyId','depth',...(hasTargetCap?['targetCap']:[]),...(hasBlindHole?['blindHole']:[]),...(hasThroughHole?['throughHole']:[]),...(hasCountersink?['countersink']:[])]);
+ const cut=obj(value,['id','sketchId','bodyId','targetBodyId','depth',...(hasTargetCap?['targetCap']:[]),...(hasBlindHole?['blindHole']:[]),...(hasThroughHole?['throughHole']:[]),...(hasCountersink?['countersink']:[]),...(hasCounterbore?['counterbore']:[])]);
+ if(hasCounterbore&&!hasBlindHole&&!hasThroughHole)return fail('цековка требует глухое или сквозное отверстие');
+ const step=hasCounterbore?obj(cut.counterbore,['diameter','depth']):undefined;
+ const counterbore=step?{diameter:num(step.diameter),depth:num(step.depth)}:undefined;
  if(hasCountersink&&!hasBlindHole&&!hasThroughHole)return fail('зенковка требует глухое или сквозное отверстие');
  const sink=hasCountersink?obj(cut.countersink,['diameter','angle']):undefined;
  const countersink=sink?{diameter:num(sink.diameter),angle:num(sink.angle)}:undefined;
@@ -137,10 +148,11 @@ function parseSketchCut(value: unknown, sketches: readonly Sketch[], extrusions:
  const source=extrusion&&sketches.find(item=>item.id===extrusion.sketchId);
  if(!extrusion||!source||source.plane!==sketch.plane)return fail('неверная опора на грань выдавливания');
  if(depth<1e-5)return fail('глубина выреза от грани должна быть положительной');
- const resolvedDepth=hasBlindHole||hasThroughHole?holeProfileDepth(source,extrusion,sketch,depth,hasThroughHole,countersink):depth;
+ const resolvedDepth=hasBlindHole||hasThroughHole?holeProfileDepth(source,extrusion,sketch,depth,hasThroughHole,{countersink,counterbore}):depth;
  return {id,sketchId,bodyId,targetBodyId,depth:resolvedDepth,targetCap:{featureId,role},
   ...(hasThroughHole?{throughHole:true}:hasBlindHole?{blindHole:true}:{}),
   ...(countersink?{countersink}:{}),
+  ...(counterbore?{counterbore}:{}),
  };
 }
 function parseEdgeModifier(value: unknown): EdgeModifierFeature {
