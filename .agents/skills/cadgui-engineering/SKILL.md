@@ -28,3 +28,14 @@ description: Coordinate Do4ent/CADGUI development with GPT-6.3 Astra assigning a
 ## Deliver
 
 Open a small PR for each delivery. Verify hosted CI on the exact commit against the intended base before merging into `main`. After each finished item report its roadmap section, status and overall closed and total package counts. Before pausing, record branch, SHA, PR, CI evidence, remaining work and a resume command in the delivery checkpoint.
+
+## Release completed worktrees
+
+In a checkout with [automatic cleanup](../../../docs/WORKTREE_CLEANUP.md)
+enabled, the integration owner marks each finished worktree from primary
+main with `npm run worktrees:cleanup -- --mark <absolute-path>`. Wait until
+all users, agents, previews and tests have released that path. Mark the
+tested PR worktree before fast-forwarding main. Confirm the post-merge
+report. If main is already current, preview with `npm run worktrees:cleanup`
+and apply with `npm run worktrees:cleanup -- --apply`. Preserve skipped
+worktrees, branches, untracked data and forced-removal safeguards.
