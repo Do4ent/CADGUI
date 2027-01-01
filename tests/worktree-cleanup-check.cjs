@@ -45,7 +45,7 @@ try {
   git(main, 'config', 'user.email', 'cleanup@example.invalid')
   git(main, 'config', 'core.hooksPath', path.join(sandbox, 'disabled hooks'))
   git(main, 'config', 'commit.gpgsign', 'false')
-  commitFile(main, '.gitignore', '.env\n')
+  commitFile(main, '.gitignore', '.env\ntsconfig.tsbuildinfo\nnode_modules\n')
   commitFile(main, 'tracked.txt', 'original\n')
 
   const merged = addWorktree('merged', false)
@@ -69,6 +69,13 @@ try {
   writeFileSync(path.join(untracked, 'local.txt'), 'untracked data\n')
   const ignored = addWorktree('ignored')
   writeFileSync(path.join(ignored, '.env'), 'EXAMPLE=fixture\n')
+  const regenerated = addWorktree('regenerated', false)
+  writeFileSync(path.join(regenerated,'tsconfig.tsbuildinfo'), 'old cache')
+  cleanup('--mark', regenerated)
+  writeFileSync(path.join(regenerated,'tsconfig.tsbuildinfo'), 'new cache contents')
+  const history = addWorktree('local-history')
+  git(history,'commit','-q','--allow-empty','-m','Only in reflog')
+  git(history,'reset','--soft','HEAD^')
   const locked = addWorktree('locked')
   git(main, 'worktree', 'lock', '--reason', 'Keep this checkout', locked)
   const unmerged = addWorktree('unmerged', false)
@@ -78,7 +85,7 @@ try {
   git(moved, 'commit', '-q', '--allow-empty', '-m', 'Change HEAD with the same tree')
   assert.equal(git(main, 'rev-parse', 'main^{tree}'), git(moved, 'rev-parse', 'HEAD^{tree}'))
 
-  const preserved = [main, unmarked, dirty, untracked, ignored, locked, unmerged, moved]
+  const preserved = [main, unmarked, dirty, untracked, ignored, regenerated, history, locked, unmerged, moved]
   const released = [merged, squashed]
   const branchesBefore = git(main, 'show-ref', '--heads')
   const worktreesBefore = git(main, 'worktree', 'list', '--porcelain')
@@ -106,6 +113,10 @@ try {
   git(main, 'config', '--unset', 'core.hooksPath')
   const auto = addWorktree('automatic', false)
   commitFile(auto, 'ready.txt', 'ok')
+  const shared = path.join(main,'node_modules')
+  require('node:fs').mkdirSync(shared)
+  writeFileSync(path.join(shared,'sentinel'),'shared')
+  require('node:fs').symlinkSync(shared,path.join(auto,'node_modules'),'junction')
   cleanup('--mark', auto)
   const kept = addWorktree('unmarked-again')
   cleanup('--unmark', kept)
@@ -113,6 +124,7 @@ try {
   cleanup('--install')
   git(main, 'merge', '-q', '--ff-only', 'automatic')
   assert.ok(!existsSync(auto))
+  assert.equal(readFileSync(path.join(shared,'sentinel'),'utf8'),'shared')
   assert.ok(existsSync(kept))
   assert.equal(git(main,'rev-parse','automatic'),git(main,'rev-parse','main'))
   console.log('Worktree cleanup checks passed.')

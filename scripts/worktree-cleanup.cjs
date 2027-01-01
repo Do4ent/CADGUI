@@ -35,16 +35,24 @@ function generated(dir, file) {
     info.size === fs.statSync(source).size && fs.readFileSync(full).equals(fs.readFileSync(source));
 }
 
-function unsafe(dir, meta) {
-  for (const name of ['MERGE_HEAD','CHERRY_PICK_HEAD','REVERT_HEAD','rebase-merge','rebase-apply',
+function snapshot(dir, meta) {
+  if (fs.realpathSync(dir) !== dir) throw Error('Checkout path redirected');
+  for (const name of ['MERGE_HEAD','AUTO_MERGE','CHERRY_PICK_HEAD','REVERT_HEAD','rebase-merge','rebase-apply',
     'sequencer','BISECT_LOG','index.lock']) {
-    if (fs.existsSync(path.join(meta,name))) return 'Git operation in progress';
+    if (fs.existsSync(path.join(meta,name))) throw Error('Git operation in progress');
   }
-  if (git(dir,'ls-files','-v','-z').split('\0').some(line => /^[a-zS] /.test(line))) return 'hidden index changes possible';
+  const previous = git(dir,'reflog','show','--format=%H','HEAD').split('\n').filter(Boolean);
+  if (previous.length && git(dir,'rev-list','--max-count=1',...previous,'--not','--all')) {
+    throw Error('Checkout history contains commits without a current ref');
+  }
+  if (git(dir,'ls-files','-v','-z').split('\0').some(line => /^[a-zS] /.test(line))) throw Error('Hidden index changes possible');
   const entries = git(dir,'status','--porcelain=v1','--ignored','--untracked-files=all','--ignore-submodules=none','-z');
-  for (const entry of entries.split('\0').filter(Boolean)) {
-    if (!entry.startsWith('!! ') || !generated(dir, entry.slice(3))) return 'local files or changes';
-  }
+  return entries.split('\0').filter(Boolean).map(entry => {
+    const file = entry.slice(3);
+    if (!entry.startsWith('!! ') || !generated(dir, file)) throw Error('Local files or changes');
+    const info = fs.lstatSync(path.join(dir,file), {bigint:true});
+    return [file, String(info.ino), String(info.size), String(info.ctimeNs)];
+  });
 }
 
 function install(root) {
@@ -101,23 +109,22 @@ function main(args, hook) {
       if (git(dir,'rev-parse','--show-toplevel') !== dir ||
           path.dirname(meta) !== metadata || (!marking && marked.get(dir) !== meta)) continue;
       const record = path.join(meta,'cadgui-release.json');
-      const identity = JSON.stringify({dir, HEAD, branch});
+      const identity = () => JSON.stringify({dir, HEAD, branch, files:snapshot(dir,meta)});
       if (marking) {
         if (mode === '--unmark') fs.unlinkSync(record);
-        else fs.writeFileSync(record,identity,{flag:'wx'});
+        else fs.writeFileSync(record,identity(),{flag:'wx'});
         console.log(mode, dir);
         return;
       }
       if (!fs.existsSync(record)) continue;
       let reason;
-      if (fs.readFileSync(record,'utf8') !== identity) reason = 'checkout changed';
+      if (fs.readFileSync(record,'utf8') !== identity()) reason = 'checkout changed';
       else if (!trees.has(git(dir,'rev-parse','HEAD^{tree}'))) reason = 'tree absent from main history';
-      else reason = unsafe(dir,meta);
       if (reason) { console.log('Keep',dir,reason); continue; }
       if (mode === '--apply') {
         const current = list(root).find(item => item.worktree === dir);
         if (!current || current.locked || current.prunable || current.HEAD !== HEAD ||
-            current.branch !== branch || fs.readFileSync(record,'utf8') !== identity) continue;
+            current.branch !== branch || fs.readFileSync(record,'utf8') !== identity()) continue;
         git(root,'worktree','remove','--',dir);
       }
       console.log(mode === '--apply' ? 'Removed' : 'Would remove',dir);

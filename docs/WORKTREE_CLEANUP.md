@@ -10,7 +10,8 @@ GitHub Actions has no access to the developer's worktrees.
 2. After the owner has stopped work, tests and preview servers, run
    `npm run worktrees:cleanup -- --mark /absolute/path/to/finished-checkout`.
    This records the current path, branch and commit in that worktree's Git
-   metadata. Marking does not remove files. Use `--unmark PATH` before
+   metadata. Changes to the generated file inventory or timestamps also
+   invalidate the release. Marking does not remove files. Use `--unmark PATH` before
    resuming work, or use `git worktree lock PATH` to protect a checkout.
 3. Preview eligible removals with `npm run worktrees:cleanup`. After a
    successful local merge or fast-forward into primary main, Git runs the
@@ -25,7 +26,8 @@ locked and unmarked checkouts are skipped. The script does not prune Git
 registrations or use forced removal.
 
 The final check blocks staged, unstaged, untracked and unknown ignored
-files, hidden index flags and in-progress Git operations. Marking authorizes
+files, hidden index flags, unresolved merge metadata and commits in the
+checkout reflog without a current ref. Marking authorizes
 discarding the following generated files with the checkout: the shared
 node_modules symlink, tsconfig.tsbuildinfo, standard pytest and Python test
 caches, Vite dist/index.html, hashed JS, CSS and WASM assets, and copies
