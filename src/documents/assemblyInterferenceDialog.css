@@ -1,0 +1,35 @@
+.assembly-interference-scroll {
+  max-width: min(760px, 85vw);
+  max-height: 48vh;
+  overflow: auto;
+  border: 1px solid var(--line, #8994a3);
+}
+.assembly-interference-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.assembly-interference-table th,
+.assembly-interference-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line, #8994a3);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.assembly-interference-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel, #f4f6f8);
+}
+.assembly-interference-table :is(th, td):last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.assembly-interference-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+}
