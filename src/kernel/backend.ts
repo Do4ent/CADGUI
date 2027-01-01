@@ -54,10 +54,11 @@ export class ExactKernelBackend{
 
  private placeInterferenceOperand(operand:InterferenceOperand):ShapeHandle{
   const k=this.kernel;
-  const [tx,ty,tz]=vector(operand.position);
-  const quaternion=operand.quaternion;
-  if(![tx,ty,tz].every(Number.isFinite)||!Array.isArray(quaternion)||quaternion.length!==4||
+  const {position,quaternion}=operand;
+  if(!Array.isArray(position)||position.length!==3||!Array.from(position).every(Number.isFinite)||
+     !Array.isArray(quaternion)||quaternion.length!==4||
      !Array.from(quaternion).every(Number.isFinite)) throw Error('Некорректное положение тела');
+  const [tx,ty,tz]=position;
   const norm=Math.hypot(...quaternion);
   if(Math.abs(norm-1)>1e-9) throw Error('Для поворота тела требуется единичный кватернион');
   const [x,y,z,w]=quaternion.map(value=>value/norm);
