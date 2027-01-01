@@ -139,6 +139,32 @@ async function main() {
   const sunkThrough = editHole(sunk, ids.cutId, {...sinkParams, through: true});
   assert.throws(() => validateSketchModelState({...sunkThrough, extrusions: [{...extrusion, depth: -1}]}), /зенковк/i);
   assert.throws(() => editDimension(sunk, ids.sketchId, 'radius', 2), /зенковк/i);
+  const boreParams = {...params, x: 0, y: 0, counterbore: {diameter: 4, depth: 1}};
+  const bored = editHole(sunk, ids.cutId, boreParams);
+  assert.deepEqual({...holeParameters(bored, ids.cutId).counterbore}, boreParams.counterbore);
+  assert.equal(Object.hasOwn(bored.cuts[0], 'countersink'), false);
+  assert.deepEqual({...editHole(bored, ids.cutId, sinkParams).cuts[0].countersink}, sinkParams.countersink);
+  for (const plainParams of [params, throughParams]) {
+    assert.equal(Object.hasOwn(editHole(bored, ids.cutId, plainParams).cuts[0], 'counterbore'), false);
+  }
+  for (const patch of [
+    {depth: 1},
+    {x: 3},
+    {y: -2},
+    {diameter: 4},
+    {counterbore: {diameter: Infinity, depth: 1}},
+    {counterbore: {diameter: 4, depth: 0}},
+    {counterbore: {diameter: 4, depth: NaN}},
+    {countersink: sinkParams.countersink},
+  ]) {
+    const invalid = {...boreParams, ...patch};
+    assert.notEqual(validateHole(source, invalid), '');
+    assert.throws(() => editHole(bored, ids.cutId, invalid));
+  }
+  const boredThrough = editHole(bored, ids.cutId, {...boreParams, through: true});
+  assert.throws(() => validateSketchModelState({...boredThrough, extrusions: [{...extrusion, depth: -1}]}));
+  assert.throws(() => editDimension(bored, ids.sketchId, 'radius', 2));
+
   const throughSketch = through.sketches[1];
   assert.ok(throughCut.throughHole);
   assert.equal(Object.hasOwn(throughCut, 'blindHole'), false);
@@ -308,6 +334,29 @@ async function main() {
         assert.equal(next.cuts[0].targetCap.featureId, extrusion.id);
         assert.equal(next.cuts[0].targetCap.role, role);
         assert.equal(next.cuts[0].depth, params.depth);
+
+        for (const through of [false, true]) {
+          const counterbored = createHole(initial, {...boreParams, role, through}, ids);
+          const bodies = await rebuildSketchBodies(counterbored, createExactModelState(), run, inspect);
+          const output = bodies.bodies.find(body => body.id === ids.bodyId);
+          const result = await run({op: 'inspect', brep: output.brep});
+          assert.equal(result.topology.solids, 1);
+          const boreDepth = through ? Math.abs(depth) : boreParams.depth;
+          const pilotRadius = boreParams.diameter / 2;
+          const entryRadius = boreParams.counterbore.diameter / 2;
+          const removed = Math.PI * (
+            entryRadius ** 2 * boreParams.counterbore.depth +
+            pilotRadius ** 2 * (boreDepth - boreParams.counterbore.depth)
+          );
+          near(result.volume, 80 * Math.abs(depth) - removed);
+          const rows = await traceBooleanChain(counterbored, bodies, ids.cutId, {
+            inspectPlanarFaces: inspect,
+            inspectBooleanTopology: async request => backend.inspectBooleanTopology(request),
+          });
+          const hasFace = key => rows.some(row => row.kind === 'face' && row.key.includes(key));
+          assert.ok(hasFace('counterbore-shoulder'));
+          assert.equal(hasFace('cut-floor'), !through);
+        }
 
         const capZ = plate.origin[2] + (role === 'end-cap' ? depth : 0);
         assert.deepEqual(Array.from(next.sketches[1].origin), [params.x, params.y, capZ]);

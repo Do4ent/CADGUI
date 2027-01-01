@@ -155,6 +155,43 @@ for (const through of [false,true]) {
 }
 console.log('PASS schema57 countersink persistence, strict validation and removal');
 
+for (const through of [false, true]) {
+  const counterbore = {diameter: 4, depth: 2};
+  const sketchModel = editHole(blindModel, capCut.id, {...throughParams, through, counterbore});
+  const boreDoc = {...throughDoc, schemaVersion: 58, sketchModel};
+  assert.equal(exportsObject.sceneSchema(boreDoc.exactModel, undefined, sketchModel), 58);
+  for (const schemaVersion of [1, 47, 53, 56, 57]) {
+    assert.throws(() => validateDocument({...boreDoc, schemaVersion}), /схему 58/);
+  }
+  const saved = parseDocument(serializeDocument(boreDoc));
+  assert.equal(saved.schemaVersion, 58);
+  const [cut] = saved.sketchModel.cuts;
+  assert.deepEqual(plain(cut.counterbore), counterbore);
+  assert.equal(Object.hasOwn(cut, through ? 'blindHole' : 'throughHole'), false);
+  assert.equal(cut[through ? 'throughHole' : 'blindHole'], true);
+
+  const withCut = candidate => ({...boreDoc, sketchModel: {...sketchModel, cuts: [candidate]}});
+  const {throughHole, blindHole, targetCap: support, ...unmarked} = cut;
+  assert.throws(() => validateDocument(withCut({...unmarked, targetCap: support})));
+  assert.throws(() => validateDocument(withCut(unmarked)));
+  assert.throws(() => validateDocument(withCut({...cut, throughHole: true, blindHole: true})));
+  assert.throws(() => validateDocument(withCut({...cut, countersink: {diameter: 4, angle: 90}})));
+  for (const invalid of [
+    undefined, null, false, [], {}, {diameter: 4}, {depth: 2},
+    {diameter: '4', depth: 2}, {diameter: 4, depth: '2'}, {diameter: 4, depth: 2, extra: true},
+  ]) {
+    assert.throws(() => validateDocument(withCut({...cut, counterbore: invalid})));
+  }
+  assert.throws(() => validateDocument({...withCut({...cut, counterbore: null}), schemaVersion: 57}), /схему 58/);
+
+  const cleared = editHole(saved.sketchModel, cut.id, {...throughParams, through});
+  const reopened = parseDocument(serializeDocument({...boreDoc, sketchModel: cleared}));
+  assert.equal(reopened.schemaVersion, through ? 56 : 53);
+  assert.equal(Object.hasOwn(reopened.sketchModel.cuts[0], 'counterbore'), false);
+}
+assert.equal(validateDocument({...capCutDocument, schemaVersion: 58}).schemaVersion, 47);
+console.log('PASS schema58 counterbore persistence, strict validation and removal');
+
 const savedBlindDoc = parseDocument(serializeDocument(blindDoc));
 assert.equal(savedBlindDoc.schemaVersion,53);
 assert.equal(savedBlindDoc.sketchModel.cuts[0].blindHole,true);
