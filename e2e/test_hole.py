@@ -1,4 +1,4 @@
-"""Browser acceptance for creating and editing blind, through, countersunk, and counterbored holes."""
+"""Browser acceptance for creating and editing blind, through, countersunk, counterbored, and threaded holes."""
 
 import math
 
@@ -469,3 +469,67 @@ def test_blind_counterbore_validation_volume_reopen_and_switch_to_countersink(pa
         key: value for key, value in cut.items() if key != 'counterbore'
     } | {'countersink': {'diameter': 4, 'angle': 90}}
     assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(320 - math.pi * (3 + 4 / 3), rel=1e-7)
+
+
+def test_through_hole_thread_validation_reopen_and_removal(page, tmp_path):
+    prepare(page)
+    create_sketch(page, width=10, height=8)
+    extrude(page, depth=4)
+
+    ribbon_action(context_ribbon(page, 'Модель'), 'hole').click()
+    dialog = page.get_by_role('dialog', name='Отверстие', exact=True)
+    dialog.get_by_label('Тип отверстия', exact=True).select_option('through')
+    dialog.get_by_label('Центр X (мм)', exact=True).fill('5')
+    dialog.get_by_label('Центр Y (мм)', exact=True).fill('4')
+    dialog.get_by_role('checkbox', name='Резьба', exact=True).check()
+    dialog.get_by_label('Размер резьбы', exact=True).select_option('M6')
+    expect(dialog.get_by_label('Диаметр (мм)', exact=True)).to_have_value('5')
+    thread_depth = dialog.get_by_label('Глубина резьбы (мм)', exact=True)
+    dialog.get_by_label('Направление резьбы', exact=True).select_option('left')
+    confirm = dialog.get_by_role('button', name='ОК', exact=True)
+    thread_depth.fill('5')
+    expect(confirm).to_be_disabled()
+    thread_depth.fill('3')
+    expect(confirm).to_be_enabled()
+    confirm.click()
+    expect(dialog).to_be_hidden(timeout=120000)
+
+    created = save_document(page, tmp_path, 'threaded-hole-created.json')
+    assert created['schemaVersion'] == 59
+    cut, = created['sketchModel']['cuts']
+    assert cut['throughHole'] is True
+    assert cut['depth'] == 4
+    assert cut['thread'] == {'size': 'M6', 'depth': 3, 'hand': 'left'}
+    volume = 320 - math.pi * 2.5**2 * 4
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(volume, rel=1e-7)
+
+    reopen_document(page, tmp_path / 'threaded-hole-created.json')
+    reopened = save_document(page, tmp_path, 'threaded-hole-reopened.json')
+    assert reopened['schemaVersion'] == 59
+    assert reopened['sketchModel'] == created['sketchModel']
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(volume, rel=1e-7)
+
+    history_hole = panel(page).locator(f'[data-history-id="cut:{cut["id"]}"]')
+    expect(history_hole).to_contain_text('M6×1 LH')
+    history_hole.click()
+    panel(page).get_by_role('button', name='Изменить отверстие', exact=True).click()
+    edit = page.get_by_role('dialog', name='Изменить отверстие', exact=True)
+    thread = edit.get_by_role('checkbox', name='Резьба', exact=True)
+    diameter = edit.get_by_label('Диаметр (мм)', exact=True)
+    expect(thread).to_be_checked()
+    expect(edit.get_by_label('Размер резьбы', exact=True)).to_have_value('M6')
+    expect(edit.get_by_label('Глубина резьбы (мм)', exact=True)).to_have_value('3')
+    expect(edit.get_by_label('Направление резьбы', exact=True)).to_have_value('left')
+    thread.uncheck()
+    expect(diameter).to_have_value('5')
+    expect(diameter).to_be_editable()
+    edit.get_by_role('button', name='ОК', exact=True).click()
+    expect(edit).to_be_hidden(timeout=120000)
+
+    removed = save_document(page, tmp_path, 'threaded-hole-removed.json')
+    assert removed['schemaVersion'] == 56
+    assert removed['sketchModel']['cuts'] == [
+        {key: value for key, value in cut.items() if key != 'thread'},
+    ]
+    assert inspect(page, cut['bodyId'])['volume'] == pytest.approx(volume, rel=1e-7)
+    expect(history_hole).not_to_contain_text('M6×1 LH')
