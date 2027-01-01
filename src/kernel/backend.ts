@@ -16,7 +16,7 @@ import {validateMixedEdges} from '../sketch/mixed';
 import {profilePoints,sketchPointToWorld,sketchNormal} from '../sketch/model';
 import {JoinType,OcctKernel,type ShapeHandle} from 'occt-wasm';
 import {MAX_BREP_LENGTH} from './model';
-import type {CylinderFaceDescriptor,KernelBodyResult,KernelOutput,KernelRequest,PlanarFaceDescriptor,PlanarFaceInspection,Vec3} from './types';
+import type {CylinderFaceDescriptor,InterferenceOperand,KernelBodyResult,KernelOutput,KernelRequest,PlanarFaceDescriptor,PlanarFaceInspection,Vec3} from './types';
 const MAX_TRIANGLES=200_000,MAX_COORDINATE=1_000_000;
 function number(value:unknown,positive=false):number{if(typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>MAX_COORDINATE||(positive&&value<1e-5))throw Error('Координаты должны быть конечными в пределах ±1000000 мм; размеры от 0.00001 до 1000000 мм');return value;}
 function vector(value:unknown):Vec3{if(!Array.isArray(value)||value.length!==3)throw Error('Требуются координаты XYZ');return value.map(v=>number(v)) as Vec3;}
@@ -34,6 +34,47 @@ export class ExactKernelBackend{
   return children.reduce((total,child)=>total+this.solidOnly(child,depth+1),0);
  }
  private read(data:string):ShapeHandle{return this.kernel.fromBREP(brep(data));}
+
+ /** Exact common solid volume in mm³ in occurrence world coordinates. */
+ interferenceVolume(a:InterferenceOperand,b:InterferenceOperand):number{
+  const k=this.kernel,mark=k.checkpoint();
+  try{
+   const overlap=k.common(this.placeInterferenceOperand(a),this.placeInterferenceOperand(b));
+   if(k.isNull(overlap)||!k.isValid(overlap)) throw Error('Некорректный результат проверки пересечений');
+   let total=0;
+   for(const solid of k.getSubShapes(overlap,'solid')){
+    const volume=k.getVolume(solid);
+    if(!Number.isFinite(volume)||volume<=0) throw Error('Некорректный объём пересечения');
+    total+=volume;
+   }
+   if(!Number.isFinite(total)) throw Error('Некорректный объём пересечения');
+   return total;
+  }finally{k.releaseSince(mark);}
+ }
+
+ private placeInterferenceOperand(operand:InterferenceOperand):ShapeHandle{
+  const k=this.kernel;
+  const [tx,ty,tz]=vector(operand.position);
+  const quaternion=operand.quaternion;
+  if(![tx,ty,tz].every(Number.isFinite)||!Array.isArray(quaternion)||quaternion.length!==4||
+     !Array.from(quaternion).every(Number.isFinite)) throw Error('Некорректное положение тела');
+  const norm=Math.hypot(...quaternion);
+  if(Math.abs(norm-1)>1e-9) throw Error('Для поворота тела требуется единичный кватернион');
+  const [x,y,z,w]=quaternion.map(value=>value/norm);
+
+  const shape=this.read(operand.brep);
+  if(k.isNull(shape)||!k.isValid(shape)||this.solidOnly(shape)===0) throw Error('Требуется корректное объёмное тело');
+  for(const solid of k.getSubShapes(shape,'solid')){
+   const volume=k.getVolume(solid);
+   if(!Number.isFinite(volume)||volume<=0) throw Error('Некорректный объём тела');
+  }
+
+  return k.transform(shape,[
+   1-2*(y*y+z*z), 2*(x*y-z*w),   2*(x*z+y*w),   tx,
+   2*(x*y+z*w),   1-2*(x*x+z*z), 2*(y*z-x*w),   ty,
+   2*(x*z-y*w),   2*(y*z+x*w),   1-2*(x*x+y*y), tz,
+  ]);
+ }
 
  private modifyEdge(request: Extract<KernelRequest, {op: 'edge-modifier'}>): ShapeHandle {
   const k = this.kernel;
