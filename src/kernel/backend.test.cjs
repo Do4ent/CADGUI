@@ -259,7 +259,7 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  function booleanTopology(operation,a,b,result){
   const count=kernel.shapeCount;
   try{
-   return backend.inspectBooleanTopology({op:'boolean-topology',operation,a:a.brep,b:b.brep,result:result.brep});
+   return backend.inspectBooleanTopology({op:'boolean-topology',operation,a:a.brep,b:b.op==='cut-region'?b:b.brep,result:result.brep});
   }finally{equal(kernel.shapeCount,count);}
  }
  {
