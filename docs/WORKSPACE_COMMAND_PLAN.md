@@ -30,7 +30,7 @@ their existing command IDs.
 | --- | --- |
 | Эскиз | Open the sketch editor with the standard rectangle draft. Escape discards the draft. |
 | Выдавливание | Open extrusion for the selected sketch. The editor validates the profile. |
-| Отверстие | [Blind](WORKSPACE_EXTENSIONS.md#blind-circular-hole) or [through hole](WORKSPACE_EXTENSIONS.md#through-holes) on a terminal rectangular XY extrusion. Use [Изменить отверстие](WORKSPACE_EXTENSIONS.md#edit-a-blind-hole) to edit the center, diameter, cap, type, blind depth and optional [countersink](WORKSPACE_EXTENSIONS.md#countersinks) or [counterbore](WORKSPACE_EXTENSIONS.md#counterbores) together. |
+| Отверстие | [Blind](WORKSPACE_EXTENSIONS.md#blind-circular-hole) or [through hole](WORKSPACE_EXTENSIONS.md#through-holes) on a terminal rectangular XY extrusion. Use [Изменить отверстие](WORKSPACE_EXTENSIONS.md#edit-a-blind-hole) to edit the center, diameter, cap, type, blind depth and optional [countersink](WORKSPACE_EXTENSIONS.md#countersinks) or [counterbore](WORKSPACE_EXTENSIONS.md#counterbores) together. [Metric thread annotations](WORKSPACE_EXTENSIONS.md#metric-thread-annotations) select the tap drill. |
 | Скругление | Select an unambiguous linked edge in the Boolean history inspector. |
 | Фаска | Use the same edge selection to open chamfer parameters. |
 | Оболочка | Select a resolved extrusion cap in the history inspector. |
