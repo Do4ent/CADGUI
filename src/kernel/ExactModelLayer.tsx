@@ -34,7 +34,7 @@ export function faceHighlightGeometry(result:KernelBodyResult,indexStart:number,
  geometry.setIndex(new THREE.BufferAttribute(result.mesh.indices.subarray(indexStart,indexStart+indexCount),1));return geometry;
 }
 export function exactClippingPlanes(section='off',offset=0):THREE.Plane[]{return section==='off'?[]:[new THREE.Plane(section==='XY'?new THREE.Vector3(0,0,-1):section==='XZ'?new THREE.Vector3(0,-1,0):new THREE.Vector3(-1,0,0),offset)];}
-export type ExactModelLayerProps={runtime:ExactSelectionRuntime;renderScope:string;state:ExactModelState;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];selected:ExactSelection|null;onSelect:(selection:ExactSelection)=>void;section?:string;sectionOffset?:number;wire?:boolean;edges?:boolean};
+export type ExactModelLayerProps={runtime:ExactSelectionRuntime;renderScope:string;state:ExactModelState;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:readonly [string,string];selected:ExactSelection|null;onSelect:(selection:ExactSelection)=>void;section?:string;sectionOffset?:number;wire?:boolean;edges?:boolean};
 function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,section,sectionOffset,wire,edges}:Omit<ExactModelLayerProps,'state'>&{body:ExactBody;record:CanonicalInspection}){
  const result=record.result!;
  const geometry=useMemo(()=>createBodyGeometry(result),[result]);
@@ -68,8 +68,8 @@ function InspectedBody(props:Omit<ExactModelLayerProps,'state'>&{body:ExactBody}
  if(record?.status==='ready')return <BodyMesh {...props} record={record}/>;
  return <Html fullscreen style={{pointerEvents:'none'}}><div role="status" data-exact-body-status={body.id} style={{position:'absolute',left:8,top:8,color:record?.error?'#c43a3a':'#456',background:'var(--panel,#fff)',padding:4,fontSize:12}}>{record?.error?`${body.name}: ${record.error}`:`${body.name}: расчёт BREP…`}{record?.status==='error'&&<button type="button" style={{pointerEvents:'auto',borderRadius:0,marginLeft:6}} aria-label={`Повторить расчёт ${body.name}`} onClick={event=>{event.stopPropagation();runtime.retryInspection(body)}}>Повторить расчёт</button>}</div></Html>;
 }
-function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,sectionOffset}:{
- instance:AssemblyInstance;body:ExactBody;runtime:ExactSelectionRuntime;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];wire?:boolean;section?:string;sectionOffset?:number;
+function Occurrence({instance,body,runtime,facePick,faceHighlights,interferencePair,wire,section,sectionOffset}:{
+ instance:AssemblyInstance;body:ExactBody;runtime:ExactSelectionRuntime;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:ExactModelLayerProps['interferencePair'];wire?:boolean;section?:string;sectionOffset?:number;
 }){
  const version=useSyncExternalStore(runtime.subscribe,runtime.getSnapshot,runtime.getSnapshot);
  const record=runtime.inspection(body),result=record?.result;
@@ -99,6 +99,8 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
   </Html>:null;
  const [x,y,z]=instance.rotation.map(angle=>angle*Math.PI/180);
  const worldQuaternion=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ')).toArray();
+ const interferenceRole=interferencePair?.[0]===instance.id?'first':interferencePair?.[1]===instance.id?'second':undefined;
+ const interferenceColor=interferenceRole==='first'?'#27b3f5':interferenceRole==='second'?'#f68b36':undefined;
  return <group position={instance.position} rotation={[x,y,z,'XYZ']} userData={{modelGeometry:true}}>
   <mesh geometry={geometry} dispose={null} raycast={facePick||startDrag?pickRaycast:()=>{}} onPointerDown={startDrag} onClick={facePick?event=>{
    event.stopPropagation();
@@ -113,8 +115,21 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
    if(faceIndex===undefined){facePick.report(facePick.surface==='cylinder'?'Выберите цилиндрическую грань указанного вхождения.':'Однозначная плоская грань не найдена.');return;}
    facePick.accept(faceIndex);
   }:startDrag?event=>event.stopPropagation():undefined} castShadow receiveShadow>
-   <meshStandardMaterial color={body.color} wireframe={wire} clippingPlanes={planes} side={THREE.DoubleSide}/>
+   <meshStandardMaterial color={interferenceColor??body.color} wireframe={wire} clippingPlanes={planes}
+    side={THREE.DoubleSide} polygonOffset={interferenceRole==='first'} polygonOffsetFactor={-1} polygonOffsetUnits={-1}/>
   </mesh>
+  {/* The base mesh colors visible faces. This pass only tints fragments behind the opaque depth buffer. */}
+  {interferenceColor&&<mesh geometry={geometry} raycast={()=>{}}>
+   <meshBasicMaterial color={interferenceColor} clippingPlanes={planes} wireframe={wire}
+    transparent opacity={.28} depthFunc={THREE.GreaterDepth} depthWrite={false}/>
+  </mesh>}
+  {/* Coincident faces use the first color and the second occurrence's exact edge lines. */}
+  {interferenceRole==='second'&&result&&result.lines.length>0&&<lineSegments raycast={()=>{}} renderOrder={2}>
+   <bufferGeometry>
+    <bufferAttribute attach="attributes-position" args={[result.lines,3]}/>
+   </bufferGeometry>
+   <lineBasicMaterial color={interferenceColor} clippingPlanes={planes} transparent depthTest={false} depthWrite={false}/>
+  </lineSegments>}
   {highlight&&selection&&<>
    <mesh geometry={highlight} dispose={null} raycast={()=>{}}>
     <meshBasicMaterial color={selection.role==='leader'?'#27b3f5':'#f68b36'} side={THREE.DoubleSide} clippingPlanes={planes}
@@ -123,18 +138,18 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,wire,section,
    <Html style={{pointerEvents:'none'}}><span hidden data-assembly-face-highlight={selection.role}
     data-occurrence-id={instance.id} data-face-index={selection.faceIndex}/></Html>
   </>}
-  <Html style={{pointerEvents:'none'}}><span hidden data-assembly-instance={instance.id}
+  <Html style={{pointerEvents:'none'}}><span hidden data-assembly-instance={instance.id} data-interference-role={interferenceRole}
    data-assembly-mesh-generation={record?.generation} data-assembly-position={JSON.stringify(instance.position)}
    data-assembly-rotation={JSON.stringify(instance.rotation)} data-assembly-world-position={JSON.stringify(instance.position)}
    data-assembly-world-quaternion={JSON.stringify(worldQuaternion)}/></Html>
  </group>;
 }
-export function ExactModelLayer({state,instances=[],...props}:ExactModelLayerProps & {instances?:readonly AssemblyInstance[]}){
+export function ExactModelLayer({state,instances=[],interferencePair,...props}:ExactModelLayerProps & {instances?:readonly AssemblyInstance[]}){
  return <group>
   {state.bodies.map(body=><InspectedBody key={body.id} body={body} {...props}/>)}
   {instances.map(instance=>{
    const body=state.bodies.find(source=>source.id===instance.sourceBodyId);
-   return body&&<Occurrence key={instance.id} body={body} instance={instance} {...props}/>;
+   return body&&<Occurrence key={instance.id} body={body} instance={instance} interferencePair={interferencePair} {...props}/>;
   })}
  </group>;
 }

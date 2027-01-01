@@ -237,6 +237,13 @@ The OCCT worker reports each positive common volume in mm³ with both
 occurrence names. The table shows up to 100 results per page. Surface
 or unavailable bodies count toward skipped pairs and make the result partial.
 
+Click a result row or focus **Подсветить пару** and press Enter to locate
+both occurrences in the 3D views. The first occurrence is cyan and the
+second is orange. Other copies of the same source keep their own appearance.
+Selecting the same pair again, changing result pages, restarting the scan
+or closing the dialog clears the highlight. This temporary display leaves
+the document selection, source visibility and undo history unchanged.
+
 **Остановить** retains completed results. **Проверить** starts a fresh
 scan. Closing the dialog or changing documents discards the scan without
 changing geometry, saved data or undo history. A partial result cannot
