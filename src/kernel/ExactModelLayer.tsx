@@ -115,13 +115,21 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,interferenceP
    if(faceIndex===undefined){facePick.report(facePick.surface==='cylinder'?'Выберите цилиндрическую грань указанного вхождения.':'Однозначная плоская грань не найдена.');return;}
    facePick.accept(faceIndex);
   }:startDrag?event=>event.stopPropagation():undefined} castShadow receiveShadow>
-   <meshStandardMaterial color={interferenceColor??body.color} wireframe={wire} clippingPlanes={planes} side={THREE.DoubleSide}/>
+   <meshStandardMaterial color={interferenceColor??body.color} wireframe={wire} clippingPlanes={planes}
+    side={THREE.DoubleSide} polygonOffset={interferenceRole==='first'} polygonOffsetFactor={-1} polygonOffsetUnits={-1}/>
   </mesh>
   {/* The base mesh colors visible faces. This pass only tints fragments behind the opaque depth buffer. */}
   {interferenceColor&&<mesh geometry={geometry} raycast={()=>{}}>
    <meshBasicMaterial color={interferenceColor} clippingPlanes={planes} wireframe={wire}
     transparent opacity={.28} depthFunc={THREE.GreaterDepth} depthWrite={false}/>
   </mesh>}
+  {/* Coincident faces use the first color and the second occurrence's exact edge lines. */}
+  {interferenceRole==='second'&&result&&result.lines.length>0&&<lineSegments raycast={()=>{}} renderOrder={2}>
+   <bufferGeometry>
+    <bufferAttribute attach="attributes-position" args={[result.lines,3]}/>
+   </bufferGeometry>
+   <lineBasicMaterial color={interferenceColor} clippingPlanes={planes} transparent depthTest={false} depthWrite={false}/>
+  </lineSegments>}
   {highlight&&selection&&<>
    <mesh geometry={highlight} dispose={null} raycast={()=>{}}>
     <meshBasicMaterial color={selection.role==='leader'?'#27b3f5':'#f68b36'} side={THREE.DoubleSide} clippingPlanes={planes}
