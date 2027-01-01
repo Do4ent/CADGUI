@@ -102,9 +102,11 @@ npm run build
 npm run dev
 ```
 
-For browser tests, install Chromium and start the production preview:
+Use a dedicated virtual environment for browser tests so unrelated pytest plugins stay out of collection. On Linux or macOS, install Chromium and start the production preview.
 
 ```bash
+python -m venv "$HOME/.venvs/cadgui"
+source "$HOME/.venvs/cadgui/bin/activate"
 python -m pip install -r e2e/requirements.txt
 python -m playwright install --with-deps chromium
 npm run build
@@ -114,6 +116,7 @@ npm run preview -- --port 4173 --strictPort
 In another terminal:
 
 ```bash
+source "$HOME/.venvs/cadgui/bin/activate"
 BENDCORE_URL=http://127.0.0.1:4173 python -m pytest e2e/ -v
 ```
 
