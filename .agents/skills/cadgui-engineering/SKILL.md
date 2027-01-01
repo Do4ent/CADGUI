@@ -22,7 +22,7 @@ description: Coordinate Do4ent/CADGUI development with GPT-6.3 Astra assigning a
 
 - Request a short handoff with commit, paths, test outcomes, remaining risks and the first failing assertion if blocked. Keep long logs and generated files in the workspace. Use Git and GitHub CLI for routine checks.
 - Astra inspects the actual diff, checks the contract, reviews failure paths and verifies the evidence. Return a specific defect to its owner with a focused reproduction. Escalate difficult geometry, migration, concurrency and atomicity decisions to Astra. Avoid repeating completed investigations or asking every worker to review the full project.
-- Run focused tests per worker. Build the integrated revision once for browser acceptance. Run repository tests, production build and relevant Chromium cases on the integrated changes. Repeat affected checks after fixes. Preserve full CI and review requirements.
+- Run focused tests per worker. Verify the [CI scope](../../../CI_SETUP.md) on the integrated revision. For verified Markdown-only changes, run the scope regression tests and check the diff. Otherwise run repository tests, one production build and relevant Chromium cases. Repeat affected checks after fixes. Require review and successful hosted verification in the selected scope.
 - Parallelism can shorten elapsed time. Total usage depends on worker context, retries and the host's quota accounting. Report measured usage only when available.
 
 ## Deliver
