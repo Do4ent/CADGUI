@@ -1,3 +1,28 @@
+.assembly-interference-results {
+  --interference-first: #27b3f5;
+  --interference-second: #f68b36;
+}
+.assembly-interference-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 6px;
+  font-size: .875em;
+}
+.assembly-interference-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.assembly-interference-legend i {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line, #8994a3);
+  background: var(--interference-first);
+}
+.assembly-interference-legend span + span i {
+  background: var(--interference-second);
+}
 .assembly-interference-scroll {
   max-width: min(760px, 85vw);
   max-height: 48vh;
@@ -21,10 +46,21 @@
   top: 0;
   background: var(--panel, #f4f6f8);
 }
-.assembly-interference-table :is(th, td):last-child {
+.assembly-interference-table :is(th, td):nth-child(3) {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.assembly-interference-table tbody tr {
+  cursor: pointer;
+}
+.assembly-interference-table tbody tr:has(button[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--interference-first) 18%, var(--panel, #f4f6f8));
+}
+.bc-dialog .assembly-interference-table button[aria-pressed="true"] {
+  border-color: var(--interference-first);
+  background: color-mix(in srgb, var(--interference-first) 22%, var(--panel, #f4f6f8));
+  box-shadow: inset 0 -2px var(--interference-first);
 }
 .assembly-interference-pagination {
   display: flex;
@@ -32,4 +68,22 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 6px;
+}
+.bc-dialog:has(.assembly-interference-results button[aria-pressed="true"]) {
+  inset: auto;
+  inset-inline-end: 12px;
+  top: 12px;
+  width: min(520px, 42vw);
+  margin: 0;
+}
+.bc-dialog:has(.assembly-interference-results button[aria-pressed="true"])::backdrop {
+  background: rgb(0 0 0 / 8%);
+}
+@media (max-width: 760px) {
+  .bc-dialog:has(.assembly-interference-results button[aria-pressed="true"]) {
+    inset: auto 0 8px;
+    width: calc(100% - 16px);
+    max-height: 48dvh;
+    margin-inline: auto;
+  }
 }
