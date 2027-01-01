@@ -12,34 +12,56 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Determine verification scope
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/ci-scope.cjs "$GITHUB_EVENT_NAME" "$BASE_SHA" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Check documentation and scope rules
+        if: steps.changes.outputs.scope == 'docs'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node tests/ci-scope-check.cjs
+          git diff --check "$BASE_SHA" "$GITHUB_SHA" --
       - name: Install JS dependencies
+        if: steps.changes.outputs.scope != 'docs'
         run: npm ci --no-audit --no-fund
       - name: Static and functional checks
+        if: steps.changes.outputs.scope != 'docs'
         run: npm test
       - name: TypeScript and production build
+        if: steps.changes.outputs.scope != 'docs'
         run: npm run build
       - uses: actions/setup-python@v5
+        if: steps.changes.outputs.scope != 'docs'
         with:
           python-version: '3.12'
       - name: Install Python browser test dependencies
+        if: steps.changes.outputs.scope != 'docs'
         run: python -m pip install -r e2e/requirements.txt
       - name: Install Playwright Chromium
+        if: steps.changes.outputs.scope != 'docs'
         run: python -m playwright install --with-deps chromium
       - name: Start preview server
+        if: steps.changes.outputs.scope != 'docs'
         run: |
           (npm run preview -- --port 4173 --strictPort > /tmp/bendcore-vite.log 2>&1 & echo $! > /tmp/bendcore-vite.pid)
           for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4173/ >/dev/null && exit 0; sleep 1; done
           cat /tmp/bendcore-vite.log
           exit 1
       - name: Browser E2E tests
+        if: steps.changes.outputs.scope != 'docs'
         env:
           BENDCORE_URL: http://127.0.0.1:4173
         run: python -m pytest e2e/ -v --junitxml=test-results/playwright.xml
       - name: Upload test logs
-        if: always()
+        if: always() && steps.changes.outputs.scope != 'docs'
         uses: actions/upload-artifact@v4
         with:
           name: bendcore-ui-test-results

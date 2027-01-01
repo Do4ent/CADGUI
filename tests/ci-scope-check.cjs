@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const { execFileSync, spawnSync } = require('node:child_process')
-const { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } = require('node:fs')
+const { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } = require('node:fs')
+const { pathToFileURL } = require('node:url')
 const { tmpdir } = require('node:os')
 const path = require('node:path')
 
@@ -32,6 +33,10 @@ function commit(message) {
 let assertions = 0
 
 function expectScope(label, scope, ...args) {
+  return checkAt(cwd, label, scope, ...args)
+}
+
+function checkAt(cwd, label, scope, ...args) {
   const result = spawnSync(process.execPath, [classifier, ...args], { cwd, env, encoding: 'utf8' })
   if (result.error) throw result.error
   assert.equal(result.status, 0, `${label}: ${result.stderr}`)
@@ -104,7 +109,8 @@ try {
     symlinkSync('old.md', path.join(cwd, 'docs/link.md'))
   })
   git('switch', '-q', '--detach', base)
-  git('update-index', '--chmod=+x', 'docs/old.md')
+  chmodSync(path.join(cwd, 'docs/old.md'), 0o755)
+  git('add', 'docs/old.md')
   git('commit', '-qm', 'Change only documentation mode')
   expectScope('executable markdown', 'full', 'push', base, git('rev-parse', 'HEAD'))
 
@@ -143,6 +149,13 @@ try {
   expectScope('synthetic PR merge compared with first parent', 'docs', 'pull_request', upstream, merge)
   expectScope('PR base is the second parent', 'full', 'pull_request', topic, merge)
   expectScope('PR base is an older ancestor', 'full', 'pull_request', base, merge)
+
+  // Match actions/checkout fetch-depth: 2, including both merge parents.
+  const shallow = path.join(sandbox, 'shallow')
+  git('clone', '--quiet', '--depth=2', pathToFileURL(cwd).href, shallow)
+  checkAt(shallow, 'shallow PR merge', 'docs', 'pull_request', upstream, merge)
+  checkAt(shallow, 'shallow push', 'docs', 'push', upstream, merge)
+  checkAt(shallow, 'push past shallow boundary', 'full', 'push', base, merge)
 
   git('switch', '-q', 'topic')
   expectScope('push base is not an ancestor', 'full', 'push', upstream, topic)
