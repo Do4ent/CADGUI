@@ -244,6 +244,20 @@ Selecting the same pair again, changing result pages, restarting the scan
 or closing the dialog clears the highlight. This temporary display leaves
 the document selection, source visibility and undo history unchanged.
 
+With a row selected, use any combination of the following toggles.
+
+- **Изолировать пару** temporarily hides the other occurrences, source solids,
+  legacy parts and model annotations.
+- **Приблизить к пересечению** frames the common solid in every assembly view.
+  Toggle it off to restore each camera and orbit target.
+- **Показать объём пересечения** displays the common solid in translucent red,
+  including regions behind the parts. View clipping planes still apply.
+
+The last two controls share an on-demand OCCT calculation for the selected
+pair. Isolation works without this calculation. Switching or clearing the row
+cancels a pending computation and discards the temporary geometry and view
+settings. The preview is never added to the document.
+
 **Остановить** retains completed results. **Проверить** starts a fresh
 scan. Closing the dialog or changing documents discards the scan without
 changing geometry, saved data or undo history. A partial result cannot

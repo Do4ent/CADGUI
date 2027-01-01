@@ -17,6 +17,17 @@ interface VolumeClient {
   reset(): void;
 }
 
+export function interferenceOperand(
+  item: AssemblyInstance,
+  world: ReadonlyMap<string, AssemblyWorldPose>,
+  bodies: ReadonlyMap<string, ExactBody>,
+): InterferenceOperand | undefined {
+  const body = bodies.get(item.sourceBodyId);
+  const pose = world.get(item.id);
+  if (!body || body.surface || !pose) return undefined;
+  return {brep: body.brep, position: [...pose.position], quaternion: [...pose.quaternion]};
+}
+
 // One dedicated worker per check keeps cancellation isolated from document rebuilds.
 export function checkPatternPairs(
   pairs: readonly PatternPair[],
@@ -28,19 +39,13 @@ export function checkPatternPairs(
 ) {
   let stopped = false;
   let state: PatternCheck = {status: 'running', total: pairs.length, checked: 0, hits: 0};
-  function operand(item: AssemblyInstance): InterferenceOperand | undefined {
-    const body = bodies.get(item.sourceBodyId);
-    const pose = world.get(item.id);
-    if (!body || body.surface || !pose) return undefined;
-    return {brep: body.brep, position: [...pose.position], quaternion: [...pose.quaternion]};
-  }
   async function run() {
     publish(state);
     try {
       for (const pair of pairs) {
         if (stopped) return;
         const [a,b] = pair;
-        const first = operand(a), second = operand(b);
+        const first = interferenceOperand(a, world, bodies), second = interferenceOperand(b, world, bodies);
         if (!first || !second) continue;
         const volume = await client.interferenceVolume(first, second);
         if (stopped) return;

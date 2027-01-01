@@ -5,13 +5,61 @@ import type {KernelBodyResult} from '../kernel/types';
 import {activeInterferenceInstances, planAssemblyInterference} from './assemblyInterference';
 import {AssemblyInterferenceDialog} from './AssemblyInterferenceDialog';
 import type {CadDocument} from './documentModel';
-import {checkPatternPairs, type PatternCheck} from './patternInterference';
+import {checkPatternPairs, interferenceOperand, type PatternCheck, type PatternPair} from './patternInterference';
 
 type Plan = ReturnType<typeof planAssemblyInterference>;
 type PairIds = readonly [string, string];
-type Highlight = {index: number; ids: PairIds};
+type Highlight = {index: number; ids: PairIds; pair: PatternPair};
 type Session = {source: CadDocument; plan?: Plan; error?: string; highlight?: Highlight};
-type Hit = NonNullable<PatternCheck['example']> & {ids: PairIds};
+type Hit = NonNullable<PatternCheck['example']> & {pair: PatternPair};
+
+type Detail = {
+  owner?: PatternPair;
+  isolated?: boolean;
+  showVolume?: boolean;
+  zoom?: boolean;
+  shape?: KernelBodyResult;
+  error?: string;
+};
+
+function usePairDetail(session?: Session) {
+  const [detail, setDetail] = useState<Detail>({});
+  const pair = session?.highlight?.pair;
+  const plan = session?.plan;
+  // Never reuse a previous pair's shape, even when both hits share a source body.
+  if (detail.owner !== pair) setDetail({owner: pair});
+  const loading = !!(detail.showVolume || detail.zoom) && !detail.shape;
+  useLayoutEffect(() => {
+    if (!loading || !pair || !plan) return;
+    const client = new KernelClient();
+    let current = true;
+    const build = async () => {
+      const [a, b] = pair.map(item => interferenceOperand(item, plan.world, plan.bodies));
+      if (!a || !b) throw Error('Нет данных для построения пересечения.');
+      return client.interferencePreview(a, b);
+    };
+    void build().then(shape => {
+      if (current) setDetail(previous => ({...previous, shape}));
+    }, error => {
+      if (current) setDetail(previous => ({owner: pair, isolated: previous.isolated,
+        error: error instanceof Error ? error.message : String(error)}));
+    });
+    return () => {current = false; client.reset();};
+  }, [pair, plan, loading]);
+
+  function toggle(key: 'isolated' | 'showVolume' | 'zoom') {
+    setDetail(previous => ({...previous, [key]: !previous[key], error: undefined}));
+  }
+  return {
+    controls: {isolated: !!detail.isolated, showVolume: !!detail.showVolume,
+      zoom: !!detail.zoom, loading, error: detail.error, toggle},
+    view: {
+      interferenceIsolated: !!detail.isolated,
+      interferencePreview: detail.showVolume ? detail.shape : undefined,
+      interferenceZoom: detail.zoom ? detail.shape : undefined,
+    },
+  };
+}
 
 export function useAssemblyInterference(doc: CadDocument, inAssembly: boolean,
   blocked: boolean, runtime: ExactSelectionRuntime) {
@@ -45,11 +93,13 @@ export function useAssemblyInterference(doc: CadDocument, inAssembly: boolean,
   function highlight(pair?: Highlight) {
     setSession(current => current && current === active ? {...current, highlight: pair} : current);
   }
-  return {reason, open, pair: active?.highlight?.ids, dialog: active ?
-    <Analysis session={active} highlight={highlight} close={() => setSession(undefined)}/> : null};
+  const detail = usePairDetail(active);
+  return {reason, open, view: {...detail.view, interferencePair: active?.highlight?.ids}, dialog: active ?
+    <Analysis controls={detail.controls} session={active} highlight={highlight} close={() => setSession(undefined)}/> : null};
 }
 
-function Analysis({session, highlight, close}: {
+function Analysis({session, highlight, close, controls}: {
+  controls: ReturnType<typeof usePairDetail>['controls'];
   session: Session;
   highlight: (pair?: Highlight) => void;
   close: () => void;
@@ -66,13 +116,18 @@ function Analysis({session, highlight, close}: {
     highlight();
     setHits([]);
     stop.current = checkPatternPairs(plan.pairs, plan.world, plan.bodies, new KernelClient(),
-      setCheck, ([a, b], volume) => {
-        setHits(previous => [...previous, {ids: [a.id, b.id], names: [a.name, b.name], volume}]);
+      setCheck, (pair, volume) => {
+        const [a, b] = pair;
+        setHits(previous => [...previous, {pair, names: [a.name, b.name], volume}]);
       });
   }
   return <AssemblyInterferenceDialog total={plan?.total ?? 0} skipped={plan?.skipped ?? 0}
     candidates={plan?.pairs.length ?? 0} check={check} hits={hits} error={error}
-    selectedIndex={session.highlight?.index ?? null}
-    onSelect={index => highlight(index !== null && hits[index] ? {index, ids: hits[index].ids} : undefined)}
+    controls={controls} selectedIndex={session.highlight?.index ?? null}
+    onSelect={index => {
+      if (index === null || !hits[index]) return highlight();
+      const {pair} = hits[index];
+      highlight({index, pair, ids: [pair[0].id, pair[1].id]});
+    }}
     onCheck={start} onStop={() => stop.current?.(true)} onCancel={close}/>;
 }
