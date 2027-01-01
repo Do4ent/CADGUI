@@ -57,7 +57,7 @@ Track these four follow-ups separately from the original Ribbon entries.
 | --- | --- | --- |
 | 1 | Through holes with a live section and thickness-driven depth | Implemented |
 | 2 | Countersinks for blind and through holes | Implemented |
-| 3 | Counterbores | Planned |
+| 3 | Counterbores for blind and through holes | Implemented |
 | 4 | Threads with a distinction between annotations and modeled geometry | Planned |
 
 ### Through holes
@@ -95,6 +95,29 @@ diameter and angle on the marked cut. Choose Изменить отверстие
 history and clear Зенковка to restore the plain bore. Saving then uses
 the earliest schema that supports the remaining features.
 
+### Counterbores
+
+Check **Цековка** when creating or editing a blind or through hole.
+Enter the larger diameter and the step depth in millimeters, measured
+inward from the selected cap. The default is 4 mm in diameter and 1 mm
+deep. The cylindrical recess ends in a flat annular shoulder. The plan
+preview shows both diameters and the schematic section shows the step.
+**Цековка** and **Зенковка** are mutually exclusive.
+
+The entry circle must lie strictly inside the cap. The radial step
+(half the difference between the entry and bore diameters), step depth,
+and remaining bore length must each be at least 0.00001 mm. The step
+depth counts toward the total hole depth, which follows stock thickness
+for through holes.
+
+OCCT revolves a closed stepped profile for the Boolean cut. Topology
+replay identifies the shoulder symbolically, separately from the floor
+of a blind bore. Native schema 58 stores `cut.counterbore` as
+`{diameter, depth}`. Choose **Изменить отверстие** on
+**Отверстие с цековкой** in history to edit the step, clear it, or switch
+to a countersink. Saving uses the earliest schema that supports the
+remaining features.
+
 ## Checks
 
 - Run `node src/sketch/hole.test.cjs` with the OCCT WASM backend.
@@ -110,6 +133,12 @@ the earliest schema that supports the remaining features.
 - On the 4 mm plate with a 2 mm through bore, a 4 mm entry at 90°
   creates a 1 mm taper. Verify 320 − 16π/3 mm³, undo, redo, reopen
   and edit the entry to 5 mm at 120°.
+- On the same plate, create a 2 mm blind bore 3 mm deep at (4, 3) with
+  a 4 mm entry 1 mm deep. Check that the dialog rejects a 2 mm entry
+  diameter, zero step depth, a step depth equal to the hole depth, and
+  an entry that crosses the cap edge. Verify 320 − 6π mm³, reopen in
+  schema 58, then switch to a 4 mm countersink at 90° and verify
+  320 − 13π/3 mm³ in schema 57.
 
 ## Linear assembly pattern
 
