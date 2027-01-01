@@ -358,5 +358,6 @@ These improvements are tracked separately from the four Ribbon entries.
 
 - Shared parameter selects are implemented in the hole, pattern, mirror and dimension
   dialogs. Reuse them as more parameter dialogs are updated.
-- Verify AnyIO compatibility before adopting pytest 10. The current test
-  requirements cap pytest below 10 and do not directly install AnyIO.
+- The [AnyIO compatibility check](../e2e/README.md#pytest-upgrade-check) covers
+  pytest 9.2.0 with AnyIO 4.15.0 and 4.17.0. Keep pytest below 10 until a
+  published pytest 10 passes the probe and full Chromium suite.
