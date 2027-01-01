@@ -28,10 +28,10 @@ export function checkPatternPairs(
 ) {
   let stopped = false;
   let state: PatternCheck = {status: 'running', total: pairs.length, checked: 0, hits: 0};
-  function operand(item: AssemblyInstance): InterferenceOperand {
+  function operand(item: AssemblyInstance): InterferenceOperand | undefined {
     const body = bodies.get(item.sourceBodyId);
     const pose = world.get(item.id);
-    if (!body || body.surface || !pose) throw Error('Для проверки нужны объёмные тела и их положения в сборке.');
+    if (!body || body.surface || !pose) return undefined;
     return {brep: body.brep, position: [...pose.position], quaternion: [...pose.quaternion]};
   }
   async function run() {
@@ -39,7 +39,9 @@ export function checkPatternPairs(
     try {
       for (const [a,b] of pairs) {
         if (stopped) return;
-        const volume = await client.interferenceVolume(operand(a), operand(b));
+        const first = operand(a), second = operand(b);
+        if (!first || !second) continue;
+        const volume = await client.interferenceVolume(first, second);
         if (stopped) return;
         if (!Number.isFinite(volume) || volume < 0) throw Error('Некорректный объём пересечения.');
         state = {...state, checked: state.checked + 1};
@@ -49,7 +51,10 @@ export function checkPatternPairs(
         }
         publish(state);
       }
-      publish({...state, status: 'done'});
+      publish(state.checked === state.total ? {...state, status: 'done'} : {
+        ...state, status: 'error',
+        error: `Пропущено пар без двух объёмных тел или их положений: ${state.total - state.checked}.`,
+      });
     } catch (error) {
       if (!stopped) publish({...state, status: 'error', error: error instanceof Error ? error.message : String(error)});
     } finally {

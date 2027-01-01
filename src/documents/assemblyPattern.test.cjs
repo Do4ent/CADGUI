@@ -119,3 +119,84 @@ const patternWithObstacle = patternX(straight, 5, [{...obstacle, position: [100,
 assert.deepEqual(analyze(patternWithObstacle, 2, [], [drivingMate]),
   {overlappingPairs: 1, uncheckedPairs: 0, example: ['Bolt 2', 'Other']});
 console.log('PASS pattern bounding-box overlap, contact tolerance, solved placement and coverage');
+
+const {checkPatternPairs} = require('./patternInterference.ts');
+async function exactChecks() {
+  const pattern = patternX(straight, -1);
+  const {world} = resolveAssemblyHierarchy(pattern, [], []);
+  const pairs = [];
+  const summary = assessPatternOverlap(pattern, 1, world, bounds, (a,b) => pairs.push([a,b]));
+  assert.equal(pairs.length, summary.overlappingPairs);
+  assert.deepEqual(pairs.map(pair => pair.map(item => item.id)), [
+    ['copy2','seed'], ['copy3','seed'], ['copy3','copy2'],
+  ]);
+  const bodies = new Map([['bolt',{brep:'snapshot'}]]);
+  const states = [];
+  let resets = 0;
+  let calls = 0;
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const run = (measure, sources = bodies) => {
+    states.length = 0;
+    calls = resets = 0;
+    return checkPatternPairs(pairs, world, sources, {
+      interferenceVolume(a,b) { calls++; return measure(a,b); },
+      reset() { resets++; },
+    }, state => states.push(state));
+  };
+  run(async (a,b) => {
+    const [copy, other] = pairs[calls - 1];
+    assert.deepEqual(a,{brep:'snapshot', ...world.get(copy.id)});
+    assert.deepEqual(b,{brep:'snapshot', ...world.get(other.id)});
+    return [0, 7.5, 5][calls - 1];
+  });
+  await flush();
+  assert.equal(resets,1);
+  assert.deepEqual(states.at(-1), {
+    status:'done',checked:3,total:3,hits:2,example:{names:['Bolt 3','Bolt'],volume:7.5},
+  });
+  assert.equal(states[0].checked,0);
+  assert.equal(states[1].hits,0);
+
+  // The worker can still reply after a user stop or a new document.
+  for (const showPartial of [true,false]) {
+    let finish;
+    const stop = run(() => new Promise(resolve => {finish=resolve;}));
+    stop(showPartial);
+    stop(showPartial);
+    finish(99);
+    await flush();
+    assert.equal(resets,1);
+    assert.equal(calls,1);
+    assert.equal(states.length,showPartial?2:1);
+    assert.equal(states.at(-1).hits,0);
+    if (showPartial) assert.equal(states.at(-1).status,'done');
+  }
+  const surface = {...straight,sourceBodyId:'sheet'};
+  const mixed = new Map([...bodies, ['sheet',{brep:'surface',surface:'snapshot'}]]);
+  states.length = 0;
+  checkPatternPairs([[pattern[1], surface],pairs[0]], world, mixed, {
+    interferenceVolume:async () => 4, reset() {},
+  }, state => states.push(state));
+  await flush();
+  assert.equal(states.at(-1).status,'error');
+  assert.equal(states.at(-1).checked,1);
+  assert.equal(states.at(-1).hits,1);
+  assert.match(states.at(-1).error,/Пропущено/);
+
+  run(async () => calls === 1 ? 2 : NaN);
+  await flush();
+  assert.equal(states.at(-1).status,'error');
+  assert.equal(states.at(-1).hits,1);
+  assert.equal(states.at(-1).checked,1);
+  assert.equal(calls,2);
+  assert.equal(resets,1);
+  for (const sources of [new Map(), new Map([['bolt',{brep:'face',surface:'snapshot'}]])]) {
+    run(async () => 0, sources);
+    await flush();
+    assert.equal(calls,0);
+    assert.equal(states.at(-1).status,'error');
+    assert.equal(resets,1);
+  }
+  console.log('PASS pattern exact pairs, partial errors, missing bodies, stop and late replies');
+}
+exactChecks().catch(error => { console.error(error); process.exitCode = 1; });

@@ -57,14 +57,16 @@ export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:
   }
   const pairs:PatternPair[]=[];
   const overlap=assessPatternOverlap(result.next,count,result.world,sourceBounds,(a,b)=>pairs.push([a,b]));
-  return {overlap,pairs,bodies,world:result.world};
+  // Unrelated inspections also bump exactVersion. Only invalidate the
+  // check when this draft or its own set of available bounds changes.
+  return {overlap,pairs,bodies,world:result.world,boundsKey:JSON.stringify([...sourceBounds])};
  },[result,count,doc.exactModel.bodies,exactRuntime,exactVersion]);
  const [exact,setExact]=useState<PatternCheck>();
  const stop=useRef<ReturnType<typeof checkPatternPairs>>();
  useLayoutEffect(()=>{
   setExact(undefined);
   return ()=>{stop.current?.();stop.current=undefined;};
- },[assessment]);
+ },[result,assessment?.boundsKey]);
  function check(){
   if(!assessment?.pairs.length)return;
   stop.current?.();

@@ -31,6 +31,20 @@ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleK
  workers[0].reply(planeResult);
  await assert.rejects(wrongTrace,/ответ инспекции/);
  assert.equal((await c.execute(request)).volume,24,'trace must not replace the mesh cache');
+ const left={brep:'a',position:[0,0,0],quaternion:[0,0,0,1]};
+ const right={brep:'b',position:[1,2,3],quaternion:[0,0,1,0]};
+ for(const volume of [0,12.5]){
+  const interference=c.interferenceVolume(left,right);
+  assert.deepEqual(JSON.parse(JSON.stringify(workers[0].messages.at(-1).request)),{op:'interference-volume',a:left,b:right});
+  workers[0].reply({kind:'interference-volume',volume});
+  assert.equal(await interference,volume);
+ }
+ for(const reply of [planeResult,{kind:'interference-volume',volume:-1},{kind:'interference-volume',volume:NaN}]){
+  const interference=c.interferenceVolume(left,right);
+  workers[0].reply(reply);
+  await assert.rejects(interference,/ответ проверки пересечений/);
+ }
+ assert.equal((await c.execute(request)).volume,24,'interference must preserve the mesh cache');
  const old=c.execute({op:'inspect',brep:'pending'});c.reset();await assert.rejects(old,/отменено/);assert.equal(workers[0].stopped,true);const fresh=c.execute(request);assert.equal(workers.length,2);workers[1].reply({brep:'a',volume:6});assert.equal((await fresh).volume,6,'reset invalidates prior geometry cache');c.reset();
  const timeoutClient=new KernelClient(()=>new FakeWorker(),5);await assert.rejects(timeoutClient.execute(request),/время/);assert.equal(workers.at(-1).stopped,true);
  const errorClient=new KernelClient(()=>new FakeWorker(),1000);const failed=errorClient.execute(request);workers.at(-1).onerror({preventDefault(){}});await assert.rejects(failed,/WebAssembly/);const retry=errorClient.execute(request);workers.at(-1).reply({brep:'a',volume:3});assert.equal((await retry).volume,3);errorClient.reset();

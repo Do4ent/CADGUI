@@ -33,7 +33,7 @@ export class KernelClient{
  }
  async interferenceVolume(a:InterferenceOperand,b:InterferenceOperand):Promise<number>{
   const result=await this.dispatch({op:'interference-volume',a,b});
-  if(typeof result==='string'||!('kind' in result)||result.kind!=='interference-volume'||
+  if(typeof result!=='object'||result===null||!('kind' in result)||result.kind!=='interference-volume'||
      !Number.isFinite(result.volume)||result.volume<0) throw Error('Некорректный ответ проверки пересечений');
   return result.volume;
  }
