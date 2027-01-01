@@ -6,6 +6,7 @@ import {ParameterSelect} from '../components/dialog/ParameterSelect';
 import {TechnicalIcon} from '../components/icons/TechnicalIcon';
 import {countersinkHeight} from '../kernel/countersink';
 import type {HoleParams} from './hole';
+import {metricThreads, threadLabel} from './thread';
 
 interface HoleTarget {
   id: string;
@@ -101,6 +102,7 @@ function HoleSection({target, role, hole}: {
   const scaleX = (x: number) => stockLeft + (x - left) / stockWidth * (stockRight - stockLeft);
   let stock = `M${stockLeft},${top} H${stockRight} V${bottom} H${stockLeft} Z`;
   let bore: string | undefined;
+  let threadExtent: string | undefined;
   if (hole && stockWidth > 0) {
     const boreLeft = scaleX(hole.x - hole.diameter / 2);
     const boreRight = scaleX(hole.x + hole.diameter / 2);
@@ -113,6 +115,10 @@ function HoleSection({target, role, hole}: {
       ? countersinkHeight(hole.diameter, hole.countersink)
       : hole.counterbore?.depth ?? 0;
     const recessEnd = top + recessDepth / target.thickness * (bottom - top);
+    if (hole.thread) {
+      const threadEnd = recessEnd + hole.thread.depth / target.thickness * (bottom - top);
+      threadExtent = `M${boreLeft - 3},${recessEnd} V${threadEnd} H${boreLeft} M${boreRight + 3},${recessEnd} V${threadEnd} H${boreRight}`;
+    }
     const leftWall = hole.counterbore
       ? `V${recessEnd} H${boreLeft} V${boreEnd}`
       : `L${boreLeft},${recessEnd} V${boreEnd}`;
@@ -136,13 +142,17 @@ function HoleSection({target, role, hole}: {
     annotations.push(`Глубина: ${millimetres.format(hole.depth)} мм`, hole.through
       ? 'Сквозной выход' : `Остаток дна: ${millimetres.format(target.thickness - hole.depth)} мм`);
   }
+  if (hole?.thread) annotations.push(`Резьба ${threadLabel(hole.thread)}`);
+  const previewHeight = hole?.thread ? 144 : 128;
 
   return <svg role="img" aria-label="Разрез отверстия" aria-describedby={descriptionId}
-    data-hole-section viewBox="0 0 180 128" style={previewStyle}>
+    data-hole-section viewBox={`0 0 180 ${previewHeight}`} style={{...previewStyle, height: previewHeight}}>
     <desc id={descriptionId}>{annotations.join('. ')}</desc>
     <g transform={entryAtTop ? undefined : `translate(0 ${top + bottom}) scale(1 -1)`}>
       <path d={stock} fill="currentColor" fillOpacity={0.06} stroke="currentColor" strokeOpacity={0.65} />
       {bore && <path d={bore} fill="none" stroke="#258db4" strokeWidth={2} />}
+      {threadExtent && <path d={threadExtent} data-hole-thread-extent fill="none" stroke="currentColor"
+        strokeDasharray="3 2" />}
       <path d={`M${stockLeft},${top - 5} H${stockRight}`} fill="none" stroke="#258db4" strokeDasharray="4 3" />
     </g>
     <g fill="currentColor" fontSize="12" aria-hidden="true">
@@ -155,6 +165,10 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
   const [featureId, setFeatureId] = useState(initial?.featureId ?? targets[0]?.id ?? '');
   const [role, setRole] = useState<HoleParams['role']>(initial?.role ?? 'end-cap');
   const [through, setThrough] = useState(initial?.through === true);
+  const [hasThread, setHasThread] = useState(initial?.thread !== undefined);
+  const [threadSize, setThreadSize] = useState(initial?.thread?.size ?? 'M3');
+  const [threadDepth, setThreadDepth] = useState(String(initial?.thread?.depth ?? 1));
+  const [threadHand, setThreadHand] = useState<'left' | 'right'>(initial?.thread?.hand ?? 'right');
   const [recessType, setRecessType] = useState<'countersink' | 'counterbore' | undefined>(
     initial?.countersink ? 'countersink' : initial?.counterbore ? 'counterbore' : undefined,
   );
@@ -173,7 +187,13 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
   } : defaultDimensions(targets[0]));
 
   const decimal = (value: string) => value.trim().replace(',', '.');
-  const parse = (key: keyof typeof values) => decimal(values[key]);
+  const thread = hasThread
+    ? {size: threadSize, depth: Number(decimal(threadDepth)), hand: threadHand}
+    : undefined;
+  const threadDepthError = thread && validateNumber(decimal(threadDepth), positiveDimension);
+  const threadDrill = hasThread ? metricThreads.find(({size}) => size === threadSize)?.drill : undefined;
+  const parse = (key: keyof typeof values) => key === 'diameter' && threadDrill !== undefined
+    ? String(threadDrill) : decimal(values[key]);
   const countersink = hasCountersink
     ? {diameter: Number(decimal(sinkDiameter)), angle: Number(decimal(sinkAngle))}
     : undefined;
@@ -197,14 +217,17 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
     ...(through ? {through: true} : {}),
     ...(countersink ? {countersink} : {}),
     ...(counterbore ? {counterbore} : {}),
+    ...(thread ? {thread} : {}),
   };
   const invalidDimensions = dimensionErrors.some(Boolean) || !!sinkDiameterError || !!sinkAngleError
-    || !!counterboreDiameterError || !!counterboreDepthError;
+    || !!counterboreDiameterError || !!counterboreDepthError || !!threadDepthError;
   const validationError = !target ? 'Выберите выдавливание.' : invalidDimensions ? '' : validate(params);
-  const unchanged = initial !== undefined && role === initial.role && through === (initial.through === true) &&
+  const unchanged = initial !== undefined && featureId === initial.featureId &&
+    role === initial.role && through === (initial.through === true) &&
     visibleDimensions.every(({key}) => params[key] === initial[key]) &&
     countersink?.diameter === initial.countersink?.diameter && countersink?.angle === initial.countersink?.angle &&
-    counterbore?.diameter === initial.counterbore?.diameter && counterbore?.depth === initial.counterbore?.depth;
+    counterbore?.diameter === initial.counterbore?.diameter && counterbore?.depth === initial.counterbore?.depth &&
+    thread?.size === initial.thread?.size && thread?.depth === initial.thread?.depth && thread?.hand === initial.thread?.hand;
   const canConfirm = !busy && !validationError && !invalidDimensions && !unchanged;
   const [xError, yError, diameterError] = dimensionErrors;
   const previewHole = xError || yError || diameterError ? undefined : {
@@ -238,10 +261,33 @@ export function HoleDialog({targets, initial, busy, error, validate, onConfirm, 
         <option value="blind">Глухое</option>
         <option value="through">Сквозное</option>
       </ParameterSelect>
-      {visibleDimensions.map(({key, label, icon}, index) =>
+      {visibleDimensions.map(({key, label, icon}, index) => hasThread && key === 'diameter' ?
+        <fieldset key={key} disabled style={{minWidth: 0, margin: 0, padding: 0, border: 0}}>
+          <ParameterField label={label} icon={icon} value={parse(key)} onChange={() => {}}
+            help="Диаметр сверления определяется размером резьбы." />
+        </fieldset> :
         <ParameterField key={key} label={label} icon={icon} value={values[key]}
           onChange={value => setValues(previous => ({...previous, [key]: value}))}
           error={target ? dimensionErrors[index] : undefined}/>)}
+      <label style={{display: 'flex', alignItems: 'center', gap: 5}}>
+        <input type="checkbox" checked={hasThread} onChange={event => setHasThread(event.target.checked)} />
+        <span aria-hidden="true"><TechnicalIcon kind="profile" size={18}/></span>
+        Резьба
+      </label>
+      {hasThread && <>
+        <ParameterSelect label="Размер резьбы" icon="length" value={threadSize}
+          onChange={event => setThreadSize(event.target.value)}>
+          {metricThreads.map(({size}) => <option key={size} value={size}>{size}</option>)}
+        </ParameterSelect>
+        <ParameterField label="Глубина резьбы (мм)" icon="thickness" value={threadDepth}
+          onChange={setThreadDepth} error={threadDepthError}
+          help="Глубина отсчитывается от конца зенковки или цековки, если она задана." />
+        <ParameterSelect label="Направление резьбы" icon="direction" value={threadHand}
+          onChange={event => setThreadHand(event.target.value === 'left' ? 'left' : 'right')}>
+          <option value="right">Правая</option>
+          <option value="left">Левая</option>
+        </ParameterSelect>
+      </>}
       <label style={{display: 'flex', alignItems: 'center', gap: 5}}>
         <input type="checkbox" checked={hasCountersink} onChange={event => setRecessType(event.target.checked ? 'countersink' : undefined)}/>
         <span aria-hidden="true"><TechnicalIcon kind="angle" size={18}/></span>
