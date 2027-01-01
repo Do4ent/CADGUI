@@ -70,6 +70,7 @@ export function assessPatternOverlap(
   instances: readonly AssemblyInstance[], existingCount: number,
   world: ReadonlyMap<string, AssemblyWorldPose>,
   sourceBounds: ReadonlyMap<string, KernelBodyResult['bounds']>,
+  candidate?: (copy: AssemblyInstance, other: AssemblyInstance) => void,
 ): PatternOverlap {
   const boxes = instances.map(instance => {
     const bounds = sourceBounds.get(instance.sourceBodyId);
@@ -100,6 +101,7 @@ export function assessPatternOverlap(
       );
       if (overlap > overlapToleranceMm) {
         result.overlappingPairs++;
+        candidate?.(instances[copyIndex], instances[otherIndex]);
         result.example ??= [instances[copyIndex].name, instances[otherIndex].name];
       }
     }
