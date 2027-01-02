@@ -1,30 +1,51 @@
 ---
 name: incidental-findings
-description: Capture incidental issues and improvement ideas during any task and list each observation with a concrete proposal at the end of the user-facing answer.
+description: Handle incidental findings as soon as they arise during any task. Verify and fix authorized issues, check the result, and report each outcome.
 ---
 
 # Incidental findings
 
-Use this skill alongside the task's primary workflow. As you work, keep a short
-list of anything you happen to notice that could be fixed, improved or added.
-Include bugs, mistakes, unnecessary costs or work, confusing wording, missing
-capabilities and ideas. Include observations from parallel workers.
+Use this skill alongside the primary workflow on every task. Act as soon as
+you notice a defect, mistake, unnecessary cost, unclear wording, missing
+capability or improvement opportunity. Apply the same rule to findings
+from parallel workers.
 
-- Keep the original task moving. Do not start a separate audit or make unrelated
-  changes solely to populate this list.
-- Distinguish observed behavior from hypotheses and ideas. Note evidence or a
-  location when it helps the reader act. Never include secrets or private data.
-- Consolidate duplicates while retaining every distinct finding. Mark completed
-  fixes clearly. For an open item, propose a specific next action.
-- End the final response with a short findings section in the user's chat
-  language. Use one bullet per item on one line, pairing what you noticed
-  with what you suggest or already fixed. Put this section after the main
-  result, links, progress and next steps.
-- If nothing came up, omit the section. Do not invent findings.
+## Act immediately
+
+1. Check the evidence. Reproduce a bug or verify the relevant behavior.
+   For an idea, assess its value, cost and fit with the user's goal.
+   Distinguish confirmed problems from hypotheses. Combine duplicates.
+2. Fix confirmed issues and implement useful, safe improvements within
+   the authorized scope immediately. Do not wait for the final report,
+   ask for routine confirmation or require another “Go”.
+3. Keep the primary task moving. Workers handle fixes in their assigned
+   files and promptly send cross-cutting findings to the orchestrator.
+   The orchestrator assigns one owner and starts independent work in
+   parallel when possible. Isolate unrelated edits in separate worktrees
+   or PRs. Sequence changes to shared files.
+4. Verify each change with appropriate checks. Add regression coverage
+   for defects where practical. Follow the project's review, build and
+   CI rules. If verification fails, investigate and correct the cause.
+5. If a fix is blocked, do all safe preparatory work now. Record the
+   evidence, what you tried, the blocker and the next concrete action
+   in the checkpoint. Ask one focused question only when a necessary
+   decision or authorization is missing. Continue independent work.
+
+Respect explicit instructions, safety limits and permissions. Do not
+expand a bounded task into an unrelated audit. Avoid destructive actions
+or irreversible external changes without the required authorization.
+
+## Report outcomes
+
+End the final answer with a short findings section in the user's chat
+language. Use one single-line bullet per distinct finding. Pair the
+observation with the action taken and verification result, or the specific
+blocker and next action. Label unverified work accurately. Omit the
+section if there are no findings. Never include secrets or private data.
 
 Example in Russian
 
 ### Попутные находки
 
-- При смене единиц поле сохраняет прежнюю подпись. Предлагаю обновлять её вместе со значением.
-- Два диалога имели одинаковое имя. Исправил подписи и добавил проверку доступности.
+- При смене единиц оставалась старая подпись. Исправил её и проверил переключение в браузере.
+- Два диалога имели одинаковое имя. Уточнил подписи и добавил тест доступности.
