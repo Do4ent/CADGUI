@@ -37,7 +37,7 @@ export function faceHighlightGeometry(result:KernelBodyResult,indexStart:number,
  geometry.setIndex(new THREE.BufferAttribute(result.mesh.indices.subarray(indexStart,indexStart+indexCount),1));return geometry;
 }
 export function exactClippingPlanes(section='off',offset=0):THREE.Plane[]{return section==='off'?[]:[new THREE.Plane(section==='XY'?new THREE.Vector3(0,0,-1):section==='XZ'?new THREE.Vector3(0,-1,0):new THREE.Vector3(-1,0,0),offset)];}
-export type ExactModelLayerProps={runtime:ExactSelectionRuntime;renderScope:string;state:ExactModelState;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:readonly [string,string];clearance?:ClearanceSelection;interferenceIsolated?:boolean;interferencePreview?:KernelBodyResult;interferenceZoom?:KernelBodyResult;selected:ExactSelection|null;onSelect:(selection:ExactSelection)=>void;section?:string;sectionOffset?:number;wire?:boolean;edges?:boolean};
+export type ExactModelLayerProps={occurrenceView?:{hidden:ReadonlySet<string>;selected?:AssemblyInstance};runtime:ExactSelectionRuntime;renderScope:string;state:ExactModelState;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:readonly [string,string];clearance?:ClearanceSelection;interferenceIsolated?:boolean;interferencePreview?:KernelBodyResult;interferenceZoom?:KernelBodyResult;selected:ExactSelection|null;onSelect:(selection:ExactSelection)=>void;section?:string;sectionOffset?:number;wire?:boolean;edges?:boolean};
 function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,section,sectionOffset,wire,edges,interferenceIsolated,interferenceZoom}:Omit<ExactModelLayerProps,'state'>&{body:ExactBody;record:CanonicalInspection}){
  const result=record.result!;
  const geometry=useMemo(()=>createBodyGeometry(result),[result]);
@@ -71,8 +71,8 @@ function InspectedBody(props:Omit<ExactModelLayerProps,'state'>&{body:ExactBody}
  if(record?.status==='ready')return <BodyMesh {...props} record={record}/>;
  return <Html fullscreen style={{display:props.interferenceIsolated?'none':undefined,pointerEvents:'none'}}><div role="status" data-exact-body-status={body.id} style={{position:'absolute',left:8,top:8,color:record?.error?'#c43a3a':'#456',background:'var(--panel,#fff)',padding:4,fontSize:12}}>{record?.error?`${body.name}: ${record.error}`:`${body.name}: расчёт BREP…`}{record?.status==='error'&&<button type="button" style={{pointerEvents:'auto',borderRadius:0,marginLeft:6}} aria-label={`Повторить расчёт ${body.name}`} onClick={event=>{event.stopPropagation();runtime.retryInspection(body)}}>Повторить расчёт</button>}</div></Html>;
 }
-function Occurrence({instance,body,runtime,facePick,faceHighlights,interferencePair,clearanceViolation,interferenceIsolated,interferenceZoom,wire,section,sectionOffset}:{
- instance:AssemblyInstance;body:ExactBody;runtime:ExactSelectionRuntime;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:ExactModelLayerProps['interferencePair'];clearanceViolation?:boolean;interferenceIsolated?:boolean;interferenceZoom?:KernelBodyResult;wire?:boolean;section?:string;sectionOffset?:number;
+function Occurrence({occurrenceView,instance,body,runtime,facePick,faceHighlights,interferencePair,clearanceViolation,interferenceIsolated,interferenceZoom,wire,section,sectionOffset}:{
+ occurrenceView?:ExactModelLayerProps['occurrenceView'];instance:AssemblyInstance;body:ExactBody;runtime:ExactSelectionRuntime;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:ExactModelLayerProps['interferencePair'];clearanceViolation?:boolean;interferenceIsolated?:boolean;interferenceZoom?:KernelBodyResult;wire?:boolean;section?:string;sectionOffset?:number;
 }){
  const version=useSyncExternalStore(runtime.subscribe,runtime.getSnapshot,runtime.getSnapshot);
  const record=runtime.inspection(body),result=record?.result;
@@ -94,7 +94,8 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,interferenceP
  const mechanismDrag=useContext(MechanismDragContext);
  const mechanismActive=!!mechanismDrag;
  const interferenceRole=interferencePair?.[0]===instance.id?'first':interferencePair?.[1]===instance.id?'second':undefined;
- const visible=!interferenceIsolated||!!interferenceRole;
+ const visible=!!interferenceRole||(!interferenceIsolated&&!occurrenceView?.hidden.has(instance.id));
+ const chosen=occurrenceView?.selected?.id===instance.id;
  const startDrag=useMechanismPointerDown(visible&&geometry&&!facePick&&mechanismDrag?.followerId===instance.id?mechanismDrag:null);
  useLayoutEffect(()=>{if(geometry&&!mechanismActive&&!interferenceIsolated&&!interferenceZoom)bounds.refresh().clip().fit();},[bounds,geometry,instance.position,instance.rotation,mechanismActive]);
  useEffect(()=>()=>geometry?.dispose(),[geometry]);
@@ -119,7 +120,7 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,interferenceP
    if(faceIndex===undefined){facePick.report(facePick.surface==='cylinder'?'Выберите цилиндрическую грань указанного вхождения.':'Однозначная плоская грань не найдена.');return;}
    facePick.accept(faceIndex);
   }:startDrag?event=>event.stopPropagation():undefined} castShadow receiveShadow>
-   <meshStandardMaterial color={interferenceColor??body.color} wireframe={wire} clippingPlanes={planes}
+   <meshStandardMaterial color={interferenceColor??(chosen?'#ffbf47':body.color)} wireframe={wire} clippingPlanes={planes}
     side={THREE.DoubleSide} polygonOffset={interferenceRole==='first'} polygonOffsetFactor={-1} polygonOffsetUnits={-1}/>
   </mesh>
   {/* The base mesh colors visible faces. This pass only tints fragments behind the opaque depth buffer. */}
@@ -142,7 +143,7 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,interferenceP
    <Html style={{pointerEvents:'none'}}><span hidden data-assembly-face-highlight={selection.role}
     data-occurrence-id={instance.id} data-face-index={selection.faceIndex}/></Html>
   </>}
-  <Html style={{pointerEvents:'none'}}><span hidden data-assembly-instance={instance.id} data-interference-role={interferenceRole}
+  <Html style={{pointerEvents:'none'}}><span hidden data-assembly-instance={instance.id} data-occurrence-visible={visible} data-occurrence-selected={chosen} data-interference-role={interferenceRole}
    data-interference-isolated={interferenceIsolated&&interferenceRole?true:undefined}
    data-assembly-mesh-generation={record?.generation} data-assembly-position={JSON.stringify(instance.position)}
    data-assembly-rotation={JSON.stringify(instance.rotation)} data-assembly-world-position={JSON.stringify(instance.position)}

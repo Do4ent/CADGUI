@@ -89,3 +89,18 @@ movement, limits, cancellation, compensation, serialization and history.
 Run `node src/documents/motionCollision.test.cjs` for sampled drive checks
 and `python -m pytest -q e2e/test_motion_collision.py` for warning, stop,
 range analysis, saved document equality and undo/redo.
+
+## Find a moving occurrence in the model tree
+
+In **Сборка**, the model tree includes individual occurrences under their
+parent subassemblies. Search for a part to keep its ancestors in view, or
+search for a subassembly to see its descendants. The count includes scene
+components and occurrences. Filtering leaves the count unchanged and
+subassembly headings do not add to it.
+
+Select an occurrence to highlight its placement in the viewport. The eye
+button hides only that occurrence. **Показать всё** restores hidden
+occurrences in the active document. These view preferences last while the
+document stays open. They do not change the saved assembly, bill of
+materials or collision checks. A highlighted interference or clearance
+pair can temporarily reveal a hidden occurrence.
