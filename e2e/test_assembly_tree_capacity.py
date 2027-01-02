@@ -1,6 +1,8 @@
 """Exercise both assembly document limits with one shared exact body."""
 
+import base64
 import json
+import time
 
 from playwright.sync_api import expect
 
@@ -9,14 +11,82 @@ from test_kernel import create_box, prepare
 from test_regression import browser, page
 
 
+def assert_array_framed(canvas, stage):
+    deadline = time.monotonic() + 10
+    while True:
+        screenshot = base64.b64encode(canvas.screenshot()).decode('ascii')
+        frame = canvas.page.evaluate(
+            """async png => {
+                const image = new Image();
+                image.src = 'data:image/png;base64,' + png;
+                await image.decode();
+                const {width, height} = image;
+                const buffer = document.createElement('canvas');
+                buffer.width = width;
+                buffer.height = height;
+                const ctx = buffer.getContext('2d');
+                ctx.drawImage(image, 0, 0);
+                const pixels = ctx.getImageData(0, 0, width, height).data;
+                const mask = new Uint8Array(width * height);
+                let left = width, right = -1, top = height, bottom = -1;
+                for (let i = 0; i < mask.length; i++) {
+                    const [r, g, b] = [pixels[4*i], pixels[4*i+1], pixels[4*i+2]];
+                    if (r <= g + 40 || b <= g + 40) continue;
+                    mask[i] = 1;
+                    const x = i % width, y = Math.floor(i / width);
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                    top = Math.min(top, y);
+                    bottom = Math.max(bottom, y);
+                }
+                const areas = [];
+                for (let i = 0; i < mask.length; i++) {
+                    if (!mask[i]) continue;
+                    const component = [i];
+                    mask[i] = 0;
+                    for (let j = 0; j < component.length; j++) {
+                        const pixel = component[j], x = pixel % width;
+                        for (const neighbor of [
+                            x > 0 ? pixel - 1 : -1,
+                            x < width - 1 ? pixel + 1 : -1,
+                            pixel - width,
+                            pixel + width,
+                        ]) {
+                            if (!mask[neighbor]) continue;
+                            mask[neighbor] = 0;
+                            component.push(neighbor);
+                        }
+                    }
+                    areas.push(component.length);
+                }
+                return {width, height, left, right, top, bottom, areas};
+            }""",
+            screenshot,
+        )
+        width, height = frame['width'], frame['height']
+        left, right, top, bottom = (frame[edge] for edge in ('left', 'right', 'top', 'bottom'))
+        areas = frame['areas']
+        # All copies have the same projected area in an orthographic view.
+        if (len(areas) == 100 and min(areas) >= max(areas) * 0.75
+                and width * 0.03 <= left < right <= width * 0.97
+                and height * 0.03 <= top < bottom <= height * 0.97
+                and right - left >= width * 0.30 and bottom - top >= height * 0.40):
+            return
+        if time.monotonic() >= deadline:
+            raise AssertionError(f'{stage} did not frame all 100 rendered occurrences: {frame}')
+
+
 def test_full_capacity_tree_search_and_round_trip(page, tmp_path):
     prepare(page)
     page.get_by_title('Новый документ', exact=True).click()
-    create_box(page)
+    create_box(page, size=(6, 6, 6))
     doc = save_document(page, tmp_path, 'source.json')
-    source = doc['exactModel']['bodies'][0]['id']
+    body = doc['exactModel']['bodies'][0]
+    body.update(color='#ff00ff', visible=False)
+    source = body['id']
     groups = [
-        dict(id=f'group-{i}', name=f'Узел {i}', position=[i % 10 * 20, i // 10 * 20, 0], rotation=[0, 0, 0])
+        dict(id=f'group-{i}', name=f'Узел {i}',
+             position=[420 + i % 10 * 20, 260 + i // 10 * 20, -310], rotation=[0, 0, 0])
         for i in range(100)
     ]
     parts = [
@@ -36,6 +106,16 @@ def test_full_capacity_tree_search_and_round_trip(page, tmp_path):
     rows = tree.locator('[data-occurrence-id]')
     expect(rows).to_have_count(100, timeout=120000)
     expect(tree.locator('[data-group-id]')).to_have_count(100)
+    view = page.locator('.view-wrap')
+    expect(view.locator('.filetab')).to_contain_text('Изометрия')
+    canvas = view.locator('.viewport canvas')
+    meshes = view.locator('[data-assembly-instance][data-occurrence-visible="true"]')
+    expect(meshes).to_have_count(100, timeout=120000)
+    assert_array_framed(canvas, 'Initial isometric view')
+    view.get_by_title('Вписать модель', exact=True).click()
+    expect(meshes).to_have_count(100, timeout=120000)
+    assert_array_framed(canvas, 'Fit model')
+
     actions = page.get_by_role('group', name='Управление группами дерева сборки')
     actions.get_by_role('button', name='Свернуть всё').click()
     expect(rows).to_have_count(0)
