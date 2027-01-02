@@ -104,3 +104,15 @@ occurrences in the active document. These view preferences last while the
 document stays open. They do not change the saved assembly, bill of
 materials or collision checks. A highlighted interference or clearance
 pair can temporarily reveal a hidden occurrence.
+
+Click a subassembly heading or press Enter or Space to fold or expand its
+branch. Right Arrow opens a folded group or enters its first child. Left
+Arrow closes an open group or moves to the parent. Folding preserves the
+selection, viewport visibility and component counts, including nested
+branches that were already folded. Empty groups have no disclosure control.
+
+While the filter is active, matching paths stay open. Clear the filter to
+restore the previous folds. Each open document remembers its own folds
+across document switches and page reloads in the same browser tab. Closing
+the document clears its folds. If session storage is unavailable, folds
+remain in memory until the page reloads.

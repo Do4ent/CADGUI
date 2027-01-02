@@ -8,7 +8,7 @@ from test_assembly_groups import add_subassembly
 from test_assembly_instances import add_occurrence
 from test_drawing import save_document
 from test_kernel import create_box, prepare
-from test_regression import browser, page
+from test_regression import browser, page, reload_editor
 from test_selection import command
 
 
@@ -144,3 +144,21 @@ def test_assembly_model_tree_occurrences_visibility_selection_and_filter(page, t
     expect(nested_row).to_have_attribute('aria-selected', 'true')
     expect(sibling_occurrence).to_be_hidden()
     expect(footer).to_have_text(re.compile(r'^3\b.*·\s*3\b'))
+
+    nested_row.press('ArrowLeft')
+    expect(child).to_be_focused()
+    child.press('ArrowRight')
+    expect(nested_row).to_be_focused()
+    parent.click()
+    expect(parent).to_have_attribute('aria-expanded', 'false')
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    tabs.first.click()
+    expect(parent).to_have_count(0)
+    tabs.nth(1).click()
+    expect(parent).to_have_attribute('aria-expanded', 'false')
+    reload_editor(page)
+    expect(parent).to_have_attribute('aria-expanded', 'false')
+    parent.press('Space')
+    expect(child).to_have_attribute('aria-expanded', 'true')
+    expect(sibling).to_have_attribute('aria-expanded', 'false')
+    expect(nested_row).to_be_visible()
