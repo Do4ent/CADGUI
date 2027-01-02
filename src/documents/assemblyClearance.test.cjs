@@ -56,5 +56,36 @@ async function scan(options, distances) {
   assert.equal(resets, 1);
   assert.deepEqual(updates.map(s => s.status), ['running', 'running', 'stopped']);
   assert.equal(updates.at(-1).checked, 1);
+
+  const largeAssembly = Array.from({length: 1000}, (_, index) => ({
+    id: `part-${index}`, name: `Part ${index}`, sourceBodyId: 'solid',
+  }));
+  const largeWorld = new Map(largeAssembly.map(({id}, index) =>
+    [id, {position: [index, 0, 0], quaternion: [0, 0, 0, 1]}]));
+  let occurrenceReads = 0;
+  const trackedAssembly = new Proxy(largeAssembly, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) occurrenceReads++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  let releaseFirst, largeResets = 0;
+  const largeUpdates = [], largeCalls = [];
+  const stopLargeScan = checkClearances(trackedAssembly, largeWorld, bodies, {mode: 'all'}, {
+    clearance(a, b) {
+      largeCalls.push([a.position[0], b.position[0]]);
+      return new Promise(resolve => { releaseFirst = resolve; });
+    },
+    reset() { largeResets++; },
+  }, (state, results) => largeUpdates.push({state, results}));
+  assert.deepEqual(largeUpdates, [{state: {status: 'running', checked: 0, total: 499500}, results: []}]);
+  assert.ok(occurrenceReads <= largeAssembly.length, `Unexpected up-front occurrence reads: ${occurrenceReads}`);
+  stopLargeScan(true);
+  releaseFirst(1);
+  await tick();
+  assert.deepEqual(largeCalls, [[0, 1]]);
+  assert.equal(largeResets, 1);
+  assert.deepEqual(largeUpdates.map(({state}) => state.status), ['running', 'stopped']);
+  assert.equal(largeUpdates.at(-1).state.checked, 0);
   console.log('PASS selected, sorted and threshold clearance scans, failures and cancellation');
 })().catch(error => { console.error(error); process.exitCode = 1; });
