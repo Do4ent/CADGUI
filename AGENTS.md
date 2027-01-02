@@ -24,7 +24,7 @@ Repository: Do4ent/CADGUI. This is a React/TypeScript/Three.js/Vite CAD UI proto
 
 ## Incidental findings
 
-Apply [Incidental findings](.agents/skills/incidental-findings/SKILL.md) alongside the primary workflow on every task. Workers pass their observations to the orchestrator. End the user-facing answer with one bullet per finding and its proposed action or completed fix whenever findings exist.
+Apply [Incidental findings](.agents/skills/incidental-findings/SKILL.md) on every task. Verify findings immediately, fix authorized issues without waiting for routine confirmation and test the result. Workers handle owned files and escalate shared changes to the orchestrator for immediate assignment. Keep the main task moving. Report each finding and its verified outcome or blocker in one final bullet.
 
 ## Model and context budget
 
