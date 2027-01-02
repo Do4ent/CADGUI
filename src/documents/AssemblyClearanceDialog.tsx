@@ -116,6 +116,9 @@ export function AssemblyClearanceDialog({
       {excluded && <div>Пропущено вхождений: {skipped}.</div>}
       {!progress && instances.length >= 2 && <div>Проверка ещё не выполнена.</div>}
       {progress && <div>Проверено пар: {progress.checked} из {progress.total}.</div>}
+      {mode === 'all' && results.length > 0 &&
+        <div>Наименьший зазор среди проверенных пар: <strong>{distanceFormat.format(results[0].distance)} мм</strong></div>}
+      {mode === 'limit' && results.length > 0 && <div>Пар ниже минимума: <strong>{results.length}</strong></div>}
       {progress?.status === 'stopped' && <div>Проверка остановлена.</div>}
       {partial && <div>Проверка частичная.</div>}
       {progress?.status === 'done' && mode === 'limit' && results.length === 0 &&

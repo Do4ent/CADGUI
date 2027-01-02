@@ -71,23 +71,23 @@ export function ClearanceDimension({clearance,instances,bodies,runtime,planes}:{
   : null,[first,second,firstMesh,secondMesh,distance]);
  const positions=useMemo(()=>witness?new Float32Array(witness.points.flatMap(point=>point.clone().sub(witness.anchor).toArray())):null,[witness]);
  if(!witness||!positions)return null;
- const color=violation?'#ef2626':'#27b3f5';
+ const color=violation?'#fff39a':'#77e6ff';
  const labelVisible=planes.every(plane=>plane.distanceToPoint(witness.anchor)>=0);
  // Place the overlay outside the Bounds subtree so its geometry never affects a scene fit.
  return createPortal(<group position={witness.anchor}>
   {witness.points.length===2&&<lineSegments raycast={noRaycast} renderOrder={5}>
    <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions,3]}/></bufferGeometry>
-   <lineBasicMaterial color={color} clippingPlanes={planes} depthTest={false} depthWrite={false}/>
+   <lineBasicMaterial transparent toneMapped={false} color={color} clippingPlanes={planes} depthTest={false} depthWrite={false}/>
   </lineSegments>}
   <points raycast={noRaycast} renderOrder={6}>
    <bufferGeometry><bufferAttribute attach="attributes-position" args={[positions,3]}/></bufferGeometry>
-   <pointsMaterial color={color} size={7} sizeAttenuation={false} clippingPlanes={planes} depthTest={false} depthWrite={false}/>
+   <pointsMaterial transparent toneMapped={false} color={color} size={6} sizeAttenuation={false} clippingPlanes={planes} depthTest={false} depthWrite={false}/>
   </points>
   {labelVisible&&<Html center style={{pointerEvents:'none'}}>
    <span data-clearance-distance={distance} data-clearance-violation={violation?'true':undefined}
-    style={{display:'block',transform:'translateY(-13px)',whiteSpace:'nowrap',fontSize:12,
-     padding:'3px 6px',background:'var(--panel,#fff)',color:violation?'#d52525':'var(--text,#172334)',
-     border:`1px solid ${color}`}}>
+    style={{display:'block',transform:'translateY(-22px)',whiteSpace:'nowrap',fontSize:12,
+     padding:'3px 6px',background:'#172334',color:'#fff',fontWeight:600,
+     border:`1px solid ${violation?'#ff838d':color}`}}>
     {distance.toLocaleString('ru-RU',{maximumSignificantDigits:15})} мм
    </span>
   </Html>}
