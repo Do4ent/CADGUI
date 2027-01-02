@@ -398,6 +398,14 @@ console.log('PASS schema35 direct extrusion modifier round trip and legacy deriv
 const occurrence = {id:'occurrence',sourceBodyId:sourceBody.id,name:'Instance',position:[1,2,3],rotation:[0,0,45]};
 const assemblyDocument = {...document,exactModel:{...document.exactModel,bodies:[sourceBody]},assemblyInstances:[occurrence]};
 assert.deepEqual(plain(parseDocument(serializeDocument(assemblyDocument))).assemblyInstances,[occurrence]);
+const markedPart = {...occurrence, designation:'УЗ-001'};
+const markedAssembly = {...assemblyDocument,schemaVersion:60,assemblyInstances:[markedPart]};
+assert.deepEqual(plain(parseDocument(serializeDocument(markedAssembly))).assemblyInstances,[markedPart]);
+assert.equal(validateDocument(markedAssembly).schemaVersion,60);
+assert.throws(()=>validateDocument({...markedAssembly,schemaVersion:59}),/схему 60/);
+for(const designation of [null, ' ', 'A\nB', 'X'.repeat(201), 42]){
+ assert.throws(()=>validateDocument({...markedAssembly,assemblyInstances:[{...occurrence,designation}]}));
+}
 const planarFollower={...occurrence,id:'planar-follower',position:[4,5,6]};
 const faceReference=(item,faceIndex)=>({
  version:1,occurrenceId:item.id,sourceBodyId:item.sourceBodyId,faceIndex,

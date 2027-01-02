@@ -81,7 +81,7 @@ export function AssemblyModelTree({rows, selectedId, onSelect, onToggle, onToggl
         onToggle(row.id);
       }}>{row.visible ? <Eye size={14} aria-hidden="true"/> : <EyeOff size={14} aria-hidden="true"/>}</button>
       <Box size={14} className="part-icon" aria-hidden="true"/>
-      <span>{row.name}</span>
+      <span title={row.designation && `${row.name} · ${row.designation}`}>{row.name}{row.designation && ' · '+row.designation}</span>
     </div>;
   })}</>;
 }

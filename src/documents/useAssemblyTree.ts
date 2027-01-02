@@ -1,4 +1,6 @@
 import {useEffect, useLayoutEffect, useMemo, useState} from 'react';
+import {buildAssemblySearchIndex} from './assemblyTreeSearch';
+import type {ExactBody} from '../kernel/types';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
 import {buildAssemblyModelTree} from './buildAssemblyModelTree';
@@ -36,7 +38,7 @@ function toggleId(current: Preferences, documentId: string, id: string) {
 /** View preferences never change occurrence identity, BOM membership or mate geometry. */
 export function useAssemblyTree(
   documentId: string, tabs: readonly {id: string}[], enabled: boolean,
-  instances: readonly AssemblyInstance[], groups: readonly AssemblyGroup[], filter: string, recoveryPending: boolean,
+  instances: readonly AssemblyInstance[], groups: readonly AssemblyGroup[], filter: string, bodies: readonly ExactBody[],
 ) {
   const [byDocument, setByDocument] = useState(new Map<string, ReadonlySet<string>>());
   const [folds, setFolds] = useState(loadFolds);
@@ -55,7 +57,6 @@ export function useAssemblyTree(
     if (selectedId && !selected) select(undefined);
   }, [selectedId, selected]);
   useLayoutEffect(() => {
-    if (recoveryPending) return;
     const open = new Set(tabs.map(tab => tab.id));
     function prune(current: Preferences) {
       if ([...current.keys()].every(id => open.has(id))) return current;
@@ -63,7 +64,7 @@ export function useAssemblyTree(
     }
     if (byDocument.size) setByDocument(prune);
     if (folds.size) setFolds(prune);
-  }, [tabs, recoveryPending, byDocument.size, folds.size]);
+  }, [tabs, byDocument.size, folds.size]);
 
   function toggle(id: string) {
     setByDocument(current => toggleId(current, documentId, id));
@@ -81,7 +82,32 @@ export function useAssemblyTree(
     });
   }
 
-  const tree = useMemo(() => enabled ? buildAssemblyModelTree(instances, groups, filter, hidden, collapsed)
-    : {rows: [], total: 0, visible: 0}, [enabled, instances, groups, filter, hidden, collapsed]);
-  return {...tree, hidden, selected, select, toggle, toggleGroup, showAll};
+  const expandable = useMemo(() => {
+    const parents = new Set<string>();
+    if (enabled) {
+      for (const item of groups) if (item.parentId) parents.add(item.parentId);
+      for (const item of instances) if (item.parentId) parents.add(item.parentId);
+    }
+    return parents;
+  }, [enabled, groups, instances]);
+
+  function setAllCollapsed(value: boolean) {
+    if (filter.trim() || !expandable.size) return;
+    setFolds(current => {
+      const next = new Map(current);
+      if (value) next.set(documentId, expandable);
+      else next.delete(documentId);
+      return next;
+    });
+  }
+
+  const filtering = !!filter.trim();
+  const searchIndex = useMemo(() => enabled && filtering ? buildAssemblySearchIndex(instances, bodies) : undefined,
+    [enabled, filtering, instances, bodies]);
+  const tree = useMemo(() => enabled ? buildAssemblyModelTree(instances, groups, filter, hidden, collapsed, searchIndex)
+    : {rows: [], total: 0, visible: 0}, [enabled, instances, groups, filter, hidden, collapsed, searchIndex]);
+  return {...tree, hidden, selected, select, toggle, toggleGroup, showAll, setAllCollapsed, filtering,
+    canCollapse: [...expandable].some(id => !collapsed.has(id)),
+    canExpand: [...expandable].some(id => collapsed.has(id)),
+  };
 }

@@ -9,6 +9,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
   {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}},
 ).outputText, file);
 
+const {buildAssemblySearchIndex} = require('./assemblyTreeSearch.ts');
 const {MAX_ASSEMBLY_GROUPS} = require('./assemblyHierarchy.ts');
 const {buildAssemblyModelTree} = require('./buildAssemblyModelTree.ts');
 
@@ -70,6 +71,9 @@ for (const shape of ['wide', 'deep']) {
     {id: target.id, name: target.name, depth: path.length, kind: 'instance', visible: false},
   ]);
 
+  const search = buildAssemblySearchIndex(instances, [{id:'hatch', name:'Access panel', color:'#aabbcc', visible:true}]);
+  const byProperty = buildAssemblyModelTree(instances, groups, '#AABBCC', hidden, collapsed, search);
+  assert.deepEqual(byProperty.rows, filtered);
   assert.deepEqual({instances, groups, hidden, collapsed}, original);
 }
 

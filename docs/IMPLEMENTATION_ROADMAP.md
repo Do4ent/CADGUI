@@ -70,6 +70,7 @@ The foundational UI, document, drawing, 3D-note and exact-kernel deliveries have
 - [Drawing tab preloading](WORKSPACE_EXTENSIONS.md#drawing-tab-preloading) starts after sustained hover or keyboard focus. Assembly-only and brief pointer pass controls made no drawing requests in the local comparison.
 - [Drawing review](reuse/DRAWING_REVIEW.md) refreshes local assembly views across sheets in one edit, lists unresolved references and checks DXF omissions and degradation in both output modes.
 - [Mechanism preview](reuse/MECHANISMS.md) supports bounded drag, numeric and keyboard input, two-drive closure with world pose checks, and one-step undo using existing mate records.
+- Schema 60 stores optional [assembly occurrence designations](reuse/MECHANISMS.md#assembly-tree-search-and-bulk-actions). Documents without designations keep their previous schema selection.
 - Schema 59 stores [metric thread annotations](WORKSPACE_EXTENSIONS.md#metric-thread-annotations) on blind and through holes. Hole extensions are at 4/4 for the documented scope. The solid uses the tap drill diameter. Modeled helices remain separate work.
 - Schema 58 stores [counterbores](WORKSPACE_EXTENSIONS.md#counterbores) with an entry diameter and depth on both hole types.
 - Schema 57 stores [countersinks](WORKSPACE_EXTENSIONS.md#countersinks) with an entry diameter and included angle on both hole types.

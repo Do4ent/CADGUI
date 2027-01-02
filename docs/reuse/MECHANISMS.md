@@ -116,3 +116,28 @@ restore the previous folds. Each open document remembers its own folds
 across document switches and page reloads in the same browser tab. Closing
 the document clears its folds. If session storage is unavailable, folds
 remain in memory until the page reloads.
+
+## Assembly tree search and bulk actions
+
+Use **Свернуть всё** and **Развернуть всё** beside the component filter
+to fold or open every nonempty subassembly, including descendants of
+already folded groups. Clear the filter to enable these commands. The
+actions affect the active document only. They leave viewport visibility,
+selection, placement and BOM quantities unchanged.
+
+Enter an optional **Обозначение** in **Вхождение детали**. A designation
+belongs to one occurrence and is displayed beside its name. A document
+with at least one designation requires schema 60. Clearing the last
+designation removes this requirement. Older readers cannot open schema 60.
+
+The component filter matches a case-insensitive substring within a single
+field. Search by name, designation, occurrence or source ID, parent group ID,
+local position or angles (for example `16, 0, 0`), source name, color,
+body visibility or feature type. **Тело скрыто** refers to the source body,
+independent of the occurrence eye button. Missing sources leave occurrence
+fields searchable. Geometry payloads are excluded.
+
+The scale regression projects 10,000 synthetic occurrences in wide and
+100-level-deep hierarchies. Document validation still limits each assembly
+to 100 occurrences and 100 groups. The projection test does not measure
+viewport rendering or file loading.

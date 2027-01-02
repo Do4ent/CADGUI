@@ -388,7 +388,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
  const restoreScene=(document:CadDocument,snapshot:SceneSnapshot):CadDocument=>{
   const {assemblyGroups: _oldGroups,assemblyInstances: _oldInstances,assemblyFixedMates: _oldMates,...previous}=document;
   const {assemblyGroups,assemblyInstances,assemblyFixedMates,...replacement}=snapshot;
-  return {...previous,...replacement,schemaVersion:sceneSchema(replacement.exactModel,assemblyFixedMates,replacement.sketchModel),...(assemblyGroups===undefined?{}:{assemblyGroups}),...(assemblyInstances===undefined?{}:{assemblyInstances}),...(assemblyFixedMates===undefined?{}:{assemblyFixedMates}),modifiedAt:new Date().toISOString()};
+  return {...previous,...replacement,schemaVersion:sceneSchema(replacement.exactModel,assemblyFixedMates,replacement.sketchModel,assemblyInstances),...(assemblyGroups===undefined?{}:{assemblyGroups}),...(assemblyInstances===undefined?{}:{assemblyInstances}),...(assemblyFixedMates===undefined?{}:{assemblyFixedMates}),modifiedAt:new Date().toISOString()};
  };
  const modelUndo=()=>guardScene(tab=>{
   const previous=tab.history.at(-1);if(!previous)return tab;
@@ -460,7 +460,7 @@ export function useEditorDocuments(initial:()=>CadItem[], persistence = new Work
     const tabs=hasTubes||hasSheets||hasSurfaces?workspace.tabs.map(tab=>{
      const exactModel=tab.document.exactModel;
      const bodies=exactModel.bodies.map(({tube,sheetMetal,tubeRoute,sheetZ,sheetStrip,surface,...snapshot})=>surface?{...snapshot,surface:'snapshot' as const}:snapshot);
-     return {...tab,document:{...tab.document,schemaVersion:sceneSchema({...exactModel,bodies},tab.document.assemblyFixedMates,tab.document.sketchModel),exactModel:{...exactModel,bodies}}};
+     return {...tab,document:{...tab.document,schemaVersion:sceneSchema({...exactModel,bodies},tab.document.assemblyFixedMates,tab.document.sketchModel,tab.document.assemblyInstances),exactModel:{...exactModel,bodies}}};
     }):workspace.tabs;
     setWorkspace(current=>current===workspace?{...current,tabs,recoveryPending:false,recoveryCanResume:false,recoveryError:message}:current);
    });
