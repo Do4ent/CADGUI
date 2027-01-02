@@ -8,9 +8,11 @@ import {exactFaceRange,exactFaceAtTriangle,matchesFacePickSource,type AssemblyFa
 import type {AssemblyInstance} from '../documents/assemblyInstances';
 import {attachExactPickBVH,visiblePickRaycast} from './exactPickRaycast';
 import {MechanismDragContext,useMechanismPointerDown} from './MechanismDrag';
+import {InterferenceZoom} from './InterferencePreview';
 
 export {visiblePickRaycast} from './exactPickRaycast';
 const bodyRaycast=visiblePickRaycast([]);
+const noRaycast=()=>{};
 
 /** OCCT faceGroups describe index ranges, not triangle ranges. IDs are revision-local. */
 export function faceAtTriangle(groups:Int32Array,triangle:number):number|null {
@@ -34,14 +36,14 @@ export function faceHighlightGeometry(result:KernelBodyResult,indexStart:number,
  geometry.setIndex(new THREE.BufferAttribute(result.mesh.indices.subarray(indexStart,indexStart+indexCount),1));return geometry;
 }
 export function exactClippingPlanes(section='off',offset=0):THREE.Plane[]{return section==='off'?[]:[new THREE.Plane(section==='XY'?new THREE.Vector3(0,0,-1):section==='XZ'?new THREE.Vector3(0,-1,0):new THREE.Vector3(-1,0,0),offset)];}
-export type ExactModelLayerProps={runtime:ExactSelectionRuntime;renderScope:string;state:ExactModelState;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:readonly [string,string];selected:ExactSelection|null;onSelect:(selection:ExactSelection)=>void;section?:string;sectionOffset?:number;wire?:boolean;edges?:boolean};
-function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,section,sectionOffset,wire,edges}:Omit<ExactModelLayerProps,'state'>&{body:ExactBody;record:CanonicalInspection}){
+export type ExactModelLayerProps={runtime:ExactSelectionRuntime;renderScope:string;state:ExactModelState;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:readonly [string,string];interferenceIsolated?:boolean;interferencePreview?:KernelBodyResult;interferenceZoom?:KernelBodyResult;selected:ExactSelection|null;onSelect:(selection:ExactSelection)=>void;section?:string;sectionOffset?:number;wire?:boolean;edges?:boolean};
+function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,section,sectionOffset,wire,edges,interferenceIsolated,interferenceZoom}:Omit<ExactModelLayerProps,'state'>&{body:ExactBody;record:CanonicalInspection}){
  const result=record.result!;
  const geometry=useMemo(()=>createBodyGeometry(result),[result]);
  useLayoutEffect(()=>attachExactPickBVH(geometry,result),[geometry,result]);
  const bounds=useBounds();
  const mechanismActive=!!useContext(MechanismDragContext);
- useLayoutEffect(()=>{if(!mechanismActive)bounds.refresh().clip().fit();},[bounds,geometry,mechanismActive]);
+ useLayoutEffect(()=>{if(!mechanismActive&&!interferenceIsolated&&!interferenceZoom)bounds.refresh().clip().fit();},[bounds,geometry,mechanismActive]);
  const lines=useMemo(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(result.lines,3));return g},[result]);
  const valid=runtime.validate(selected),active=valid?.reference.bodyId===body.id&&runtime.matches(body);
  const face=runtime.selectedFace(body,record,selected);
@@ -50,7 +52,7 @@ function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,se
  const planes=useMemo(()=>exactClippingPlanes(section,sectionOffset),[section,sectionOffset]);
  const pickRaycast=useMemo(()=>visiblePickRaycast(planes),[planes]);
  return <group userData={{modelGeometry:true,exactBodyId:body.id}}>
-  <mesh geometry={geometry} dispose={null} raycast={facePick?pickRaycast:bodyRaycast} onClick={event=>{event.stopPropagation();if(facePick){facePick.report('Выберите грань вхождения, а не исходного тела.');return}const next=event.faceIndex==null?runtime.inspection(body)===record?runtime.captureBody(body.id):null:runtime.captureFace(body,record,event.faceIndex,renderScope);if(next)onSelect(next)}} castShadow receiveShadow>
+  <mesh geometry={geometry} dispose={null} raycast={interferenceIsolated?noRaycast:facePick?pickRaycast:bodyRaycast} onClick={event=>{event.stopPropagation();if(facePick){facePick.report('Выберите грань вхождения, а не исходного тела.');return}const next=event.faceIndex==null?runtime.inspection(body)===record?runtime.captureBody(body.id):null:runtime.captureFace(body,record,event.faceIndex,renderScope);if(next)onSelect(next)}} castShadow receiveShadow>
    <meshStandardMaterial color={active?'#ffb347':body.color} metalness={.42} roughness={.35} wireframe={wire} side={THREE.DoubleSide} clippingPlanes={planes}/>
   </mesh>
   {highlight&&<mesh geometry={highlight} dispose={null} raycast={()=>{}}><meshBasicMaterial color="#ffd477" side={THREE.DoubleSide} clippingPlanes={planes} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1}/></mesh>}
@@ -66,10 +68,10 @@ function InspectedBody(props:Omit<ExactModelLayerProps,'state'>&{body:ExactBody}
  useEffect(()=>{runtime.ensureInspection(body)},[runtime,body.id,body.brep,body.visible,version]);
  if(!body.visible)return null;
  if(record?.status==='ready')return <BodyMesh {...props} record={record}/>;
- return <Html fullscreen style={{pointerEvents:'none'}}><div role="status" data-exact-body-status={body.id} style={{position:'absolute',left:8,top:8,color:record?.error?'#c43a3a':'#456',background:'var(--panel,#fff)',padding:4,fontSize:12}}>{record?.error?`${body.name}: ${record.error}`:`${body.name}: расчёт BREP…`}{record?.status==='error'&&<button type="button" style={{pointerEvents:'auto',borderRadius:0,marginLeft:6}} aria-label={`Повторить расчёт ${body.name}`} onClick={event=>{event.stopPropagation();runtime.retryInspection(body)}}>Повторить расчёт</button>}</div></Html>;
+ return <Html fullscreen style={{display:props.interferenceIsolated?'none':undefined,pointerEvents:'none'}}><div role="status" data-exact-body-status={body.id} style={{position:'absolute',left:8,top:8,color:record?.error?'#c43a3a':'#456',background:'var(--panel,#fff)',padding:4,fontSize:12}}>{record?.error?`${body.name}: ${record.error}`:`${body.name}: расчёт BREP…`}{record?.status==='error'&&<button type="button" style={{pointerEvents:'auto',borderRadius:0,marginLeft:6}} aria-label={`Повторить расчёт ${body.name}`} onClick={event=>{event.stopPropagation();runtime.retryInspection(body)}}>Повторить расчёт</button>}</div></Html>;
 }
-function Occurrence({instance,body,runtime,facePick,faceHighlights,interferencePair,wire,section,sectionOffset}:{
- instance:AssemblyInstance;body:ExactBody;runtime:ExactSelectionRuntime;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:ExactModelLayerProps['interferencePair'];wire?:boolean;section?:string;sectionOffset?:number;
+function Occurrence({instance,body,runtime,facePick,faceHighlights,interferencePair,interferenceIsolated,interferenceZoom,wire,section,sectionOffset}:{
+ instance:AssemblyInstance;body:ExactBody;runtime:ExactSelectionRuntime;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:ExactModelLayerProps['interferencePair'];interferenceIsolated?:boolean;interferenceZoom?:KernelBodyResult;wire?:boolean;section?:string;sectionOffset?:number;
 }){
  const version=useSyncExternalStore(runtime.subscribe,runtime.getSnapshot,runtime.getSnapshot);
  const record=runtime.inspection(body),result=record?.result;
@@ -90,19 +92,20 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,interferenceP
  const bounds=useBounds();
  const mechanismDrag=useContext(MechanismDragContext);
  const mechanismActive=!!mechanismDrag;
- const startDrag=useMechanismPointerDown(geometry&&!facePick&&mechanismDrag?.followerId===instance.id?mechanismDrag:null);
- useLayoutEffect(()=>{if(geometry&&!mechanismActive)bounds.refresh().clip().fit();},[bounds,geometry,instance.position,instance.rotation,mechanismActive]);
+ const interferenceRole=interferencePair?.[0]===instance.id?'first':interferencePair?.[1]===instance.id?'second':undefined;
+ const visible=!interferenceIsolated||!!interferenceRole;
+ const startDrag=useMechanismPointerDown(visible&&geometry&&!facePick&&mechanismDrag?.followerId===instance.id?mechanismDrag:null);
+ useLayoutEffect(()=>{if(geometry&&!mechanismActive&&!interferenceIsolated&&!interferenceZoom)bounds.refresh().clip().fit();},[bounds,geometry,instance.position,instance.rotation,mechanismActive]);
  useEffect(()=>()=>geometry?.dispose(),[geometry]);
  if(!geometry)return record?.status==='error'&&!body.visible?
-  <Html position={instance.position}>
+  <Html position={instance.position} style={{display:visible?undefined:'none'}}>
    <div role="status">{instance.name}: {record.error} <button type="button" onClick={()=>runtime.retryInspection(body)}>Повторить расчёт</button></div>
   </Html>:null;
  const [x,y,z]=instance.rotation.map(angle=>angle*Math.PI/180);
  const worldQuaternion=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ')).toArray();
- const interferenceRole=interferencePair?.[0]===instance.id?'first':interferencePair?.[1]===instance.id?'second':undefined;
  const interferenceColor=interferenceRole==='first'?'#27b3f5':interferenceRole==='second'?'#f68b36':undefined;
- return <group position={instance.position} rotation={[x,y,z,'XYZ']} userData={{modelGeometry:true}}>
-  <mesh geometry={geometry} dispose={null} raycast={facePick||startDrag?pickRaycast:()=>{}} onPointerDown={startDrag} onClick={facePick?event=>{
+ return <group visible={visible} position={instance.position} rotation={[x,y,z,'XYZ']} userData={{modelGeometry:true}}>
+  <mesh geometry={geometry} dispose={null} raycast={visible&&(facePick||startDrag)?pickRaycast:noRaycast} onPointerDown={startDrag} onClick={facePick?event=>{
    event.stopPropagation();
    if(event.delta>4)return;
    if(!matchesFacePickSource(facePick,instance.id,body)){
@@ -139,17 +142,36 @@ function Occurrence({instance,body,runtime,facePick,faceHighlights,interferenceP
     data-occurrence-id={instance.id} data-face-index={selection.faceIndex}/></Html>
   </>}
   <Html style={{pointerEvents:'none'}}><span hidden data-assembly-instance={instance.id} data-interference-role={interferenceRole}
+   data-interference-isolated={interferenceIsolated&&interferenceRole?true:undefined}
    data-assembly-mesh-generation={record?.generation} data-assembly-position={JSON.stringify(instance.position)}
    data-assembly-rotation={JSON.stringify(instance.rotation)} data-assembly-world-position={JSON.stringify(instance.position)}
    data-assembly-world-quaternion={JSON.stringify(worldQuaternion)}/></Html>
  </group>;
 }
-export function ExactModelLayer({state,instances=[],interferencePair,...props}:ExactModelLayerProps & {instances?:readonly AssemblyInstance[]}){
+function InterferenceMesh({result,section,sectionOffset}:{
+ result:KernelBodyResult;section?:string;sectionOffset?:number;
+}){
+ const geometry=useMemo(()=>createBodyGeometry(result),[result]);
+ const planes=useMemo(()=>exactClippingPlanes(section,sectionOffset),[section,sectionOffset]);
+ useEffect(()=>()=>geometry.dispose(),[geometry]);
  return <group>
-  {state.bodies.map(body=><InspectedBody key={body.id} body={body} {...props}/>)}
+  <mesh geometry={geometry} dispose={null} raycast={noRaycast} renderOrder={4}>
+   <meshBasicMaterial color="#ef2626" transparent opacity={.72} depthTest={false} depthWrite={false} clippingPlanes={planes}/>
+  </mesh>
+  <Html style={{pointerEvents:'none'}}><span hidden data-interference-volume={result.volume}/></Html>
+ </group>;
+}
+export function ExactModelLayer({state,instances=[],interferencePair,interferenceIsolated,interferencePreview,interferenceZoom,...props}:ExactModelLayerProps & {instances?:readonly AssemblyInstance[]}){
+ return <group>
+  <group visible={!interferenceIsolated}>
+   {state.bodies.map(body=><InspectedBody key={body.id} body={body} interferenceIsolated={interferenceIsolated} interferenceZoom={interferenceZoom} {...props}/>)}
+  </group>
   {instances.map(instance=>{
    const body=state.bodies.find(source=>source.id===instance.sourceBodyId);
-   return body&&<Occurrence key={instance.id} body={body} instance={instance} interferencePair={interferencePair} {...props}/>;
+   return body&&<Occurrence key={instance.id} body={body} instance={instance} interferencePair={interferencePair}
+    interferenceIsolated={interferenceIsolated} interferenceZoom={interferenceZoom} {...props}/>;
   })}
+  {interferencePreview&&<InterferenceMesh result={interferencePreview} section={props.section} sectionOffset={props.sectionOffset}/>}
+  {interferenceZoom&&<InterferenceZoom result={interferenceZoom}/>}
  </group>;
 }

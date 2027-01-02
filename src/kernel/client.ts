@@ -1,4 +1,4 @@
-import type {BooleanTopologyInspection,BooleanTopologyRequest,InterferenceOperand,KernelOutput,KernelRequest,KernelWorkerOutput,KernelWorkerReply,KernelWorkerRequest,PlanarFaceInspection} from './types';
+import type {BooleanTopologyInspection,BooleanTopologyRequest,InterferenceOperand,KernelBodyResult,KernelOutput,KernelRequest,KernelWorkerOutput,KernelWorkerReply,KernelWorkerRequest,PlanarFaceInspection} from './types';
 type Pending={resolve:(result:KernelWorkerOutput)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
 /** One serialized worker; a timeout terminates its WASM instance. Late replies
  * are never delivered to a caller after reset. UI/document revision guards
@@ -36,6 +36,14 @@ export class KernelClient{
   if(typeof result!=='object'||result===null||!('kind' in result)||result.kind!=='interference-volume'||
      !Number.isFinite(result.volume)||result.volume<0) throw Error('Некорректный ответ проверки пересечений');
   return result.volume;
+ }
+ async interferencePreview(a:InterferenceOperand,b:InterferenceOperand):Promise<KernelBodyResult>{
+  const result=await this.dispatch({op:'interference-preview',a,b});
+  if(typeof result!=='object'||result===null||!('kind' in result)||result.kind!=='interference-preview'||
+     !Number.isFinite(result.body?.volume)||result.body.volume<=0||!result.body.mesh?.indices?.length){
+   throw Error('Некорректный ответ предпросмотра пересечения');
+  }
+  return result.body;
  }
  inspectPlanarFaces(brep:string,includeEdges=false):Promise<PlanarFaceInspection>{
   return this.dispatch(includeEdges ? {op:'planar-faces',brep,includeEdges} : {op:'planar-faces',brep}).then(result=>{

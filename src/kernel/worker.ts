@@ -20,6 +20,7 @@ self.onmessage=(event:MessageEvent<{id:number;request:KernelWorkerRequest}>)=>{
    const result = request.op === 'planar-faces' ? kernel.inspectPlanarFaces(request.brep, request.includeEdges)
     : request.op === 'boolean-topology' ? kernel.inspectBooleanTopology(request)
     : request.op === 'interference-volume' ? {kind:'interference-volume' as const,volume:kernel.interferenceVolume(request.a,request.b)}
+    : request.op === 'interference-preview' ? {kind:'interference-preview' as const,body:kernel.interferencePreview(request.a,request.b)}
     : kernel.execute(request);
    self.postMessage({id,result} satisfies KernelWorkerReply);
   }

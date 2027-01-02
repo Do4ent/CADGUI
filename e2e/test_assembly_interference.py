@@ -1,6 +1,7 @@
 """Whole-assembly interference checks the current placements without editing them."""
 
 from playwright.sync_api import expect
+from pytest import approx
 
 from test_assembly_instances import add_occurrence, instance_marker
 from test_drawing import save_document
@@ -29,6 +30,9 @@ def test_assembly_interference_highlights_pairs_and_rechecks_after_move(page, tm
     for marker in markers.values():
         expect(marker).to_be_attached(timeout=120000)
     highlighted = page.locator('[data-assembly-instance][data-interference-role]')
+    isolated = page.locator('[data-assembly-instance][data-interference-isolated="true"]')
+    volume_preview = page.locator('[data-interference-volume]')
+    zoom_preview = page.locator('[data-interference-zoom="true"]')
 
     report = page.get_by_role('dialog', name='Проверка пересечений', exact=True)
     check = report.get_by_role('button', name='Проверить', exact=True)
@@ -37,6 +41,21 @@ def test_assembly_interference_highlights_pairs_and_rechecks_after_move(page, tm
     table = report.get_by_role('table', name='Пересекающиеся пары', exact=True)
     first_pair = page.get_by_role('button', name='Подсветить пару 1', exact=True)
     second_pair = page.get_by_role('button', name='Подсветить пару 2', exact=True)
+    isolate = report.get_by_role('button', name='Изолировать пару', exact=True)
+    show_volume = report.get_by_role('button', name='Показать объём пересечения', exact=True)
+    zoom = report.get_by_role('button', name='Приблизить к пересечению', exact=True)
+    controls = (isolate, show_volume, zoom)
+    previews = (isolated, volume_preview, zoom_preview)
+
+    def expect_inspection_cleared(pair_selected=False):
+        for control in controls:
+            if pair_selected:
+                expect(control).to_be_visible()
+                expect(control).to_have_attribute('aria-pressed', 'false')
+            else:
+                expect(control).not_to_be_visible()
+        for preview in previews:
+            expect(preview).to_have_count(0)
 
     def expect_highlight(pair):
         cells = table.get_by_role('row').filter(has=pair).get_by_role('cell')
@@ -54,19 +73,59 @@ def test_assembly_interference_highlights_pairs_and_rechecks_after_move(page, tm
     expect(first_pair).to_have_attribute('aria-pressed', 'false')
     expect(second_pair).to_have_attribute('aria-pressed', 'false')
     expect(highlighted).to_have_count(0)
+    expect_inspection_cleared()
 
     first_pair.click()
     expect(first_pair).to_have_attribute('aria-pressed', 'true')
     expect(second_pair).to_have_attribute('aria-pressed', 'false')
-    assert expect_highlight(first_pair) == {'Основание', 'Опора'}
+    first_names = expect_highlight(first_pair)
+    assert first_names == {'Основание', 'Опора'}
+    expect_inspection_cleared(pair_selected=True)
+
+    isolate.click()
+    expect(isolate).to_have_attribute('aria-pressed', 'true')
+    expect(isolated).to_have_count(2)
+    for name, marker in markers.items():
+        expect(marker).to_be_attached()
+        if name in first_names:
+            expect(marker).to_have_attribute('data-interference-isolated', 'true')
+        else:
+            expect(marker).not_to_have_attribute('data-interference-isolated', 'true')
+    isolate.click()
+    expect(isolate).to_have_attribute('aria-pressed', 'false')
+    expect(isolated).to_have_count(0)
+
+    show_volume.click()
+    expect(show_volume).to_have_attribute('aria-pressed', 'true')
+    expect(volume_preview).to_have_count(1, timeout=120000)
+    assert float(volume_preview.get_attribute('data-interference-volume')) == approx(12)
+    show_volume.click()
+    expect(show_volume).to_have_attribute('aria-pressed', 'false')
+    expect(volume_preview).to_have_count(0)
+
+    zoom.click()
+    expect(zoom).to_have_attribute('aria-pressed', 'true')
+    expect(zoom_preview).to_have_count(1, timeout=120000)
+    zoom.click()
+    expect(zoom).to_have_attribute('aria-pressed', 'false')
+    expect(zoom_preview).to_have_count(0)
+
+    isolate.click()
+    show_volume.click()
+    zoom.click()
+    expect(isolated).to_have_count(2)
+    expect(volume_preview).to_have_count(1, timeout=120000)
+    expect(zoom_preview).to_have_count(1, timeout=120000)
 
     second_pair.click()
     expect(first_pair).to_have_attribute('aria-pressed', 'false')
     expect(second_pair).to_have_attribute('aria-pressed', 'true')
     assert expect_highlight(second_pair) == {'Опора', 'Крышка'}
+    expect_inspection_cleared(pair_selected=True)
     second_pair.press('Space')
     expect(second_pair).to_have_attribute('aria-pressed', 'false')
     expect(highlighted).to_have_count(0)
+    expect_inspection_cleared()
 
     first_pair.click()
     expect(highlighted).to_have_count(2)
@@ -75,12 +134,14 @@ def test_assembly_interference_highlights_pairs_and_rechecks_after_move(page, tm
     expect(first_pair).to_have_attribute('aria-pressed', 'false')
     expect(second_pair).to_have_attribute('aria-pressed', 'false')
     expect(highlighted).to_have_count(0)
+    expect_inspection_cleared()
 
     second_pair.click()
     expect(highlighted).to_have_count(2)
     close.click()
     expect(report).not_to_be_visible()
     expect(highlighted).to_have_count(0)
+    expect_inspection_cleared()
     assert save_document(page, tmp_path, 'interference-after.json') == before
 
     moving_row = panel.locator('[data-assembly-occurrence]').filter(has_text='Опора')

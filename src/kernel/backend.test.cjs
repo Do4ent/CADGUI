@@ -12,6 +12,11 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   try{return backend.interferenceVolume(a,b);}
   finally{equal(kernel.shapeCount,count);}
  };
+ const preview=(a,b)=>{
+  const count=kernel.shapeCount;
+  try{return backend.interferencePreview(a,b);}
+  finally{equal(kernel.shapeCount,count);}
+ };
  const placed=(body,position=[0,0,0],quaternion=[0,0,0,1])=>({brep:body.brep,position,quaternion});
  function mesh(body){const m=body.mesh;ok(body.volume>0&&body.area>0);ok(m.positions.length>0&&m.positions.length===m.normals.length);ok(m.indices.length>0&&m.indices.length%3===0);ok(m.positions.every(Number.isFinite)&&m.normals.every(Number.isFinite));ok(m.indices.every(i=>i>=0&&i<m.positions.length/3));ok(m.faceGroups.length>0&&m.faceGroups.length%3===0);let covered=0;for(let i=0;i<m.faceGroups.length;i+=3){const start=m.faceGroups[i],count=m.faceGroups[i+1];ok(start>=0&&start%3===0&&count>0&&count%3===0&&start+count<=m.indices.length);covered+=count;}equal(covered,m.indices.length);ok(body.lines.length>0&&body.lines.length%6===0&&body.lines.every(Number.isFinite));}
  try{
@@ -24,9 +29,43 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   const rotatedX=placed(box,[1,4,0],[s,0,0,s]);
   near(overlap(rotatedZ,rotatedX),12);
   near(overlap(rotatedX,rotatedZ),12);
+  const common=preview(rotatedZ,rotatedX);
+  near(common.volume,12);
+  equal(common.topology.solids,1);
+  mesh(common);
+  near(request({op:'inspect',brep:common.brep}).volume,12);
+  const min=[1,0,0],max=[3,2,3];
+  for(let axis=0;axis<3;axis++){
+   const coords=common.mesh.positions.filter((_,index)=>index%3===axis);
+   near(common.bounds[0][axis],min[axis]);
+   near(common.bounds[1][axis],max[axis]);
+   near(Math.min(...coords),min[axis]);
+   near(Math.max(...coords),max[axis]);
+  }
+  const oblique=placed(box,[4,5,6],[0,0,Math.sin(Math.PI/8),Math.cos(Math.PI/8)]);
+  const obliqueCommon=preview(oblique,placed(box,[4,5,7],oblique.quaternion));
+  near(obliqueCommon.volume,18);
+  const [low,high]=obliqueCommon.bounds;
+  near((high[0]-low[0])*(high[1]-low[1])*(high[2]-low[2]),37.5);
+  ok(obliqueCommon.mesh.positions.some((coord,index)=>index%3===0&&coord>low[0]+1e-5&&coord<high[0]-1e-5));
+
+  const mark=kernel.checkpoint();
+  try{
+   const solid=kernel.makeBox(1,1,1);
+   const compound=kernel.makeCompound([solid,kernel.translate(solid,2,0,0)]);
+   const placedCompound=placed({brep:kernel.toBREP(compound)},[0,1,1]);
+   const wideBox=request({op:'box',size:[4,3,4],origin:[0,0,0]});
+   const disconnected=preview(placedCompound,placed(wideBox));
+   equal(disconnected.topology.solids,2);
+   near(disconnected.volume,2);
+   mesh(disconnected);
+  }finally{kernel.releaseSince(mark);}
   const offset=request({op:'box',size:[2,3,4],origin:[1,2,3]});
   near(overlap(rotatedZ,placed(offset,[5,-1,-3],[0,0,s,s])),24);
-  for(const p of [[2,0,0],[2,3,0],[2,3,4],[5,0,0]]) equal(overlap(base,placed(box,p)),0);
+  for(const p of [[2,0,0],[2,3,0],[2,3,4],[5,0,0]]){
+   equal(overlap(base,placed(box,p)),0);
+   assert.throws(()=>preview(base,placed(box,p)),/общего объёмного материала/);
+  }
   const round=request({op:'cylinder',radius:1,height:2,origin:[0,0,0]});
   // Both projections overlap along X and Y, while the cylinders are separate.
   equal(overlap(placed(round),placed(round,[1.5,1.5,0])),0);
@@ -37,8 +76,11 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
    placed(box,[0,0,0],[0,0,0,0]),
    placed(box,[0,0,0],[0,0,0,2]),
    placed(box,[0,0,0],[0,0,0,NaN]),
-  ]) assert.throws(()=>overlap(base,invalid));
-  console.log('PASS OCCT interference volume, world poses, contact, and overlapping bounds');
+  ]){
+   assert.throws(()=>overlap(base,invalid));
+   assert.throws(()=>preview(base,invalid));
+  }
+  console.log('PASS OCCT interference volume, exact world-space mesh, contact, and overlapping bounds');
  }
  for(const parameters of [
   {kind:'loft',radius:10,endRadius:20,length:60,keep:50,extension:20},
