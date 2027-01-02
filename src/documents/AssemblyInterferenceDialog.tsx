@@ -4,6 +4,7 @@ import type {PatternCheck} from './patternInterference';
 import './assemblyInterferenceDialog.css';
 
 interface Props {
+  exports?: React.ReactNode;
   controls: {
     isolated: boolean;
     showVolume: boolean;
@@ -29,7 +30,7 @@ const volumeFormat = new Intl.NumberFormat('ru-RU', {maximumSignificantDigits: 6
 const pageSize = 100;
 
 export function AssemblyInterferenceDialog({
-  total, skipped, candidates, check, hits, selectedIndex, controls, error, onCheck, onStop, onSelect, onCancel,
+  exports, total, skipped, candidates, check, hits, selectedIndex, controls, error, onCheck, onStop, onSelect, onCancel,
 }: Props) {
   const [page, setPage] = useState(0);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -71,6 +72,7 @@ export function AssemblyInterferenceDialog({
       {partial && (!running && (check || failure)) && <div>Проверка частичная.</div>}
     </div>
     {failure && <div className="bc-parameter-error" role="alert">{failure}</div>}
+    {exports}
     {hits.length > 0 && <div className="assembly-interference-results">
       <div className="assembly-interference-legend" aria-label="Цвета подсветки">
         <span><i aria-hidden="true" /> Первое вхождение — голубое</span>

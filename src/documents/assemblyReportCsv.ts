@@ -40,8 +40,9 @@ export function assemblyReportCsv(report: AssemblyReport): string {
   ];
   lines.push(...metadata.map(row => row.map(csvCell).join(';')), '', headers.map(csvCell).join(';'));
 
+  const assessed = interference || report.mode === 'limit';
   for (const {names, ids, value, violation} of report.rows) {
-    lines.push([names[0], ids[0], names[1], ids[1], value, violation ? 'Да' : 'Нет'].map(csvCell).join(';'));
+    lines.push([names[0], ids[0], names[1], ids[1], value, !assessed ? '—' : violation ? 'Да' : 'Нет'].map(csvCell).join(';'));
   }
 
   return '\uFEFF' + lines.join('\r\n') + '\r\n';

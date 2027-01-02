@@ -207,7 +207,7 @@ function Editor({documents}:{documents:ReturnType<typeof useEditorDocuments>}){c
  const interference=useAssemblyInterference(documents.document,tab==='Сборка',
   !!motion.drag||creatingMate||!!viewportPick||!!pattern.dialog,exactRuntime);
  const clearance=useAssemblyClearance(documents.document,tab==='Сборка',
-  !!motion.drag||creatingMate||!!viewportPick||!!pattern.dialog||!!interference.dialog,assemblyHierarchy.world);
+  !!motion.drag||creatingMate||!!viewportPick||!!pattern.dialog||!!interference.dialog,assemblyHierarchy.world,exactRuntime);
  const workspaceActions:WorkspaceActions={
   sectionActive:section!=='off',
   reason:id=>workspaceReason(id,panelActions.enabled,canProject,pattern.reason),

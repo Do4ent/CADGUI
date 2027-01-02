@@ -23,6 +23,7 @@ function formatValue(value: number): string {
 
 export async function assemblyReportPdf(report: AssemblyReport, image: ReportImage): Promise<Blob> {
   const title = 'Отчёт по проверке сборки';
+  const assessed = report.mode === 'limit' || report.mode === 'interference';
   const pdf = new jsPDF({unit: 'mm', format: 'a4', putOnlyUsedFonts: true, compress: true});
   await registerPdfFonts(pdf);
   pdf.setProperties({title, subject: modes[report.mode], creator: 'BendCore CAD Pro'});
@@ -66,7 +67,10 @@ export async function assemblyReportPdf(report: AssemblyReport, image: ReportIma
   summaryLine(`Документ: ${report.documentName}`);
   if (report.limit !== undefined) summaryLine(`Минимальный зазор: ${formatValue(report.limit)} мм`);
   summaryLine(`Проверено пар: ${report.checked} из ${report.total}`);
-  summaryLine(`Строк в отчёте: ${report.rows.length}   ·   Нарушений: ${report.rows.filter(row => row.violation).length}`);
+  summaryLine(`Строк в отчёте: ${report.rows.length}` + (assessed
+    ? `   ·   Нарушений: ${report.rows.filter(row => row.violation).length}` : ''));
+  if (report.mode === 'all' && report.rows.length)
+    summaryLine(`Наименьший измеренный зазор: ${formatValue(report.rows[0].value)} мм`, true);
   if (report.partial) summaryLine('Проверка выполнена частично.', true);
   if (report.note) summaryLine(report.note);
   if (report.rows.length > imageLimit) {
@@ -120,7 +124,7 @@ export async function assemblyReportPdf(report: AssemblyReport, image: ReportIma
       writeLines(second.slice(offset, offset + chunk), columns[2], y + 5);
       writeLines(value.slice(offset, offset + chunk), columns[3], y + 5);
       if (row.violation) pdf.setTextColor('#a22034');
-      pdf.text(row.violation ? 'Да' : 'Нет', columns[4], y + 5);
+      pdf.text(!assessed ? '—' : row.violation ? 'Да' : 'Нет', columns[4], y + 5);
       y += height;
       offset += chunk;
     }
@@ -131,14 +135,18 @@ export async function assemblyReportPdf(report: AssemblyReport, image: ReportIma
     for (const [index, row] of report.rows.slice(0, imageLimit).entries()) {
       if (y + 110 > bottom) startPage('Виды проверенных пар');
       style(10, true);
-      pdf.text(`Пара № ${index + 1}`, margin, y);
+      const measurement = report.mode === 'interference' ? 'Объём пересечения' : 'Зазор';
+      const unit = report.mode === 'interference' ? 'мм³' : 'мм';
+      pdf.text(`Пара № ${index + 1}     ${measurement}: ${formatValue(row.value)} ${unit}`, margin, y);
       pdf.setFillColor('#0891b2');
       pdf.rect(margin, y + 4, 3, 3, 'F');
       pdf.setFillColor('#ea580c');
-      pdf.rect(margin + 57, y + 4, 3, 3, 'F');
+      pdf.rect(margin + 92, y + 4, 3, 3, 'F');
       style(9);
-      pdf.text('Первый компонент', margin + 5, y + 7);
-      pdf.text('Второй компонент', margin + 62, y + 7);
+      row.names.forEach((name, column) => {
+        const label = pdf.getTextWidth(name) <= 82 ? name : pdf.splitTextToSize(name, 78)[0] + '…';
+        pdf.text(label, margin + 5 + column * 92, y + 7);
+      });
       const top = y + 10;
       let added = false;
       try {

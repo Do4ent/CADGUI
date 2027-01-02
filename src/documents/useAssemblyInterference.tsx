@@ -1,3 +1,5 @@
+import {AssemblyReportActions} from './AssemblyReportActions';
+import {interferenceReport} from './assemblyReport';
 import {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {KernelClient} from '../kernel/client';
 import type {ExactSelectionRuntime} from '../kernel/selection';
@@ -95,10 +97,11 @@ export function useAssemblyInterference(doc: CadDocument, inAssembly: boolean,
   }
   const detail = usePairDetail(active);
   return {reason, open, view: {...detail.view, interferencePair: active?.highlight?.ids}, dialog: active ?
-    <Analysis controls={detail.controls} session={active} highlight={highlight} close={() => setSession(undefined)}/> : null};
+    <Analysis runtime={runtime} controls={detail.controls} session={active} highlight={highlight} close={() => setSession(undefined)}/> : null};
 }
 
-function Analysis({session, highlight, close, controls}: {
+function Analysis({session, highlight, close, controls, runtime}: {
+  runtime: ExactSelectionRuntime;
   controls: ReturnType<typeof usePairDetail>['controls'];
   session: Session;
   highlight: (pair?: Highlight) => void;
@@ -121,7 +124,13 @@ function Analysis({session, highlight, close, controls}: {
         setHits(previous => [...previous, {pair, names: [a.name, b.name], volume}]);
       });
   }
-  return <AssemblyInterferenceDialog total={plan?.total ?? 0} skipped={plan?.skipped ?? 0}
+  const report = useMemo(() => plan && check && check.status !== 'running'
+    ? interferenceReport(session.source.name, plan.total, plan.skipped, check, hits) : undefined,
+    [session.source.name, plan, check, hits]);
+  return <AssemblyInterferenceDialog
+    exports={report && plan && <AssemblyReportActions report={report} source={session.source}
+      runtime={runtime} world={plan.world}/>}
+    total={plan?.total ?? 0} skipped={plan?.skipped ?? 0}
     candidates={plan?.pairs.length ?? 0} check={check} hits={hits} error={error}
     controls={controls} selectedIndex={session.highlight?.index ?? null}
     onSelect={index => {
