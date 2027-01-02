@@ -138,8 +138,7 @@ independent of the occurrence eye button. Missing sources leave occurrence
 fields searchable. Geometry payloads are excluded.
 
 The scale regression projects 10,000 synthetic occurrences in wide and
-100-level-deep hierarchies. Document validation still limits each assembly
-to 100 occurrences and 100 groups. The projection test does not measure
+100-level-deep hierarchies. Document validation allows up to 1,000 occurrences and 100 groups. The projection test does not measure
 viewport rendering or file loading.
 
 ## Framing large assemblies
@@ -159,5 +158,23 @@ pair isolation and interference zoom.
 
 The capacity regression renders a translated 10 × 10 array and checks the
 actual canvas for 100 separate, similarly sized projected parts with margins
-on all sides. The tree and saved-document checks still cover 100 occurrences
-and 100 subassemblies.
+on all sides. The same test checks 100 occurrences in 100 subassemblies.
+
+## Repeated geometry in large assemblies
+
+A document supports 1,000 occurrences, 100 subassemblies and 99 mates.
+One linear pattern can contain up to 100 occurrences including the seed.
+Readers that enforce the former 100-occurrence limit cannot open larger
+assemblies. The placement format is unchanged.
+
+Each viewport shares one inspected geometry across occurrences of the same
+source. In ordinary display, Three.js InstancedMesh draws repeated geometry
+with individual transforms and selection colors. Hidden copies are excluded
+from the batch and camera bounds. Face picking, mechanism dragging and
+interference previews use individual meshes with the same shared geometry.
+
+Follower candidates are generated for the chosen leader. A full clearance
+scan enumerates pairs on demand and can still require 499,500 checks for
+1,000 solids. Use the pair option for a targeted measurement. The Chromium
+capacity test opens, searches and saves a 1,000-occurrence assembly sharing
+one source. Performance depends on geometry, viewport count and hardware.

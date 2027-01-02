@@ -1,5 +1,5 @@
 import {updateCylinderMate} from './cylinderMateLinks';
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {ExactBody,Vec3} from '../kernel/types';
 import {reverseMateAxis,validHingeAxis,validHingePivot,type AssemblyMate,type AssemblyWorldPose,type CoaxialAssemblyMate,type HingeAssemblyMate,type MateParameter,type SliderAssemblyMate} from './assemblyMates';
@@ -83,10 +83,12 @@ export function AssemblyInstancesPanel({onClearance,clearanceReason,onInterferen
  useLayoutEffect(()=>{
   if(panelControls.current)panelControls.current.inert=creationPickActive||!!pickSide;
  },[creationPickActive,pickSide]);
+ const instanceById=useMemo(()=>new Map(instances.map(item=>[item.id,item])),[instances]);
+ const bodyById=useMemo(()=>new Map(bodies.map(body=>[body.id,body])),[bodies]);
  const followers=new Map(mates.map(mate=>[mate.followerId,mate]));
  const editedMate=editingParameter?followers.get(editingParameter.id):undefined;
- const axisLeader=editedMate&&(isSlider(editedMate)||isHinge(editedMate))?instances.find(instance=>instance.id===editedMate.leaderId):undefined;
- const axisBody=bodies.find(body=>body.id===axisLeader?.sourceBodyId);
+ const axisLeader=editedMate&&(isSlider(editedMate)||isHinge(editedMate))?instanceById.get(editedMate.leaderId):undefined;
+ const axisBody=axisLeader?bodyById.get(axisLeader.sourceBodyId):undefined;
  const axisSource=editingParameter?.axisSource??'manual';
  const axisCatalog=useMateFaces(axisSource==='manual'?undefined:axisBody?.brep,inspectPlanarFaces);
  const axisSelection=editingParameter?.axisFace;
@@ -216,13 +218,13 @@ export function AssemblyInstancesPanel({onClearance,clearanceReason,onInterferen
      : isDrivenCoaxial(mate) ? {kind:'coaxial',value:mate.axialOffset,coaxialAngle:mate.coaxialPivot&&mate.coaxialAngle,
       axialLimits:mate.axialLimits,angularLimits:mate.angularLimits} : undefined);
    const details=parameter&&mateParameterDetails[parameter.kind];
-   const leader=mate&&instances.find(item=>item.id===mate.leaderId);
-   const source=bodies.find(body=>body.id===instance.sourceBodyId);
+   const leader=mate&&instanceById.get(mate.leaderId);
+   const source=bodyById.get(instance.sourceBodyId);
    const path=paths.get(instance.id)??[instance.id];
    return <li key={instance.id} data-assembly-occurrence={instance.id} data-assembly-path={JSON.stringify(path)} data-assembly-world-position={JSON.stringify(instance.position)}>
     <strong>{[...path.slice(0,-1).map(id=>groupNames.get(id)),instance.name].join(' / ')}</strong>{instance.designation && ' · '+instance.designation} · {source?.name??'Исходное тело подавлено'}
     <p>{instance.position.map(value=>Number(value.toFixed(6))).join(' / ')} мм · {instance.rotation.map(value=>Number(value.toFixed(6))).join(' / ')}°</p>
-    <button type="button" disabled={!source||!!leader} onClick={()=>open(instances.find(item=>item.id===instance.id))}>Изменить вхождение</button>
+    <button type="button" disabled={!source||!!leader} onClick={()=>open(instanceById.get(instance.id))}>Изменить вхождение</button>
     {leader&&mate&&<>
      <p>{'coaxial' in mate ? mateParameterDetails.coaxial.title : details&&parameter ? `${details.title}${parameter.axis ? ` · ось ${formatHingeAxis(parameter.axis)}` : ''} · ${parameter.value} ${details.unit}` : 'leaderFace' in mate ? 'Совмещение плоских граней' : 'Фиксированное сопряжение'} · {leader.name}</p>
      {'coaxial' in mate&&mate.cylinderFaces&&<>

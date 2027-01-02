@@ -186,6 +186,27 @@ def test_thousand_shared_occurrences_import_search_and_save(page, tmp_path):
     if heap_before is not None and heap_after is not None:
         print(f'Browser JS heap before and after import: {heap_before:,} and {heap_after:,} bytes')
 
+    # Verify a real GPU draw, independently of the DOM occurrence markers.
+    canvas = page.locator('.view-wrap .viewport canvas').first
+    counts = canvas.evaluate("""async canvas => {
+        const gl = canvas.getContext('webgl2');
+        const draw = gl.drawElementsInstanced;
+        const counts = [];
+        gl.drawElementsInstanced = function(...args) {
+            counts.push(args[4]);
+            return draw.apply(this, args);
+        };
+        try {
+            const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+            await frame();
+            counts.length = 0;
+            await frame();
+            return counts;
+        } finally {
+            gl.drawElementsInstanced = draw;
+        }
+    }""")
+    assert counts.count(1000) == 1, counts
     expect(add_occurrence).to_be_disabled()
     search = page.get_by_placeholder('Фильтр компонентов')
     search.fill('пл-0999')
