@@ -1,5 +1,6 @@
 import {useContext,useEffect,useLayoutEffect,useMemo,useSyncExternalStore} from 'react';
-import {Html,useBounds} from '@react-three/drei';
+import {AssemblyFraming,useModelFit} from './AssemblyFraming';
+import {Html} from '@react-three/drei';
 import * as THREE from 'three';
 import type {ExactBody,ExactModelState,ExactSelection,KernelBodyResult} from './types';
 import {ExactSelectionRuntime,validateInspectionMesh} from './selection';
@@ -42,9 +43,9 @@ function BodyMesh({runtime,renderScope,body,record,selected,onSelect,facePick,se
  const result=record.result!;
  const geometry=useMemo(()=>createBodyGeometry(result),[result]);
  useLayoutEffect(()=>attachExactPickBVH(geometry,result),[geometry,result]);
- const bounds=useBounds();
+ const fit=useModelFit();
  const mechanismActive=!!useContext(MechanismDragContext);
- useLayoutEffect(()=>{if(!mechanismActive&&!interferenceIsolated&&!interferenceZoom)bounds.refresh().clip().fit();},[bounds,geometry,mechanismActive]);
+ useLayoutEffect(()=>{if(!mechanismActive&&!interferenceIsolated&&!interferenceZoom)fit();},[fit,geometry,mechanismActive]);
  const lines=useMemo(()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(result.lines,3));return g},[result]);
  const valid=runtime.validate(selected),active=valid?.reference.bodyId===body.id&&runtime.matches(body);
  const face=runtime.selectedFace(body,record,selected);
@@ -90,14 +91,14 @@ function Occurrence({occurrenceView,instance,body,runtime,facePick,faceHighlight
 
  const planes=useMemo(()=>exactClippingPlanes(section,sectionOffset),[section,sectionOffset]);
  const pickRaycast=useMemo(()=>visiblePickRaycast(planes),[planes]);
- const bounds=useBounds();
+ const fit=useModelFit();
  const mechanismDrag=useContext(MechanismDragContext);
  const mechanismActive=!!mechanismDrag;
  const interferenceRole=interferencePair?.[0]===instance.id?'first':interferencePair?.[1]===instance.id?'second':undefined;
  const visible=!!interferenceRole||(!interferenceIsolated&&!occurrenceView?.hidden.has(instance.id));
  const chosen=occurrenceView?.selected?.id===instance.id;
  const startDrag=useMechanismPointerDown(visible&&geometry&&!facePick&&mechanismDrag?.followerId===instance.id?mechanismDrag:null);
- useLayoutEffect(()=>{if(geometry&&!mechanismActive&&!interferenceIsolated&&!interferenceZoom)bounds.refresh().clip().fit();},[bounds,geometry,instance.position,instance.rotation,mechanismActive]);
+ useLayoutEffect(()=>{if(geometry&&!mechanismActive&&!interferenceIsolated&&!interferenceZoom)fit();},[fit,geometry,instance.position,instance.rotation,mechanismActive]);
  useEffect(()=>()=>geometry?.dispose(),[geometry]);
  if(!geometry)return record?.status==='error'&&!body.visible?
   <Html position={instance.position} style={{display:visible?undefined:'none'}}>
@@ -165,7 +166,8 @@ function InterferenceMesh({result,section,sectionOffset}:{
 }
 export function ExactModelLayer({state,instances=[],interferencePair,clearance,interferenceIsolated,interferencePreview,interferenceZoom,...props}:ExactModelLayerProps & {instances?:readonly AssemblyInstance[]}){
  const planes=useMemo(()=>exactClippingPlanes(props.section,props.sectionOffset),[props.section,props.sectionOffset]);
- return <group>
+ const dragging=!!useContext(MechanismDragContext);
+ return <AssemblyFraming count={instances.length} suspended={dragging||!!interferenceIsolated||!!interferenceZoom}>
   <group visible={!interferenceIsolated}>
    {state.bodies.map(body=><InspectedBody key={body.id} body={body} interferenceIsolated={interferenceIsolated} interferenceZoom={interferenceZoom} {...props}/>)}
   </group>
@@ -177,5 +179,5 @@ export function ExactModelLayer({state,instances=[],interferencePair,clearance,i
   {interferencePreview&&<InterferenceMesh result={interferencePreview} section={props.section} sectionOffset={props.sectionOffset}/>}
   {clearance&&<ClearanceDimension clearance={clearance} instances={instances} bodies={state.bodies} runtime={props.runtime} planes={planes}/>}
   {interferenceZoom&&<InterferenceZoom result={interferenceZoom}/>}
- </group>;
+ </AssemblyFraming>;
 }
