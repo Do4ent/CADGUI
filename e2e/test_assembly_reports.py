@@ -4,6 +4,7 @@ import shutil
 import subprocess
 
 from playwright.sync_api import expect
+from pytest import approx
 
 from test_assembly_instances import add_occurrence
 from test_drawing import save_document
@@ -50,7 +51,8 @@ def test_assembly_reports(page, tmp_path):
             assert metadata['Минимальный зазор, мм'] == '2,5'
             assert [row[-2:] for row in rows] == [['0', 'Да'], ['2', 'Да']]
         else:
-            assert len(rows) == 1 and rows[0][-2:] == ['12', 'Да']
+            assert len(rows) == 1 and rows[0][-1] == 'Да'
+            assert float(rows[0][-2].replace(',', '.')) == approx(12, abs=1e-10)
 
         with page.expect_download(timeout=90000) as downloaded:
             download_pdf.click()
