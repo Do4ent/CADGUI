@@ -18,6 +18,7 @@ import {JoinType,OcctKernel,type ShapeHandle} from 'occt-wasm';
 import {MAX_BREP_LENGTH} from './model';
 import type {CylinderFaceDescriptor,InterferenceOperand,KernelBodyResult,KernelOutput,KernelRequest,PlanarFaceDescriptor,PlanarFaceInspection,Vec3} from './types';
 const MAX_TRIANGLES=200_000,MAX_COORDINATE=1_000_000;
+const OCCT_LINEAR_CONFUSION_MM=1e-7;
 function number(value:unknown,positive=false):number{if(typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>MAX_COORDINATE||(positive&&value<1e-5))throw Error('Координаты должны быть конечными в пределах ±1000000 мм; размеры от 0.00001 до 1000000 мм');return value;}
 function vector(value:unknown):Vec3{if(!Array.isArray(value)||value.length!==3)throw Error('Требуются координаты XYZ');return value.map(v=>number(v)) as Vec3;}
 function brep(value:unknown):string{if(typeof value!=='string'||!value.trim()||value.length>MAX_BREP_LENGTH||!/^\s*(?:DBRep_DrawableShape\s*)?CASCADE Topology V[0-9]+/.test(value))throw Error('Неподдерживаемый или слишком большой BREP');return value;}
@@ -34,6 +35,28 @@ export class ExactKernelBackend{
   return children.reduce((total,child)=>total+this.solidOnly(child,depth+1),0);
  }
  private read(data:string):ShapeHandle{return this.kernel.fromBREP(brep(data));}
+
+ /** Minimum distance in mm between occupied solids in occurrence world coordinates. */
+ clearance(a:InterferenceOperand,b:InterferenceOperand):number{
+  const k=this.kernel,mark=k.checkpoint();
+  try{
+   const solidsA=k.getSubShapes(this.placeInterferenceOperand(a),'solid');
+   const solidsB=k.getSubShapes(this.placeInterferenceOperand(b),'solid');
+   let minimum=Infinity;
+   // OCCT detects solid containment for individual solids. A compound can
+   // return the distance between boundaries even when its material contains a solid.
+   for(const solidA of solidsA){
+    for(const solidB of solidsB){
+     const distance=k.distanceBetween(solidA,solidB);
+     if(!Number.isFinite(distance)||distance<0) throw Error('Некорректное значение зазора');
+     if(distance<=OCCT_LINEAR_CONFUSION_MM) return 0;
+     minimum=Math.min(minimum,distance);
+    }
+   }
+   if(!Number.isFinite(minimum)) throw Error('Некорректное значение зазора');
+   return minimum;
+  }finally{k.releaseSince(mark);}
+ }
 
  /** Exact common solid volume in mm³ in occurrence world coordinates. */
  interferenceVolume(a:InterferenceOperand,b:InterferenceOperand):number{

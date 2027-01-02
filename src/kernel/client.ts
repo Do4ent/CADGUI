@@ -31,6 +31,12 @@ export class KernelClient{
       !Array.isArray(result.entries)) throw Error('Неожиданный ответ инспекции связей');
   return result;
  }
+ async clearance(a:InterferenceOperand,b:InterferenceOperand):Promise<number>{
+  const result=await this.dispatch({op:'clearance',a,b});
+  if(typeof result!=='object'||result===null||!('kind' in result)||result.kind!=='clearance'||
+     !Number.isFinite(result.distance)||result.distance<0) throw Error('Некорректный ответ проверки зазора');
+  return result.distance;
+ }
  async interferenceVolume(a:InterferenceOperand,b:InterferenceOperand):Promise<number>{
   const result=await this.dispatch({op:'interference-volume',a,b});
   if(typeof result!=='object'||result===null||!('kind' in result)||result.kind!=='interference-volume'||
