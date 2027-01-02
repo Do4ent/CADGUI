@@ -108,7 +108,7 @@ def test_full_capacity_tree_search_and_round_trip(page, tmp_path):
     expect(tree.locator('[data-group-id]')).to_have_count(100)
     view = page.locator('.view-wrap')
     expect(view.locator('.filetab')).to_contain_text('Изометрия')
-    canvas = view.locator('.viewport canvas')
+    canvas = view.locator('.viewport canvas').first
     meshes = view.locator('[data-assembly-instance][data-occurrence-visible="true"]')
     expect(meshes).to_have_count(100, timeout=120000)
     assert_array_framed(canvas, 'Initial isometric view')
