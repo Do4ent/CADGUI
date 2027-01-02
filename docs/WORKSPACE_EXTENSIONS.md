@@ -296,6 +296,27 @@ Run `node src/documents/assemblyClearance.test.cjs`,
 `node src/kernel/clearanceDimension.test.cjs` and
 `python -m pytest -q e2e/test_assembly_clearance.py` against the built preview.
 
+### Assembly inspection reports
+
+After a clearance or interference check, choose **Скачать CSV** or
+**Скачать PDF**. Both files include the document name, scope, checked
+pair counts and every result across all pages. Interrupted checks and
+skipped geometry are marked partial. Interference counts include pairs
+ruled out by bounding boxes, with a separate breakdown for exact checks.
+A gap without a minimum has no pass/fail assessment.
+
+The Excel CSV uses a UTF-8 BOM, semicolons, decimal commas and occurrence
+IDs. The A4 PDF embeds searchable DejaVu Sans text. It shows up to the
+first 12 pairs in their solved positions, with cyan and orange matching
+the first and second table entries. These mesh views illustrate placement.
+Use the numeric kernel results to evaluate gaps and common volumes.
+Missing views are labelled. The table still includes all measurements.
+Changing inputs or closing the dialog discards a pending download.
+
+Run `node src/documents/assemblyReport.test.cjs`,
+`node src/documents/assemblyReportCsv.test.cjs` and
+`python -m pytest -q e2e/test_assembly_reports.py` against the built preview.
+
 ## Sketch mirror
 
 Select a sketch and choose Эскиз → Зеркало or Зеркало эскиза in the sketch

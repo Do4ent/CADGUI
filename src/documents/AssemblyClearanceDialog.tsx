@@ -9,6 +9,7 @@ import './assemblyClearanceDialog.css';
 type Mode = 'pair' | 'all' | 'limit';
 
 interface Props {
+  exports?: React.ReactNode;
   instances: readonly AssemblyInstance[];
   skipped: number;
   progress?: {checked: number; total: number; status: 'running' | 'done' | 'stopped' | 'error'; error?: string};
@@ -25,7 +26,7 @@ const pageSize = 50;
 const distanceFormat = new Intl.NumberFormat('ru-RU', {maximumSignificantDigits: 12});
 
 export function AssemblyClearanceDialog({
-  instances, skipped, progress, results, selectedIndex, onSelect, onStart, onClear, onStop, onCancel,
+  exports, instances, skipped, progress, results, selectedIndex, onSelect, onStart, onClear, onStop, onCancel,
 }: Props) {
   const [mode, setMode] = useState<Mode>('pair');
   const [first, setFirst] = useState(instances[0]?.id ?? '');
@@ -127,6 +128,7 @@ export function AssemblyClearanceDialog({
     {progress?.status === 'error' && <div className="bc-parameter-error" role="alert">
       {progress.error || 'Не удалось завершить проверку зазоров.'}
     </div>}
+    {exports}
     {results.length > 0 && <div className="assembly-clearance-results">
       <p className="assembly-clearance-note">
         Значение зазора вычислено точным ядром. Концы размерной линии определены приближённо по сетке отображения.
