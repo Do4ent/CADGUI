@@ -193,7 +193,7 @@ separately. Touching boxes do not trigger a warning. A warning does not
 block confirmation. Rotated or hollow parts can have overlapping boxes
 without actual solid interference. The pattern is not a persistent feature.
 
-The document limit is 100 occurrences. Names start at suffix 2 and cannot
+The document limit is 1,000 occurrences. Each pattern is limited to 100 including its seed. Names start at suffix 2 and cannot
 reuse an existing occurrence or group name. The command checks the local
 and world placement bounds before committing.
 

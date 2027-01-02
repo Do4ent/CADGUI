@@ -1,4 +1,5 @@
-import {useContext,useEffect,useLayoutEffect,useMemo,useSyncExternalStore} from 'react';
+import {colorCopies,groupOccurrences,occurrenceRotation,placeCopies} from './assemblyBatch';
+import {useContext,useEffect,useLayoutEffect,useMemo,useRef,useSyncExternalStore} from 'react';
 import {AssemblyFraming,useModelFit} from './AssemblyFraming';
 import {Html} from '@react-three/drei';
 import * as THREE from 'three';
@@ -72,14 +73,66 @@ function InspectedBody(props:Omit<ExactModelLayerProps,'state'>&{body:ExactBody}
  if(record?.status==='ready')return <BodyMesh {...props} record={record}/>;
  return <Html fullscreen style={{display:props.interferenceIsolated?'none':undefined,pointerEvents:'none'}}><div role="status" data-exact-body-status={body.id} style={{position:'absolute',left:8,top:8,color:record?.error?'#c43a3a':'#456',background:'var(--panel,#fff)',padding:4,fontSize:12}}>{record?.error?`${body.name}: ${record.error}`:`${body.name}: расчёт BREP…`}{record?.status==='error'&&<button type="button" style={{pointerEvents:'auto',borderRadius:0,marginLeft:6}} aria-label={`Повторить расчёт ${body.name}`} onClick={event=>{event.stopPropagation();runtime.retryInspection(body)}}>Повторить расчёт</button>}</div></Html>;
 }
-function Occurrence({occurrenceView,instance,body,runtime,facePick,faceHighlights,interferencePair,clearanceViolation,interferenceIsolated,interferenceZoom,wire,section,sectionOffset}:{
- occurrenceView?:ExactModelLayerProps['occurrenceView'];instance:AssemblyInstance;body:ExactBody;runtime:ExactSelectionRuntime;facePick?:AssemblyViewportFacePick|null;faceHighlights?:readonly AssemblyFaceHighlight[];interferencePair?:ExactModelLayerProps['interferencePair'];clearanceViolation?:boolean;interferenceIsolated?:boolean;interferenceZoom?:KernelBodyResult;wire?:boolean;section?:string;sectionOffset?:number;
+type CopyProps = Pick<ExactModelLayerProps, 'occurrenceView'|'runtime'|'facePick'|'faceHighlights'|'interferencePair'|
+ 'interferenceIsolated'|'interferenceZoom'|'wire'|'section'|'sectionOffset'> & {body:ExactBody;clearanceViolation?:boolean};
+
+function BatchedCopies({geometry,instances,body,occurrenceView,section,sectionOffset,wire}:CopyProps & {
+ geometry:THREE.BufferGeometry;instances:readonly AssemblyInstance[];
 }){
+ const ref=useRef<THREE.InstancedMesh>(null);
+ const hidden=occurrenceView?.hidden;
+ const selected=occurrenceView?.selected?.id;
+ const planes=useMemo(()=>exactClippingPlanes(section,sectionOffset),[section,sectionOffset]);
+ useLayoutEffect(()=>placeCopies(ref.current!,instances,hidden),[instances,geometry,hidden]);
+ useLayoutEffect(()=>colorCopies(ref.current!,instances,body.color,hidden,selected),[instances,geometry,body.color,hidden,selected]);
+ return <instancedMesh ref={ref} args={[geometry,undefined,instances.length]} userData={{modelGeometry:true}}
+   raycast={noRaycast} castShadow receiveShadow>
+   <meshStandardMaterial wireframe={wire} clippingPlanes={planes} side={THREE.DoubleSide}/>
+ </instancedMesh>;
+}
+
+/** One inspection subscription, geometry and pick tree per source per viewport. */
+function OccurrenceSet({instances,...props}:CopyProps & {instances:readonly AssemblyInstance[]}){
+ const {body,runtime,facePick,faceHighlights,interferencePair,interferenceIsolated,interferenceZoom,occurrenceView}=props;
  const version=useSyncExternalStore(runtime.subscribe,runtime.getSnapshot,runtime.getSnapshot);
  const record=runtime.inspection(body),result=record?.result;
  useEffect(()=>{runtime.ensureInspection(body,true);},[runtime,body,version]);
  const geometry=useMemo(()=>result?createBodyGeometry(result):null,[result]);
  useLayoutEffect(()=>geometry?attachExactPickBVH(geometry,result):undefined,[geometry,result]);
+ useEffect(()=>()=>geometry?.dispose(),[geometry]);
+ const fit=useModelFit();
+ const drag=useContext(MechanismDragContext);
+ useLayoutEffect(()=>{
+  if(geometry&&!drag&&!interferenceIsolated&&!interferenceZoom)fit();
+ },[fit,geometry,instances,drag]);
+ if(!geometry||!record)return record?.status==='error'&&!body.visible?
+  <Html position={instances[0].position}>
+   <div role="status">{body.name}: {record.error} <button type="button" onClick={()=>runtime.retryInspection(body)}>Повторить расчёт</button></div>
+  </Html>:null;
+
+ // Individual meshes keep exact face picks, drag capture and depth overlays independent.
+ const batch=instances.length>1&&!drag&&!facePick&&!faceHighlights?.length&&!interferencePair&&!interferenceIsolated;
+ return <>
+  {batch?<BatchedCopies {...props} geometry={geometry} instances={instances}/>:
+   instances.map(instance=><Occurrence key={instance.id} {...props} geometry={geometry} record={record} instance={instance}/>)}
+  <Html style={{pointerEvents:'none'}}>{instances.map(instance=>{
+   const interferenceRole=interferencePair?.[0]===instance.id?'first':interferencePair?.[1]===instance.id?'second':undefined;
+   const visible=!!interferenceRole||(!interferenceIsolated&&!occurrenceView?.hidden.has(instance.id));
+   return <span hidden key={instance.id} data-assembly-instance={instance.id} data-occurrence-visible={visible}
+    data-occurrence-selected={occurrenceView?.selected?.id===instance.id} data-interference-role={interferenceRole}
+    data-interference-isolated={interferenceIsolated&&interferenceRole?true:undefined}
+    data-assembly-mesh-generation={record.generation} data-assembly-position={JSON.stringify(instance.position)}
+    data-assembly-rotation={JSON.stringify(instance.rotation)} data-assembly-world-position={JSON.stringify(instance.position)}
+    data-assembly-world-quaternion={JSON.stringify(occurrenceRotation(instance).toArray())}/>;
+  })}</Html>
+ </>;
+}
+
+function Occurrence({occurrenceView,instance,body,runtime,facePick,faceHighlights,interferencePair,clearanceViolation,
+ interferenceIsolated,wire,section,sectionOffset,geometry,record}:CopyProps & {
+  instance:AssemblyInstance;geometry:THREE.BufferGeometry;record:CanonicalInspection;
+ }){
+ const result=record.result;
  const selection=faceHighlights?.find(highlight=>matchesFacePickSource(highlight,instance.id,body));
  const index=selection?.faceIndex;
  const highlight=useMemo(()=>{
@@ -91,21 +144,12 @@ function Occurrence({occurrenceView,instance,body,runtime,facePick,faceHighlight
 
  const planes=useMemo(()=>exactClippingPlanes(section,sectionOffset),[section,sectionOffset]);
  const pickRaycast=useMemo(()=>visiblePickRaycast(planes),[planes]);
- const fit=useModelFit();
  const mechanismDrag=useContext(MechanismDragContext);
- const mechanismActive=!!mechanismDrag;
  const interferenceRole=interferencePair?.[0]===instance.id?'first':interferencePair?.[1]===instance.id?'second':undefined;
  const visible=!!interferenceRole||(!interferenceIsolated&&!occurrenceView?.hidden.has(instance.id));
  const chosen=occurrenceView?.selected?.id===instance.id;
  const startDrag=useMechanismPointerDown(visible&&geometry&&!facePick&&mechanismDrag?.followerId===instance.id?mechanismDrag:null);
- useLayoutEffect(()=>{if(geometry&&!mechanismActive&&!interferenceIsolated&&!interferenceZoom)fit();},[fit,geometry,instance.position,instance.rotation,mechanismActive]);
- useEffect(()=>()=>geometry?.dispose(),[geometry]);
- if(!geometry)return record?.status==='error'&&!body.visible?
-  <Html position={instance.position} style={{display:visible?undefined:'none'}}>
-   <div role="status">{instance.name}: {record.error} <button type="button" onClick={()=>runtime.retryInspection(body)}>Повторить расчёт</button></div>
-  </Html>:null;
  const [x,y,z]=instance.rotation.map(angle=>angle*Math.PI/180);
- const worldQuaternion=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,'XYZ')).toArray();
  const interferenceColor=interferenceRole?(clearanceViolation?'#ef2626':interferenceRole==='first'?'#27b3f5':'#f68b36'):undefined;
  return <group visible={visible} position={instance.position} rotation={[x,y,z,'XYZ']} userData={{modelGeometry:true}}>
   <mesh geometry={geometry} dispose={null} raycast={visible&&(facePick||startDrag)?pickRaycast:noRaycast} onPointerDown={startDrag} onClick={facePick?event=>{
@@ -144,11 +188,6 @@ function Occurrence({occurrenceView,instance,body,runtime,facePick,faceHighlight
    <Html style={{pointerEvents:'none'}}><span hidden data-assembly-face-highlight={selection.role}
     data-occurrence-id={instance.id} data-face-index={selection.faceIndex}/></Html>
   </>}
-  <Html style={{pointerEvents:'none'}}><span hidden data-assembly-instance={instance.id} data-occurrence-visible={visible} data-occurrence-selected={chosen} data-interference-role={interferenceRole}
-   data-interference-isolated={interferenceIsolated&&interferenceRole?true:undefined}
-   data-assembly-mesh-generation={record?.generation} data-assembly-position={JSON.stringify(instance.position)}
-   data-assembly-rotation={JSON.stringify(instance.rotation)} data-assembly-world-position={JSON.stringify(instance.position)}
-   data-assembly-world-quaternion={JSON.stringify(worldQuaternion)}/></Html>
  </group>;
 }
 function InterferenceMesh({result,section,sectionOffset}:{
@@ -166,15 +205,16 @@ function InterferenceMesh({result,section,sectionOffset}:{
 }
 export function ExactModelLayer({state,instances=[],interferencePair,clearance,interferenceIsolated,interferencePreview,interferenceZoom,...props}:ExactModelLayerProps & {instances?:readonly AssemblyInstance[]}){
  const planes=useMemo(()=>exactClippingPlanes(props.section,props.sectionOffset),[props.section,props.sectionOffset]);
+ const grouped=useMemo(()=>groupOccurrences(instances),[instances]);
  const dragging=!!useContext(MechanismDragContext);
  return <AssemblyFraming count={instances.length} suspended={dragging||!!interferenceIsolated||!!interferenceZoom}>
   <group visible={!interferenceIsolated}>
    {state.bodies.map(body=><InspectedBody key={body.id} body={body} interferenceIsolated={interferenceIsolated} interferenceZoom={interferenceZoom} {...props}/>)}
   </group>
-  {instances.map(instance=>{
-   const body=state.bodies.find(source=>source.id===instance.sourceBodyId);
-   return body&&<Occurrence key={instance.id} body={body} instance={instance} interferencePair={clearance?.ids??interferencePair} clearanceViolation={clearance?.violation}
-    interferenceIsolated={interferenceIsolated} interferenceZoom={interferenceZoom} {...props}/>;
+  {state.bodies.map(body=>{
+   const copies=grouped.get(body.id);
+   return copies&&<OccurrenceSet key={body.id} body={body} instances={copies} interferencePair={clearance?.ids??interferencePair}
+    clearanceViolation={clearance?.violation} interferenceIsolated={interferenceIsolated} interferenceZoom={interferenceZoom} {...props}/>;
   })}
   {interferencePreview&&<InterferenceMesh result={interferencePreview} section={props.section} sectionOffset={props.sectionOffset}/>}
   {clearance&&<ClearanceDimension clearance={clearance} instances={instances} bodies={state.bodies} runtime={props.runtime} planes={planes}/>}

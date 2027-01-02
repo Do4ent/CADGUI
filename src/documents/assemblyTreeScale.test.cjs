@@ -13,7 +13,7 @@ const {buildAssemblySearchIndex} = require('./assemblyTreeSearch.ts');
 const {MAX_ASSEMBLY_GROUPS} = require('./assemblyHierarchy.ts');
 const {buildAssemblyModelTree} = require('./buildAssemblyModelTree.ts');
 
-// Exercise the tree projection directly. Saved assemblies currently allow only 100 occurrences.
+// Exercise the tree projection directly with more occurrences than a saved document allows.
 const total = 10_000;
 const placement = (id, name, parentId) => Object.freeze({
   id, name, ...(parentId === undefined ? {} : {parentId}),

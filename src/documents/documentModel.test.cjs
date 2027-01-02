@@ -398,6 +398,14 @@ console.log('PASS schema35 direct extrusion modifier round trip and legacy deriv
 const occurrence = {id:'occurrence',sourceBodyId:sourceBody.id,name:'Instance',position:[1,2,3],rotation:[0,0,45]};
 const assemblyDocument = {...document,exactModel:{...document.exactModel,bodies:[sourceBody]},assemblyInstances:[occurrence]};
 assert.deepEqual(plain(parseDocument(serializeDocument(assemblyDocument))).assemblyInstances,[occurrence]);
+const capacityInstances = Array.from({length: 1000}, (_, index) => ({
+ ...occurrence,id:`occurrence-${index}`,name:`Instance ${index}`,position:[index,2,3],
+}));
+const capacityAssembly = {...assemblyDocument,assemblyInstances:capacityInstances};
+assert.deepEqual(plain(parseDocument(serializeDocument(capacityAssembly))).assemblyInstances,capacityInstances);
+const overCapacityAssembly = {...capacityAssembly,assemblyInstances:[...capacityInstances,occurrence]};
+assert.throws(()=>serializeDocument(overCapacityAssembly),/до 1000 вхождений/);
+assert.throws(()=>parseDocument(JSON.stringify(overCapacityAssembly)),/до 1000 вхождений/);
 const markedPart = {...occurrence, designation:'УЗ-001'};
 const markedAssembly = {...assemblyDocument,schemaVersion:60,assemblyInstances:[markedPart]};
 assert.deepEqual(plain(parseDocument(serializeDocument(markedAssembly))).assemblyInstances,[markedPart]);
