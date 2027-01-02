@@ -141,3 +141,23 @@ The scale regression projects 10,000 synthetic occurrences in wide and
 100-level-deep hierarchies. Document validation still limits each assembly
 to 100 occurrences and 100 groups. The projection test does not measure
 viewport rendering or file loading.
+
+## Framing large assemblies
+
+**Вписать модель** in a viewport resets that viewport. The global command
+(default shortcut **F**) resets all mounted viewports. **Изометрия** also
+restores its preset after manual camera movement. All three commands keep
+assembly placements unchanged.
+
+Assembly mesh updates share one framing request per viewport and frame.
+The viewport computes a world-space box from visible model geometry,
+excluding hidden branches and helpers. It reuses the camera-space corner
+projection used by interference inspection to set the zoom or perspective
+distance, centers the orbit target and reserves depth for rotation around
+the complete assembly. Automatic framing pauses during mechanism dragging,
+pair isolation and interference zoom.
+
+The capacity regression renders a translated 10 × 10 array and checks the
+actual canvas for 100 separate, similarly sized projected parts with margins
+on all sides. The tree and saved-document checks still cover 100 occurrences
+and 100 subassemblies.

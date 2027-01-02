@@ -115,6 +115,15 @@ def test_full_capacity_tree_search_and_round_trip(page, tmp_path):
     view.get_by_title('Вписать модель', exact=True).click()
     expect(meshes).to_have_count(100, timeout=120000)
     assert_array_framed(canvas, 'Fit model')
+    # The global shortcut must reach the active viewport, even after orbit zoom.
+    canvas.hover()
+    page.mouse.wheel(0, -1800)
+    page.evaluate('document.activeElement?.blur()')
+    previous = canvas.element_handle()
+    page.keyboard.press('f')
+    page.wait_for_function('element => !element.isConnected', arg=previous)
+    expect(meshes).to_have_count(100, timeout=120000)
+    assert_array_framed(canvas, 'Fit shortcut')
 
     actions = page.get_by_role('group', name='Управление группами дерева сборки')
     actions.get_by_role('button', name='Свернуть всё').click()

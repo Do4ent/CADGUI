@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const ts = require('typescript');
 const {OrthographicCamera, PerspectiveCamera, Vector3} = require('three');
 
-require.extensions['.tsx'] = (module, filename) => {
+require.extensions['.ts'] = require.extensions['.tsx'] = (module, filename) => {
   const {outputText} = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX},
   });
