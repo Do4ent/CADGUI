@@ -1,3 +1,7 @@
+import {MotionCollisionControls} from './MotionCollisionControls';
+import {useMotionCollision} from './useMotionCollision';
+import type {CollisionMode, MotionRange} from './motionCollisionTypes';
+import type {ExactSelectionRuntime} from '../kernel/selection';
 import {useEffect, useMemo, useState} from 'react';
 import {driveLimits, driveValue, previewDrive, type DriveMode} from './mechanism';
 import type {AssemblyMate} from './assemblyMates';
@@ -10,13 +14,16 @@ interface Session {
   value: number;
   close: boolean;
   checked: boolean;
+  collision: CollisionMode;
+  steps: number;
+  range?: MotionRange;
   draft?: string;
 }
 
 const modes = ['slide','rotate'] as const;
 const format = new Intl.NumberFormat('ru-RU',{maximumSignificantDigits:7});
 
-export function useMechanism(source: CadDocument, enabled: boolean, apply: (mates:AssemblyMate[])=>void) {
+export function useMechanism(source: CadDocument, enabled: boolean, apply: (mates:AssemblyMate[])=>void, runtime: ExactSelectionRuntime) {
   const [session,setSession] = useState<Session|null>(null);
   const [error,setError] = useState('');
   const active = enabled && session?.source===source ? session : null;
@@ -38,18 +45,20 @@ export function useMechanism(source: CadDocument, enabled: boolean, apply: (mate
     const value=driveValue(m,mode);
     if(value===undefined)return;
     setError('');
-    setSession({source,id:m.followerId,mode,value,close:false,checked:false});
+    setSession({source,id:m.followerId,mode,value,close:false,checked:false,collision:'off',steps:20});
   }
+  const collision=useMotionCollision(source,runtime,active,active&&mate?driveValue(mate,active.mode):undefined);
+  const displayed=collision.display;
   const preview=useMemo(()=>{
-    if(!active||!mate)return null;
+    if(!active||!mate||displayed===undefined)return null;
     try{
       return {result:previewDrive(source.assemblyInstances??[],source.assemblyGroups??[],
-        source.assemblyFixedMates??[],active.id,active.mode,active.value,active.close)};
+        source.assemblyFixedMates??[],active.id,active.mode,displayed,active.close)};
     }catch(issue){
       return {message:issue instanceof Error?issue.message:String(issue)};
     }
-  },[active,mate,source]);
-  if(!active||!mate||!preview)return {
+  },[active,mate,source,displayed]);
+  if(!active||!mate||!preview||displayed===undefined)return {
     open:(m:AssemblyMate)=>{
       const mode=modes.find(k=>driveValue(m,k)!==undefined);
       if(!enabled||mode===undefined)return null;
@@ -72,15 +81,20 @@ export function useMechanism(source: CadDocument, enabled: boolean, apply: (mate
       if(!previous||previous.source!==source||previous.mode!==mode||previous.id!==id)return previous;
       const next=get(previous.value);
       if(!Number.isFinite(next)||next<min||next>max){
-        if(draft!==undefined)return {...previous,draft,checked:false};
+        if(draft!==undefined)return {...previous,draft,range:undefined,checked:false};
         if(!Number.isFinite(next))return previous;
       }
-      return {...previous,value:Math.max(min,Math.min(max,next)),draft:undefined,checked:false};
+      return {...previous,value:Math.max(min,Math.min(max,next)),draft:undefined,range:undefined,checked:false};
     });
   }
   const drag={followerId:id,cancel,move:(pixels:number)=>change(v=>v+pixels*(rotation?0.5:0.1))};
   const result=active.draft===undefined?preview.result:undefined;
-  return {drag, mates:result?.mates, open:(m:AssemblyMate)=>m.followerId===id?
+  const canApply=!!result&&collision.canApply&&displayed!==initial;
+  function configure(change: Partial<Pick<Session,'collision'|'steps'|'range'|'draft'>>) {
+    setError('');
+    setSession(previous=>previous&&previous===active?{...previous,checked:false,range:undefined,...change}:previous);
+  }
+  return {drag, collisionPair:collision.pair, mates:result?.mates, open:(m:AssemblyMate)=>m.followerId===id?
     <fieldset style={{display:'grid',gap:6,minWidth:0,padding:8,border:'1px solid var(--accent,#287db4)'}}>
       <legend>Перетащить компонент</legend>
       {modes.map(k=>driveValue(mate,k)===undefined?null:
@@ -88,7 +102,7 @@ export function useMechanism(source: CadDocument, enabled: boolean, apply: (mate
           {k==='rotate'?'Свободное вращение':'Свободное скольжение'}
         </button>)}
       <span>Перетащите деталь по горизонтали в 3D или используйте ползунок. Esc отменяет перемещение.</span>
-      <output data-mechanism-value={value}>{format.format(value)} {unit}</output>
+      <output data-mechanism-value={displayed}>{active.collision!=='off'&&'Положение: '}{format.format(displayed)} {unit}</output>
       <input type="range" aria-label="Перемещение механизма" style={{width:'100%',minWidth:0}}
         min={lower} max={upper} step="any" value={value} disabled={min===max}
         onChange={event=>{const n=event.target.valueAsNumber;change(()=>n);}}/>
@@ -100,18 +114,22 @@ export function useMechanism(source: CadDocument, enabled: boolean, apply: (mate
       {active.draft!==undefined&&<span role="alert">Введите число в пределах хода.</span>}
       <span>Пределы: {format.format(min)} … {format.format(max)} {unit}</span>
       <label><input type="checkbox" checked={close} onChange={()=>{
-        setError('');setSession({...active,close:!close,checked:false});
+        setError('');setSession({...active,close:!close,range:undefined,checked:false});
       }}/> Замкнуть кинематическую цепь</label>
       {close&&<span>Второй привод удерживает конечное вхождение в исходной позе до применения.</span>}
+      <MotionCollisionControls key={id+mode} mode={active.collision} onMode={collision=>configure({collision,draft:undefined})}
+        initial={initial} value={value} min={min} max={max} unit={unit} steps={active.steps}
+        onSteps={steps=>configure({steps})} onAnalyze={range=>configure({range})}
+        onClear={()=>configure({})} onCancel={collision.cancel} state={collision.state}/>
       {preview.message&&<div role="alert">{preview.message}</div>}
-      <button type="button" disabled={!result} onClick={()=>setSession({...active,checked:true})}>Проверить механизм</button>
+      <button type="button" disabled={!result||collision.state?.status==='running'} onClick={()=>setSession({...active,checked:true})}>Проверить механизм</button>
       {result&&active.checked&&<div role="status" data-mechanism-check="ok">
         Положение и пределы проверены.
         {close&&` Невязка замыкания: ${format.format(result.positionError)} мм, ${format.format(result.angleError)}°.`}
       </div>}
       {error&&<div role="alert">{error}</div>}
-      <button type="button" disabled={!result||value===initial} onClick={()=>{
-        if(!result)return;
+      <button type="button" disabled={!canApply} onClick={()=>{
+        if(!result||!canApply)return;
         try{apply(result.mates);cancel();}catch(issue){setError(String(issue));}
       }}>Применить перемещение</button>
       <button type="button" onClick={cancel}>Отменить перемещение</button>
