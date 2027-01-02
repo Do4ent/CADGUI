@@ -5,7 +5,7 @@ import {assemblySolids} from './assemblyInterference';
 import type {AssemblyMate} from './assemblyMates';
 import {assessPatternOverlap} from './assemblyPattern';
 import type {CadDocument} from './documentModel';
-import {driveValue, previewDrive} from './mechanism';
+import {driveLimits, driveValue, previewDrive} from './mechanism';
 import type {MotionRequest, MotionStatus} from './motionCollisionTypes';
 import {interferenceOperand, type PatternPair} from './patternInterference';
 
@@ -54,6 +54,11 @@ export function checkMotion(
       const instances = doc.assemblyInstances ?? [];
       const groups = doc.assemblyGroups ?? [];
       const mates = doc.assemblyFixedMates ?? [];
+      const driver = mates.find(mate => mate.followerId === request.id);
+      if (!driver) throw Error('Привод не найден.');
+      const [min, max] = driveLimits(driver, request.mode);
+      if (from < min || from > max || to < min || to > max)
+        throw Error('Диапазон проверки выходит за пределы хода.');
       const moving = drivenChain(mates, request);
       const {active, bodies, solids} = assemblySolids(doc);
       const stationary = solids.filter(item => !moving.has(item.id));

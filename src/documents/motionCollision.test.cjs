@@ -122,3 +122,18 @@ test('cancellation resets once and suppresses a late positive reply', async () =
   assert.equal(run.calls.length, 1);
   assert.equal(run.resets(), 1);
 });
+
+test('reverse hinge scan stops at the first positive sampled angle and rejects out-of-range endpoints', async () => {
+  const hinge = {...fixed('base', 'driver', 5), hingeAxis:'Z', hingeAngle:0, angularLimits:[-90, 90]};
+  const doc = {...source, assemblyFixedMates:[hinge, source.assemblyFixedMates[1]]};
+  const reverse = {...request, mode:'rotate', from:90, to:-90, steps:4};
+  const run = sweep(doc, reverse, new Map(), (a, b) =>
+    a.brep === 'driver' && b.brep === 'target' && Math.abs(a.quaternion[2]) < 0.1 ? 2 : 0);
+  const state = await run.done;
+  assert.equal(state.hit.value, 0);
+  assert.equal(state.lastClear, 45);
+  assert.equal(state.checked, 3);
+  const invalid = sweep(doc, {...reverse, from:91}, new Map(), () => 0);
+  assert.equal((await invalid.done).status, 'error');
+  assert.equal(invalid.calls.length, 0);
+});

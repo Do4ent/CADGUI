@@ -61,12 +61,13 @@ export function MotionCollisionControls({
             const count = event.currentTarget.valueAsNumber;
             setInvalidStepsDraft(event.currentTarget.value);
             onSteps(validSteps(count) ? count : 0);
-            onClear();
           }}/>
       </label>
       {!validCount && <span role="alert">Введите целое число интервалов от 1 до 200.</span>}
       <span>Проверяются отдельные положения, включая обе границы. Между ними столкновения могут быть пропущены.</span>
     </>}
+    {mode === 'warn' && <span>Проверяется текущее положение. Предупреждение не запрещает применение.</span>}
+    {mode === 'path' && <span>Анализ не изменяет сборку. При обнаружении столкновения показана первая найденная поза.</span>}
     {mode === 'stop' && <span>
       Проверка идёт от исходного положения к заданному. При столкновении привод остановится на последнем проверенном положении без столкновения.
     </span>}
@@ -108,6 +109,8 @@ export function MotionCollisionControls({
         {state.status === 'hit' && mode === 'stop' && state.lastClear !== undefined && <>
           {' '}Последнее проверенное положение без столкновения: {format.format(state.lastClear)} {unit}.
         </>}
+        {state.status === 'hit' && mode === 'stop' && state.lastClear === undefined &&
+          ' Столкновение уже в исходном положении. Перемещение заблокировано.'}
         {state.status === 'error' && (state.error || 'Не удалось проверить столкновения.')}
         {state.status === 'cancelled' && <>Проверка отменена.</>}
       </div>
