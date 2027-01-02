@@ -3,7 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {ExactBody,Vec3} from '../kernel/types';
 import {reverseMateAxis,validHingeAxis,validHingePivot,type AssemblyMate,type AssemblyWorldPose,type CoaxialAssemblyMate,type HingeAssemblyMate,type MateParameter,type SliderAssemblyMate} from './assemblyMates';
-import {validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
+import {MAX_ASSEMBLY_INSTANCES,validateAssemblyInstances,type AssemblyInstance} from './assemblyInstances';
 import {rebaseAssemblyPose,type AssemblyGroup} from './assemblyHierarchy';
 import {AssemblyFacePickOverlay,CoaxialAngleField,CoaxialAngularLimitsFields,CoaxialDirection,coaxialLimitsInput,CoaxialLimitsFields,CoaxialPreview,formatHingeAxis,hingeAxisInput,HingeAxisFields,HingeFaceInfo,HingePivotFields,HingePreview,MateParameterField,mateParameterDetails,parseCoaxialAngle,parseCoaxialAngularLimits,parseCoaxialLimits,parseHingeAxis,resolveHingePivot,parseMateParameter,MateAxisDirectionToggle,MateAxisFaceFields,SliderPreview,useAssemblyViewportFacePick,useMateFaces,type FaceSelection,type HingePivotValues,type MateAxisSource} from './AssemblyFixedMateDialog';
 import {AssemblyGroupsEditor,AssemblyParentField,AssemblyPoseFields} from './AssemblyGroupsEditor';
@@ -200,7 +200,7 @@ export function AssemblyInstancesPanel({onClearance,clearanceReason,onInterferen
  };
  return <><div ref={panelControls}><AssemblyGroupsEditor groups={groups} instances={instances} paths={paths} world={world} onChange={onGroupsChange}/><section aria-label="Вхождения деталей">
   <h3>Вхождения деталей</h3>
-  <button type="button" disabled={!bodies.length||instances.length>=100} onClick={()=>open()}>Добавить вхождение</button>
+  <button type="button" disabled={!bodies.length||instances.length>=MAX_ASSEMBLY_INSTANCES} onClick={()=>open()}>Добавить вхождение</button>
   {onClearance&&<button type="button" disabled={!!clearanceReason} title={clearanceReason} onClick={onClearance}>Проверка зазоров</button>}
   {onInterference&&<button type="button" disabled={!!interferenceReason} title={interferenceReason} onClick={onInterference}>Проверка пересечений</button>}
   {onPattern&&<button type="button" disabled={!!patternReason} title={patternReason} onClick={onPattern}>Линейный массив</button>}

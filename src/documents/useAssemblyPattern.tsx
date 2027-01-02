@@ -2,10 +2,10 @@ import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'rea
 import {KernelClient} from '../kernel/client';
 import {checkPatternPairs, type PatternCheck, type PatternPair} from './patternInterference';
 import {AssemblyPatternDialog} from './AssemblyPatternDialog';
-import {assessPatternOverlap,linearPattern,type PatternParams} from './assemblyPattern';
+import {MAX_ASSEMBLY_PATTERN_COUNT,assessPatternOverlap,linearPattern,type PatternParams} from './assemblyPattern';
 import {resolveAssemblyHierarchy} from './assemblyHierarchy';
 import {materializeAssemblyPlacement} from './assemblyMates';
-import type {AssemblyInstance} from './assemblyInstances';
+import {MAX_ASSEMBLY_INSTANCES,type AssemblyInstance} from './assemblyInstances';
 import type {CadDocument} from './documentModel';
 import type {ExactSelectionRuntime} from '../kernel/selection';
 import type {KernelBodyResult} from '../kernel/types';
@@ -23,13 +23,14 @@ export function useAssemblyPattern(doc:CadDocument, inAssembly:boolean, blocked:
  const count=doc.assemblyInstances?.length??0;
  const reason=blocked?'Завершите текущую команду сборки':
   !count?'Добавьте вхождение детали в сборку':
-  count>=100?'Достигнут предел в 100 вхождений':undefined;
+  count>=MAX_ASSEMBLY_INSTANCES?`Достигнут предел в ${MAX_ASSEMBLY_INSTANCES} вхождений`:undefined;
  const active=inAssembly&&session?.source===doc&&!reason?session:null;
  useEffect(()=>{if(!active)setSession(null);},[active]);
  function open(){
   if(reason)return;
   // Stable IDs keep preview meshes mounted while the pitch or axis changes.
-  const ids=Array.from({length:100-count},()=>crypto.randomUUID());
+  const remaining=Math.min(MAX_ASSEMBLY_PATTERN_COUNT-1,MAX_ASSEMBLY_INSTANCES-count);
+  const ids=Array.from({length:remaining},()=>crypto.randomUUID());
   setSession({source:doc,ids,params:null,error:''});
  }
  const preview=useCallback((params:PatternParams|null)=>{

@@ -1,5 +1,7 @@
 import type {Vec3} from '../kernel/types';
 
+export const MAX_ASSEMBLY_INSTANCES = 1_000;
+
 export type AssemblyInstance = {
   id: string;
   sourceBodyId: string;
@@ -19,7 +21,9 @@ export function assemblyVector(value: unknown, limit: number): Vec3 {
 }
 
 export function validateAssemblyInstances(value: unknown, sourceIds: ReadonlySet<string>): AssemblyInstance[] {
-  if (!Array.isArray(value) || value.length > 100) throw Error('Допускается до 100 вхождений');
+  if (!Array.isArray(value) || value.length > MAX_ASSEMBLY_INSTANCES) {
+    throw Error(`Допускается до ${MAX_ASSEMBLY_INSTANCES} вхождений`);
+  }
   const ids = new Set<string>();
   return Array.from(value, raw => {
     const hasParent = !!raw && Object.hasOwn(raw, 'parentId');

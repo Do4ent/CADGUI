@@ -7,6 +7,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 ).outputText, file);
 
 const {assessPatternOverlap, linearPattern} = require('./assemblyPattern.ts');
+const {MAX_ASSEMBLY_INSTANCES} = require('./assemblyInstances.ts');
 const {resolveAssemblyHierarchy} = require('./assemblyHierarchy.ts');
 const {fixedAssemblyMateFromPoses} = require('./assemblyMates.ts');
 
@@ -66,7 +67,11 @@ for (const invalidIds of [[], ['seed', 'copy3'], ['copy2', 'copy2'], [' ', 'copy
 }
 assert.throws(() => linearPattern([{...seed, name: 'Bolt 3'}], [], [], params, ids), /Bolt 3/);
 assert.throws(() => linearPattern([seed], [{...groups[0], name: 'Bolt 2'}], [], params, ids), /Bolt 2/);
-assert.throws(() => linearPattern([seed, leader], [], [], {...params, count: 100}, ids), /100/);
+const nearlyFullAssembly = [seed, ...Array.from({length: MAX_ASSEMBLY_INSTANCES - 2}, (_, index) => ({
+  ...seed, id: `existing-${index}`, name: `Existing ${index}`,
+}))];
+assert.equal(linearPattern(nearlyFullAssembly, [], [], {...params, count: 2}, ids).length, MAX_ASSEMBLY_INSTANCES);
+assert.throws(() => linearPattern(nearlyFullAssembly, [], [], params, ids), /до 1000 вхождений/);
 assert.throws(() => linearPattern([{...seed, position: [-999_999, 0, 0]}], [], [], params, ids));
 const translatedGroup = {id: 'shift', name: 'Shift', position: [-999_999, 0, 0], rotation: [0, 0, 0]};
 assert.throws(() => linearPattern([{...seed, parentId: 'shift'}], [translatedGroup], [], params, ids), /1 000 000/);

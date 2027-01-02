@@ -1,8 +1,10 @@
 import {Box3, Matrix4, Quaternion, Vector3} from 'three';
 import {detachAssemblyInstance, resolveAssemblyHierarchy, type AssemblyGroup} from './assemblyHierarchy';
-import {validateAssemblyInstances, type AssemblyInstance} from './assemblyInstances';
+import {MAX_ASSEMBLY_INSTANCES, validateAssemblyInstances, type AssemblyInstance} from './assemblyInstances';
 import type {AssemblyMate, AssemblyWorldPose} from './assemblyMates';
 import type {KernelBodyResult} from '../kernel/types';
+
+export const MAX_ASSEMBLY_PATTERN_COUNT = 100;
 
 export type PatternParams = {
   sourceId: string;
@@ -20,8 +22,12 @@ export function linearPattern(
   const {sourceId, axis, count, step} = params;
   const source = instances.find(instance => instance.id === sourceId);
   if (!source) throw Error('Исходное вхождение не найдено');
-  if (!Number.isInteger(count) || count < 2 || count > 100) throw Error('Укажите количество от 2 до 100');
-  if (instances.length + count - 1 > 100) throw Error('Допускается до 100 вхождений');
+  if (!Number.isInteger(count) || count < 2 || count > MAX_ASSEMBLY_PATTERN_COUNT) {
+    throw Error(`Укажите количество от 2 до ${MAX_ASSEMBLY_PATTERN_COUNT}`);
+  }
+  if (instances.length + count - 1 > MAX_ASSEMBLY_INSTANCES) {
+    throw Error(`Допускается до ${MAX_ASSEMBLY_INSTANCES} вхождений`);
+  }
   if (axis !== 'X' && axis !== 'Y' && axis !== 'Z') throw Error('Выберите ось X, Y или Z');
   if (!Number.isFinite(step) || step === 0) throw Error('Укажите ненулевой шаг в миллиметрах');
   const prefix = params.prefix.trim();
