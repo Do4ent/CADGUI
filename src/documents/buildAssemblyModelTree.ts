@@ -1,7 +1,7 @@
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
 
-type AssemblyModelTreeRow = {
+export type AssemblyModelTreeRow = {
   id: string;
   name: string;
   depth: number;

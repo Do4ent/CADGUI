@@ -6,7 +6,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
   {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}},
 ).outputText, file);
 
-const {buildAssemblyModelTree} = require('./assemblyModelTree.ts');
+const {buildAssemblyModelTree} = require('./buildAssemblyModelTree.ts');
 const placement = (id, name, parentId) => ({id, name, parentId, position: [0, 0, 0], rotation: [0, 0, 0]});
 const instance = (...fields) => ({...placement(...fields), sourceBodyId: 'shared-source'});
 const groups = [

@@ -9,10 +9,12 @@ from test_assembly_instances import add_occurrence
 from test_drawing import save_document
 from test_kernel import create_box, prepare
 from test_regression import browser, page
+from test_selection import command
 
 
 def test_assembly_model_tree_occurrences_visibility_selection_and_filter(page, tmp_path):
     prepare(page)
+    page.get_by_title('Новый документ', exact=True).click()
     create_box(page)
     source = save_document(page, tmp_path, 'model-tree-source.json')['exactModel']
     source_id = source['bodies'][0]['id']
@@ -35,6 +37,7 @@ def test_assembly_model_tree_occurrences_visibility_selection_and_filter(page, t
     dialog.get_by_label('Родительская подсборка', exact=True).select_option(child_id)
     dialog.get_by_role('button', name='ОК', exact=True).click()
     expect(dialog).not_to_be_visible()
+    saved = save_document(page, tmp_path, 'model-tree-nested.json')
 
     tree = page.get_by_role('tree', name='Компоненты модели', exact=True)
     rows = tree.locator('[role="treeitem"][data-occurrence-id]')
@@ -44,18 +47,22 @@ def test_assembly_model_tree_occurrences_visibility_selection_and_filter(page, t
         expect(row.get_by_text(name, exact=True)).to_be_visible()
         expect(row.get_by_title('Скрыть', exact=True)).to_be_visible()
 
-    footer = page.locator('.pane-footer')
+    footer = page.locator('[role="tree"] + .pane-footer')
     expect(footer).to_have_text(re.compile(r'^3\b.*·\s*3\b'))
     nested_row = tree.locator(f'[role="treeitem"][data-occurrence-id="{nested_id}"]')
     expect(nested_row).to_have_attribute('aria-selected', 'false')
     nested_row.get_by_text(nested_name, exact=True).click()
     expect(nested_row).to_have_attribute('aria-selected', 'true')
+    marker = page.locator(f'[data-assembly-instance="{nested_id}"]').first
+    expect(marker).to_have_attribute('data-occurrence-selected', 'true', timeout=120000)
     nested_row.get_by_title('Скрыть', exact=True).click()
     expect(footer).to_have_text(re.compile(r'^3\b.*·\s*2\b'))
+    expect(marker).to_have_attribute('data-occurrence-visible', 'false')
     nested_row.get_by_title('Показать', exact=True).click()
     expect(nested_row.get_by_title('Скрыть', exact=True)).to_be_visible()
     expect(footer).to_have_text(re.compile(r'^3\b.*·\s*3\b'))
 
+    expect(marker).to_have_attribute('data-occurrence-visible', 'true')
     component_filter = page.get_by_placeholder('Фильтр компонентов', exact=True)
     component_filter.fill('ВЫХОДНОЙ')
     expect(rows).to_have_count(1)
@@ -65,3 +72,17 @@ def test_assembly_model_tree_occurrences_visibility_selection_and_filter(page, t
     expect(footer).to_have_text(re.compile(r'^3\b.*·\s*3\b'))
     component_filter.clear()
     expect(rows).to_have_count(3)
+
+    nested_row.press('End')
+    expect(rows.last).to_be_focused()
+    expect(rows.last).to_have_attribute('aria-selected', 'true')
+    rows.last.press('Home')
+    expect(nested_row).to_be_focused()
+    expect(nested_row).to_have_attribute('aria-selected', 'true')
+    nested_row.get_by_title('Скрыть', exact=True).click()
+    command(page, 'Показать всё')
+    expect(marker).to_have_attribute('data-occurrence-visible', 'true')
+    expect(footer).to_have_text(re.compile(r'^3\b.*·\s*3\b'))
+    restored = save_document(page, tmp_path, 'model-tree-restored.json')
+    assert restored['assemblyInstances'] == saved['assemblyInstances']
+    assert restored['assemblyGroups'] == saved['assemblyGroups']

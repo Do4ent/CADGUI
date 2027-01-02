@@ -1,13 +1,7 @@
 import {Box, ChevronDown, Eye, EyeOff} from 'lucide-react';
 import type {KeyboardEvent} from 'react';
 
-interface AssemblyModelTreeRow {
-  id: string;
-  name: string;
-  depth: number;
-  kind: 'group' | 'instance';
-  visible: boolean;
-}
+import type {AssemblyModelTreeRow} from './buildAssemblyModelTree';
 
 interface AssemblyModelTreeProps {
   rows: readonly AssemblyModelTreeRow[];
@@ -27,29 +21,13 @@ export function AssemblyModelTree({rows, selectedId, onSelect, onToggle}: Assemb
       onSelect(id);
       return;
     }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-
-    event.preventDefault();
-    const nodes = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[data-occurrence-id]') ?? []);
-    const index = nodes.indexOf(event.currentTarget);
-    let next = 0;
-    if (event.key === 'End') next = nodes.length - 1;
-    if (event.key === 'ArrowDown') next = Math.min(nodes.length - 1, index + 1);
-    if (event.key === 'ArrowUp') next = Math.max(0, index - 1);
-
-    const target = nodes[next];
-    const targetId = target?.dataset.occurrenceId;
-    if (targetId !== undefined) {
-      target.focus();
-      onSelect(targetId);
-    }
   }
 
   return <>{rows.map(row => {
     const indent = row.depth * 15;
     if (row.kind === 'group') {
       return <div key={`group:${row.id}`} className="tree-group" style={{paddingLeft: 15 + indent}}>
-        <ChevronDown size={13} aria-hidden="true"/> 📂 {row.name}
+        <ChevronDown size={13} aria-hidden="true"/> 📂 <span>{row.name}</span>
       </div>;
     }
 
@@ -74,9 +52,10 @@ const componentForms: Partial<Record<Intl.LDMLPluralRule, string>> = {
   one: 'компонент', few: 'компонента', many: 'компонентов', other: 'компонента',
 };
 
-export function ModelTreeCount({total, visible}: {total: number; visible: number}) {
+export function ModelTreeCount({total, visible, totalOnly}: {total: number; visible: number; totalOnly?: boolean}) {
   const totalForm = russianPlural.select(total);
   const component = componentForms[totalForm] ?? componentForms.other;
+  if (totalOnly) return <>{total} {component}</>;
   const visibleForm = russianPlural.select(visible) === 'one' ? 'видимый' : 'видимых';
   return <>{total} {component} · {visible} {visibleForm}</>;
 }
