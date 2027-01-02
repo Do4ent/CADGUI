@@ -51,7 +51,7 @@ type Props = {
 };
 
 export function AssemblyInstancesPanel({onClearance,clearanceReason,onInterference,interferenceReason,onPattern,patternReason,renderDrive,instances,displayInstances,groups,paths,world,mates,bodies,inspectPlanarFaces,onViewportPick,onFaceHighlights,creationPickActive,canCreateMate,onCreateMate,onDetach,onEditParameter,onChange,onGroupsChange}:Props) {
- const [draft,setDraft]=useState<{id:string;sourceBodyId:string;name:string;parentId:string;values:string[]}|null>(null);
+ const [draft,setDraft]=useState<{id:string;sourceBodyId:string;name:string;designation?:string;parentId:string;values:string[]}|null>(null);
  const [verified,setVerified]=useState<AssemblyMate|null>(null);
  const [checking,setChecking]=useState<AssemblyMate|null>(null);
  const verification=useRef(0);
@@ -181,7 +181,7 @@ export function AssemblyInstancesPanel({onClearance,clearanceReason,onInterferen
  };
  const current=()=>{
   if(!draft||draft.values.some(value=>!value.trim()))return null;
-  const candidate:AssemblyInstance={id:draft.id,sourceBodyId:draft.sourceBodyId,name:draft.name.trim(),...(draft.parentId?{parentId:draft.parentId}:{}),position:draft.values.slice(0,3).map(Number) as Vec3,rotation:draft.values.slice(3).map(Number) as Vec3};
+  const candidate:AssemblyInstance={id:draft.id,sourceBodyId:draft.sourceBodyId,name:draft.name.trim(),...(draft.designation?.trim()?{designation:draft.designation.trim()}:{}),...(draft.parentId?{parentId:draft.parentId}:{}),position:draft.values.slice(0,3).map(Number) as Vec3,rotation:draft.values.slice(3).map(Number) as Vec3};
   try{return validateAssemblyInstances([candidate],new Set(bodies.map(body=>body.id)))[0];}catch{return null;}
  };
  const submit=()=>{
@@ -220,7 +220,7 @@ export function AssemblyInstancesPanel({onClearance,clearanceReason,onInterferen
    const source=bodies.find(body=>body.id===instance.sourceBodyId);
    const path=paths.get(instance.id)??[instance.id];
    return <li key={instance.id} data-assembly-occurrence={instance.id} data-assembly-path={JSON.stringify(path)} data-assembly-world-position={JSON.stringify(instance.position)}>
-    <strong>{[...path.slice(0,-1).map(id=>groupNames.get(id)),instance.name].join(' / ')}</strong> · {source?.name??'Исходное тело подавлено'}
+    <strong>{[...path.slice(0,-1).map(id=>groupNames.get(id)),instance.name].join(' / ')}</strong>{instance.designation && ' · '+instance.designation} · {source?.name??'Исходное тело подавлено'}
     <p>{instance.position.map(value=>Number(value.toFixed(6))).join(' / ')} мм · {instance.rotation.map(value=>Number(value.toFixed(6))).join(' / ')}°</p>
     <button type="button" disabled={!source||!!leader} onClick={()=>open(instances.find(item=>item.id===instance.id))}>Изменить вхождение</button>
     {leader&&mate&&<>
@@ -251,6 +251,7 @@ export function AssemblyInstancesPanel({onClearance,clearanceReason,onInterferen
   {error&&!draft&&!detaching&&!editingParameter&&<p role="alert">{error}</p>}
   {draft&&<Dialog open title="Вхождение детали" confirmDisabled={!current()} onConfirm={submit} onCancel={()=>setDraft(null)}>
    <label>Имя вхождения<input value={draft.name} maxLength={200} onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
+   <label>Обозначение<input value={draft.designation??''} maxLength={200} onChange={event=>setDraft({...draft,designation:event.target.value})}/></label>
    <label>Исходное тело<select aria-label="Исходное тело" value={draft.sourceBodyId} onChange={event=>setDraft({...draft,sourceBodyId:event.target.value})}>
     {bodies.map(body=><option key={body.id} value={body.id}>{body.name}</option>)}
    </select></label>

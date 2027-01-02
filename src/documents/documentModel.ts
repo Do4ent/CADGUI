@@ -10,9 +10,10 @@ import {createExactModelState,validateExactModelState,type ExactModelState} from
 import {createModelAnnotationState,validateModelAnnotationState,resolveModelAnnotation,type ModelAnnotationState} from '../modelAnnotations/model';
 import {createDrawingDocument, hasAssemblyDrawingView, hasDrawingBomMetadata, validateDrawingDocument} from '../drawing/model';
 import {type DrawingDocument} from '../drawing/types';
-export const DOCUMENT_SCHEMA_VERSION = 59;
+export const DOCUMENT_SCHEMA_VERSION = 60;
 // Preserve compatibility with schema 47 readers when no newer recipe or mate is present.
-export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[], sketches?: SketchModelState): 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 {
+export function sceneSchema(model: ExactModelState, mates?: readonly AssemblyMate[], sketches?: SketchModelState, instances?: readonly AssemblyInstance[]): 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 {
+  if (instances?.some(instance => instance.designation !== undefined)) return 60;
   if (sketches?.cuts?.some(cut => cut.thread)) return 59;
   if (sketches?.cuts?.some(cut => cut.counterbore)) return 58;
   if (sketches?.cuts?.some(cut => cut.countersink)) return 57;
@@ -152,6 +153,8 @@ export function validateDocument(value: unknown): CadDocument {
   if(hasMates && Number(value.schemaVersion)<16) throw Error('Сопряжения требуют схему 16');
   const assemblyFixedMates = hasMates ? validateAssemblyMates(value.assemblyFixedMates) : undefined;
   const hasGroups = Object.hasOwn(value,'assemblyGroups');
+  if (value.schemaVersion < 60 && assemblyInstances?.some(instance => instance.designation !== undefined))
+    throw Error('Обозначения вхождений требуют схему 60');
   if ((hasGroups || assemblyInstances?.some(instance => instance.parentId !== undefined)) && value.schemaVersion < 17) throw Error('Подсборки требуют схему 17');
   const assemblyGroups = hasGroups ? validateAssemblyGroups(value.assemblyGroups) : undefined;
   if (value.schemaVersion < 18 && assemblyFixedMates?.length && assemblyInstances?.some(instance =>
@@ -227,7 +230,7 @@ export function validateDocument(value: unknown): CadDocument {
   if(value.schemaVersion<25 && hasAssemblyDrawingView(drawing,'hideOccluded'))throw Error('Скрытие рёбер вида требует схему 25');
   if(value.schemaVersion<24 && hasAssemblyDrawingView(drawing))throw Error('Виды сборки требуют схему 24');
   if(value.schemaVersion<23 && hasDrawingBomMetadata(drawing))throw Error('Позиции спецификации требуют схему 23');
-  return {schemaVersion: sceneSchema(exactModel,assemblyFixedMates,sketchModel), ...(hasGroups ? {assemblyGroups}:{}), ...(hasMates ? {assemblyFixedMates}:{}), ...(hasAssembly ? {assemblyInstances}:{}), sketchModel, exactModel, modelAnnotations, drawing, id: value.id, name: value.name, items, modifiedAt: value.modifiedAt};
+  return {schemaVersion: sceneSchema(exactModel,assemblyFixedMates,sketchModel,assemblyInstances), ...(hasGroups ? {assemblyGroups}:{}), ...(hasMates ? {assemblyFixedMates}:{}), ...(hasAssembly ? {assemblyInstances}:{}), sketchModel, exactModel, modelAnnotations, drawing, id: value.id, name: value.name, items, modifiedAt: value.modifiedAt};
 }
 /** Legacy bendcore-items arrays require explicit metadata to avoid identity loss. */
 export function parseDocument(json: string, legacy?: LegacyDocumentMetadata): CadDocument {

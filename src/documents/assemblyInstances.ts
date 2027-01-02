@@ -4,6 +4,7 @@ export type AssemblyInstance = {
   id: string;
   sourceBodyId: string;
   name: string;
+  designation?: string;
   parentId?: string;
   position: Vec3;
   rotation: Vec3;
@@ -22,8 +23,11 @@ export function validateAssemblyInstances(value: unknown, sourceIds: ReadonlySet
   const ids = new Set<string>();
   return Array.from(value, raw => {
     const hasParent = !!raw && Object.hasOwn(raw, 'parentId');
+    const hasDesignation = !!raw && Object.hasOwn(raw, 'designation');
     if (!raw || typeof raw !== 'object' || Array.isArray(raw) ||
-        Object.keys(raw).length !== (hasParent ? 6 : 5) || !['id','sourceBodyId','name','position','rotation'].every(key => Object.hasOwn(raw,key)) ||
+        Object.keys(raw).length !== (5 + Number(hasParent) + Number(hasDesignation)) || !['id','sourceBodyId','name','position','rotation'].every(key => Object.hasOwn(raw,key)) ||
+        (hasDesignation && (typeof raw.designation !== 'string' || !raw.designation.trim() ||
+          raw.designation.length > 200 || /[\u0000-\u001f]/.test(raw.designation))) ||
         (hasParent && typeof raw.parentId !== 'string') ||
         typeof raw.id !== 'string' || !raw.id.trim() || raw.id.length > 256 || ids.has(raw.id) ||
         typeof raw.sourceBodyId !== 'string' || !sourceIds.has(raw.sourceBodyId) ||
@@ -31,7 +35,7 @@ export function validateAssemblyInstances(value: unknown, sourceIds: ReadonlySet
       throw Error('Некорректное вхождение или отсутствует исходное тело');
     }
     ids.add(raw.id);
-    return {id:raw.id, sourceBodyId:raw.sourceBodyId, name:raw.name, ...(hasParent ? {parentId:raw.parentId} : {}),
+    return {id:raw.id, sourceBodyId:raw.sourceBodyId, name:raw.name, ...(hasDesignation ? {designation:raw.designation.trim()} : {}), ...(hasParent ? {parentId:raw.parentId} : {}),
       position:assemblyVector(raw.position,1e6), rotation:assemblyVector(raw.rotation,360)};
   });
 }

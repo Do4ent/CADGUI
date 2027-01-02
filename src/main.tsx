@@ -9,7 +9,7 @@ import {buildAssemblyBom} from './documents/assemblyBom';
 import {verifyImportedPlanarMates} from './documents/assemblyPlanarMateImport';
 import type {AssemblyFaceHighlight,AssemblyViewportFacePick} from './documents/assemblyViewportFacePick';
 import {AssemblyFixedMateDialog,fixedMateCandidates} from './documents/AssemblyFixedMateDialog';
-import {AssemblyModelTree, ModelTreeCount} from './documents/AssemblyModelTree';
+import {AssemblyModelTree, AssemblyTreeActions, ModelTreeCount} from './documents/AssemblyModelTree';
 import {useAssemblyTree} from './documents/useAssemblyTree';
 import {AssemblyInstancesPanel} from './documents/AssemblyInstancesPanel';
 import {materializeAssemblyPlacement,type AssemblyMate} from './documents/assemblyMates';
@@ -256,7 +256,7 @@ function Editor({documents}:{documents:ReturnType<typeof useEditorDocuments>}){c
  // They reconcile faces, but must not consume a pending new-body request.
  useEffect(()=>{setExactSelection(current=>exactRuntime.reconcile(current,documents.exactModel))},[exactRuntime,documents.exactModel,exactVersion]);
  const [filter,setFilter]=useState('');
- const occurrenceTree=useAssemblyTree(documents.activeId,documents.tabs,tab==='Сборка',assemblyInstances,assemblyGroups,filter,documents.recoveryPending);
+ const occurrenceTree=useAssemblyTree(documents.activeId,documents.tabs,tab==='Сборка',assemblyInstances,assemblyGroups,filter,documents.exactModel.bodies);
  const componentCount=items.length+occurrenceTree.total;
  const visibleCount=items.filter(item=>item.visible).length+occurrenceTree.visible;
  function selectOccurrence(id:string){
@@ -369,7 +369,11 @@ if(e.key==='Escape'){occurrenceTree.select(undefined);setMenu(null);setShortcutH
    onClick={()=>{setSurfacePicker(false);panelActions.invoke(id);}}>
    {id==='loft'?'Поверхность по сечениям':'Поверхность по траектории'}
   </button>)}
- </Dialog>}<main ref={panelActions.root} className="workspace"><DockManager resetRequest={dockPanelRequest} panels={{tree:<> <div className="tree-search"><Search size={14}/><input placeholder="Фильтр компонентов" value={filter} onChange={e=>setFilter(e.target.value)}/></div><div className="tree" ref={treeRef} tabIndex={0} onKeyDown={event=>{
+ </Dialog>}<main ref={panelActions.root} className="workspace"><DockManager resetRequest={dockPanelRequest} panels={{tree:<> <div className="tree-search"><Search size={14}/><input placeholder="Фильтр компонентов" title={tab==='Сборка'?'Поиск по имени, обозначению, положению и свойствам исходного тела':undefined} value={filter} onChange={e=>setFilter(e.target.value)}/>
+ {(occurrenceTree.canCollapse||occurrenceTree.canExpand)&&<AssemblyTreeActions
+   canCollapse={occurrenceTree.canCollapse} canExpand={occurrenceTree.canExpand} filtering={occurrenceTree.filtering}
+   onCollapse={()=>occurrenceTree.setAllCollapsed(true)} onExpand={()=>occurrenceTree.setAllCollapsed(false)}/>}
+ </div><div className="tree" ref={treeRef} tabIndex={0} onKeyDown={event=>{
   if(!['ArrowDown','ArrowUp','Home','End','ArrowLeft','ArrowRight'].includes(event.key))return;
   const nodes=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role=treeitem]'));
   const index=nodes.indexOf(event.target as HTMLElement);

@@ -1,8 +1,36 @@
-import {Box, ChevronDown, ChevronRight, Eye, EyeOff} from 'lucide-react';
+import {Box, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, EyeOff} from 'lucide-react';
+import {useId} from 'react';
 import type {KeyboardEvent} from 'react';
 
 import type {AssemblyModelTreeRow} from './buildAssemblyModelTree';
 import './assemblyModelTree.css';
+
+interface AssemblyTreeActionsProps {
+  canCollapse: boolean;
+  canExpand: boolean;
+  filtering: boolean;
+  onCollapse: () => void;
+  onExpand: () => void;
+}
+
+export function AssemblyTreeActions({canCollapse, canExpand, filtering, onCollapse, onExpand}: AssemblyTreeActionsProps) {
+  const descriptionId = useId();
+  const filterHelp = filtering ? 'Очистите фильтр, чтобы свернуть или развернуть все группы' : undefined;
+  const describedBy = filtering ? descriptionId : undefined;
+
+  return <div className="assembly-tree-actions" role="group" aria-label="Управление группами дерева сборки"
+    aria-describedby={describedBy} title={filterHelp}>
+    <button type="button" aria-label="Свернуть всё" aria-describedby={describedBy}
+      title="Свернуть всё" disabled={filtering || !canCollapse} onClick={onCollapse}>
+      <ChevronsDownUp size={16} aria-hidden="true"/>
+    </button>
+    <button type="button" aria-label="Развернуть всё" aria-describedby={describedBy}
+      title="Развернуть всё" disabled={filtering || !canExpand} onClick={onExpand}>
+      <ChevronsUpDown size={16} aria-hidden="true"/>
+    </button>
+    {filterHelp && <span id={descriptionId} hidden>{filterHelp}</span>}
+  </div>;
+}
 
 interface AssemblyModelTreeProps {
   rows: readonly AssemblyModelTreeRow[];
@@ -53,7 +81,7 @@ export function AssemblyModelTree({rows, selectedId, onSelect, onToggle, onToggl
         onToggle(row.id);
       }}>{row.visible ? <Eye size={14} aria-hidden="true"/> : <EyeOff size={14} aria-hidden="true"/>}</button>
       <Box size={14} className="part-icon" aria-hidden="true"/>
-      <span>{row.name}</span>
+      <span title={row.designation && `${row.name} · ${row.designation}`}>{row.name}{row.designation && ' · '+row.designation}</span>
     </div>;
   })}</>;
 }
