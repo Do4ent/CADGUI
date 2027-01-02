@@ -44,9 +44,9 @@ def test_slider_warns_at_target_stops_at_last_clear_and_inspects_path(page, tmp_
 
     row = panel.locator(f'[data-assembly-occurrence="{carriage}"]')
     drive = row.get_by_role('button', name='Перетащить компонент', exact=True)
-    mode = panel.get_by_label('Контроль столкновений', exact=True)
+    mode = panel.get_by_role('combobox', name='Контроль столкновений', exact=True)
     target = panel.get_by_label('Значение перемещения', exact=True)
-    intervals = panel.get_by_label('Число интервалов', exact=True)
+    intervals = panel.get_by_role('spinbutton', name='Число интервалов', exact=True)
     apply = panel.get_by_role('button', name='Применить перемещение', exact=True)
     cancel = panel.get_by_role('button', name='Отменить перемещение', exact=True)
     hit = panel.locator('[data-motion-status="hit"]')
