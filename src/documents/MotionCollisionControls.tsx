@@ -21,6 +21,12 @@ interface MotionCollisionControlsProps {
 }
 
 const format = new Intl.NumberFormat('ru-RU', {maximumSignificantDigits: 7});
+const precise = new Intl.NumberFormat('ru-RU', {maximumSignificantDigits: 17});
+
+function formatBracket(clear: number, hit: number) {
+  const display = format.format(clear) === format.format(hit) ? precise : format;
+  return `${display.format(clear)} → ${display.format(hit)}`;
+}
 const compactField = {display: 'grid', gap: 2, minWidth: 0};
 const control = {width: '100%', minWidth: 0, borderRadius: 0};
 const caption = {display: 'flex', alignItems: 'center', gap: 4};
@@ -119,7 +125,7 @@ export function MotionCollisionControls({
         {state.status === 'hit' && state.hit && <>
           Столкновение: {state.hit.names.join(' и ')}.
           {' '}{bracketStart !== undefined
-            ? <>Уточнённая граница (без столкновения → со столкновением): {format.format(bracketStart)} → {format.format(state.hit.value)} {unit}.</>
+            ? <>Уточнённая граница (без столкновения → со столкновением): {formatBracket(bracketStart, state.hit.value)} {unit}.</>
             : <>{sampling ? 'Первое обнаруженное положение' : 'Положение'}: {format.format(state.hit.value)} {unit}.</>}
           {' '}Объём пересечения: {format.format(state.hit.volume)} мм³.
         </>}

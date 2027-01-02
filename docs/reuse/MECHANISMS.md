@@ -54,6 +54,23 @@ the first sampled interference, with no interpolation of the time of contact.
 For example, a 0–10 mm sweep with ten intervals checks 0, 1, 2, …, 10 mm.
 If 3 mm is the first positive sample, Stop previews 2 mm and Path shows 3 mm.
 
+Enable **Адаптивное уточнение** in Stop or Path to search inside each
+interval. The option starts off. Three.js Box3 bounds cover the linear
+sweep or the extrema of each rotating box corner along the signed arc.
+Intervals with possible overlap are bisected up to four times in travel
+order. Missing bounds and closed chains bypass interval pruning.
+OCCT checks candidate pairs at each sampled pose. Once a sample overlaps,
+the search bisects the preceding clear-to-hit bracket up to a total of
+12 levels per original interval. The panel shows both checked positions.
+Stop can apply only the clear side. Path previews the overlap without
+modifying the document. An initial overlap leaves no clear position.
+
+For a 0–10 mm sweep with one interval and overlap starting just past
+2.25 mm, both endpoints can be clear. Adaptive sampling can narrow this
+transition to 2.24853515625–2.2509765625 mm. The bracket describes
+the detected transition only. Contacts shorter than the sampling spacing
+can still escape detection.
+
 The scan checks active moving solids against stationary solids, including
 hidden occurrences. It excludes suppressed outputs, surfaces, pairs within
 the same rigid moving chain and pairs that remain stationary. A child held

@@ -18,6 +18,8 @@ def adaptive_hit_bounds(hit):
     contact = 2.25
     resolution = 10 / 4096
     assert contact - resolution <= last_clear <= contact < first_hit <= contact + resolution
+    assert first_hit - last_clear <= resolution
+    expect(hit).to_contain_text('2,248535 → 2,250977 мм')
     return last_clear, first_hit
 
 
