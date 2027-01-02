@@ -44,6 +44,17 @@ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleK
   workers[0].reply(reply);
   await assert.rejects(interference,/ответ проверки пересечений/);
  }
+ for(const distance of [0,2.5]){
+  const pending=c.clearance(left,right);
+  assert.deepEqual(JSON.parse(JSON.stringify(workers[0].messages.at(-1).request)),{op:'clearance',a:left,b:right});
+  workers[0].reply({kind:'clearance',distance});
+  assert.equal(await pending,distance);
+ }
+ for(const reply of [null,planeResult,{kind:'clearance'},...[-1,NaN,Infinity,'2'].map(distance=>({kind:'clearance',distance}))]){
+  const pending=c.clearance(left,right);
+  workers[0].reply(reply);
+  await assert.rejects(pending,/ответ проверки зазора/);
+ }
  const preview=c.interferencePreview(left,right);
  assert.deepEqual(JSON.parse(JSON.stringify(workers[0].messages.at(-1).request)),{op:'interference-preview',a:left,b:right});
  const common={brep:'intersection',volume:12,mesh:{indices:new Uint32Array([0,1,2])},bounds:[[1,2,3],[2,3,4]]};

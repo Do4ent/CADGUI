@@ -91,9 +91,11 @@ export type InterferenceOperand = {
 };
 export type KernelWorkerRequest=KernelRequest|BooleanTopologyRequest|{op:'planar-faces';brep:string;includeEdges?:boolean}|
  {op:'interference-volume';a:InterferenceOperand;b:InterferenceOperand}|
- {op:'interference-preview';a:InterferenceOperand;b:InterferenceOperand};
+ {op:'interference-preview';a:InterferenceOperand;b:InterferenceOperand}|
+ {op:'clearance';a:InterferenceOperand;b:InterferenceOperand};
 export type KernelWorkerOutput=KernelOutput|PlanarFaceInspection|BooleanTopologyInspection|
- {kind:'interference-volume';volume:number}|{kind:'interference-preview';body:KernelBodyResult};
+ {kind:'interference-volume';volume:number}|{kind:'interference-preview';body:KernelBodyResult}|
+ {kind:'clearance';distance:number};
 export type KernelWorkerReply={id:number;result:KernelWorkerOutput}|{id:number;error:string};
 /** Transient session-local reference, not persistent topology naming. */
 export type ExactSelection={reference:import('./references').GeometryReference;renderScope:string|null};

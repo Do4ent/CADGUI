@@ -268,6 +268,34 @@ Run `node src/documents/assemblyInterference.test.cjs` and
 The browser test checks a 12 mm³ overlap, moves one part clear and verifies
 that Undo restores the previous placement.
 
+### Assembly clearance
+
+Open **Сборка → Вхождения деталей → Проверка зазоров** with at least two
+active solid occurrences. Choose a mode and press **Проверить**.
+
+- **Выбранная пара** measures the two selected occurrences, including two copies
+  of the same source.
+- **Все зазоры** checks every unordered pair once. The smallest measured gap
+  appears first and its dimension is selected automatically.
+- **Зазоры ниже минимума** accepts a positive limit in millimetres. Only gaps
+  strictly below the limit appear in the table. The selected violation is red.
+
+The scan includes hidden solids and uses solved assembly placements. Suppressed
+outputs are excluded. Whole-assembly results report skipped surface or missing
+occurrences. A stopped or failed scan retains completed pairs and cannot certify
+the whole assembly. Changing inputs clears the results. Closing the dialog
+cancels the worker and removes the dimension without writing model history.
+
+Open CASCADE measures the minimum distance across constituent solid pairs.
+Distances up to 0.0000001 mm are treated as zero. Zero may indicate contact,
+overlap or containment. Use **Проверка пересечений** to confirm positive volume.
+The display mesh estimates the two dimension endpoints. The numeric value
+and limit check use the kernel distance. A zero gap uses one marker.
+
+Run `node src/documents/assemblyClearance.test.cjs`,
+`node src/kernel/clearanceDimension.test.cjs` and
+`python -m pytest -q e2e/test_assembly_clearance.py` against the built preview.
+
 ## Sketch mirror
 
 Select a sketch and choose Эскиз → Зеркало or Зеркало эскиза in the sketch

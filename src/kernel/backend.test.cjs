@@ -12,6 +12,11 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   try{return backend.interferenceVolume(a,b);}
   finally{equal(kernel.shapeCount,count);}
  };
+ const clearance=(a,b)=>{
+  const count=kernel.shapeCount;
+  try{return backend.clearance(a,b);}
+  finally{equal(kernel.shapeCount,count);}
+ };
  const preview=(a,b)=>{
   const count=kernel.shapeCount;
   try{return backend.interferencePreview(a,b);}
@@ -24,11 +29,19 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
  {
   const base=placed(box),s=Math.SQRT1_2;
   near(overlap(base,placed(box,[1,0,0])),12);
+  equal(clearance(base,placed(box,[1,0,0])),0);
+  equal(clearance(base,base),0);
+  const contained=request({op:'box',size:[1,1,1],origin:[0,0,0]});
+  const inside=placed(contained,[0.5,1,1]);
+  equal(clearance(base,inside),0);
+  equal(clearance(inside,base),0);
   near(overlap(placed(box,[2e6,0,0]),placed(box,[2e6+1,0,0])),12);
   const rotatedZ=placed(box,[3,0,0],[0,0,s,s]);
   const rotatedX=placed(box,[1,4,0],[s,0,0,s]);
   near(overlap(rotatedZ,rotatedX),12);
   near(overlap(rotatedX,rotatedZ),12);
+  equal(clearance(rotatedZ,placed(box,[6,0,0],rotatedZ.quaternion)),0);
+  near(clearance(rotatedZ,placed(box,[9,0,0],rotatedZ.quaternion)),3);
   const common=preview(rotatedZ,rotatedX);
   near(common.volume,12);
   equal(common.topology.solids,1);
@@ -55,6 +68,10 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
    const compound=kernel.makeCompound([solid,kernel.translate(solid,2,0,0)]);
    const placedCompound=placed({brep:kernel.toBREP(compound)},[0,1,1]);
    const wideBox=request({op:'box',size:[4,3,4],origin:[0,0,0]});
+   const inSecondSolid=request({op:'box',size:[0.5,0.5,0.5],origin:[2.25,1.25,1.25]});
+   equal(clearance(placedCompound,placed(inSecondSolid)),0);
+   equal(clearance(placed(inSecondSolid),placedCompound),0);
+   near(clearance(placedCompound,placed(inSecondSolid,[2,0,0])),1.25);
    const disconnected=preview(placedCompound,placed(wideBox));
    equal(disconnected.topology.solids,2);
    near(disconnected.volume,2);
@@ -64,11 +81,13 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   near(overlap(rotatedZ,placed(offset,[5,-1,-3],[0,0,s,s])),24);
   for(const p of [[2,0,0],[2,3,0],[2,3,4],[5,0,0]]){
    equal(overlap(base,placed(box,p)),0);
+   near(clearance(base,placed(box,p)),Math.max(0,p[0]-2));
    assert.throws(()=>preview(base,placed(box,p)),/общего объёмного материала/);
   }
   const round=request({op:'cylinder',radius:1,height:2,origin:[0,0,0]});
   // Both projections overlap along X and Y, while the cylinders are separate.
   equal(overlap(placed(round),placed(round,[1.5,1.5,0])),0);
+  near(clearance(placed(round),placed(round,[1.5,1.5,0])),Math.hypot(1.5,1.5)-2);
   for(const invalid of [
    {...base,brep:'invalid'},
    {...base,brep:'CASCADE Topology V3\nmalformed'},
@@ -79,8 +98,9 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   ]){
    assert.throws(()=>overlap(base,invalid));
    assert.throws(()=>preview(base,invalid));
+   assert.throws(()=>clearance(base,invalid));
   }
-  console.log('PASS OCCT interference volume, exact world-space mesh, contact, and overlapping bounds');
+  console.log('PASS OCCT interference volume, exact world-space mesh, clearance, contact, and overlapping bounds');
  }
  for(const parameters of [
   {kind:'loft',radius:10,endRadius:20,length:60,keep:50,extension:20},
@@ -93,6 +113,7 @@ function load(file,dependencies){const exports={};vm.runInNewContext(ts.transpil
   near(request({op:'inspect-surface',brep:skin.brep}).area,skin.area);
   reject({op:'inspect',brep:skin.brep});
   assert.throws(()=>overlap(placed(box),placed(skin)),/объёмные тела/);
+  assert.throws(()=>clearance(placed(box),placed(skin)),/объёмные тела/);
   const text=request({op:'export-surface',brep:skin.brep});
   near(request({op:'import-surface',text}).area,skin.area);
   reject({op:'import-step',text});

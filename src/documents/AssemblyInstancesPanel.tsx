@@ -24,6 +24,8 @@ function isDrivenCoaxial(mate: AssemblyMate): mate is CoaxialAssemblyMate & Requ
 }
 
 type Props = {
+ onClearance?:()=>void;
+ clearanceReason?:string;
  onInterference?:()=>void;
  interferenceReason?:string;
  onPattern?:()=>void;
@@ -48,7 +50,7 @@ type Props = {
  onGroupsChange: (next: AssemblyGroup[]) => void;
 };
 
-export function AssemblyInstancesPanel({onInterference,interferenceReason,onPattern,patternReason,renderDrive,instances,displayInstances,groups,paths,world,mates,bodies,inspectPlanarFaces,onViewportPick,onFaceHighlights,creationPickActive,canCreateMate,onCreateMate,onDetach,onEditParameter,onChange,onGroupsChange}:Props) {
+export function AssemblyInstancesPanel({onClearance,clearanceReason,onInterference,interferenceReason,onPattern,patternReason,renderDrive,instances,displayInstances,groups,paths,world,mates,bodies,inspectPlanarFaces,onViewportPick,onFaceHighlights,creationPickActive,canCreateMate,onCreateMate,onDetach,onEditParameter,onChange,onGroupsChange}:Props) {
  const [draft,setDraft]=useState<{id:string;sourceBodyId:string;name:string;parentId:string;values:string[]}|null>(null);
  const [verified,setVerified]=useState<AssemblyMate|null>(null);
  const [checking,setChecking]=useState<AssemblyMate|null>(null);
@@ -199,6 +201,7 @@ export function AssemblyInstancesPanel({onInterference,interferenceReason,onPatt
  return <><div ref={panelControls}><AssemblyGroupsEditor groups={groups} instances={instances} paths={paths} world={world} onChange={onGroupsChange}/><section aria-label="Вхождения деталей">
   <h3>Вхождения деталей</h3>
   <button type="button" disabled={!bodies.length||instances.length>=100} onClick={()=>open()}>Добавить вхождение</button>
+  {onClearance&&<button type="button" disabled={!!clearanceReason} title={clearanceReason} onClick={onClearance}>Проверка зазоров</button>}
   {onInterference&&<button type="button" disabled={!!interferenceReason} title={interferenceReason} onClick={onInterference}>Проверка пересечений</button>}
   {onPattern&&<button type="button" disabled={!!patternReason} title={patternReason} onClick={onPattern}>Линейный массив</button>}
   <button type="button" disabled={!canCreateMate} onClick={onCreateMate}>Создать сопряжение</button>
