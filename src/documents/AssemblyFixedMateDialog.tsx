@@ -1,7 +1,7 @@
 import type {AssemblyFaceHighlight,AssemblyViewportFacePick} from './assemblyViewportFacePick';
 import type {CylinderFaceDescriptor,ExactBody,PlanarFaceInspection} from '../kernel/types';
 import type {InspectPlanarFaces} from './assemblyFaceReferences';
-import {useCallback,useEffect,useLayoutEffect,useRef,useState,type RefObject} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type RefObject} from 'react';
 import {Dialog} from '../components/dialog/Dialog';
 import type {AssemblyGroup} from './assemblyHierarchy';
 import type {AssemblyInstance} from './assemblyInstances';
@@ -11,20 +11,39 @@ import {validateNumber} from '../components/dialog/validation';
 import {ParameterField} from '../components/dialog/ParameterField';
 import {TechnicalIcon} from '../components/icons/TechnicalIcon';
 
+type FixedMateCandidates = Pick<ReadonlyMap<AssemblyInstance, readonly AssemblyInstance[]>, 'size' | 'keys' | 'get'>;
+
 export function fixedMateCandidates(
  instances: readonly AssemblyInstance[], availableSources: ReadonlySet<string>, mates: readonly AssemblyMate[],
-): Map<AssemblyInstance, AssemblyInstance[]> {
+): FixedMateCandidates {
  const available = instances.filter(instance=>availableSources.has(instance.sourceBodyId));
  const leadersByFollower = new Map(mates.map(mate=>[mate.followerId,mate.leaderId]));
  const roots = available.filter(instance=>!leadersByFollower.has(instance.id));
- const result = new Map<AssemblyInstance, AssemblyInstance[]>();
+ const rootById = new Map<string, string>();
+ const leaders = new Map<AssemblyInstance, string>();
  for(const leader of available){
-  const ancestors = new Set<string>();
-  for(let id:string|undefined=leader.id;id!==undefined;id=leadersByFollower.get(id))ancestors.add(id);
-  const candidates = roots.filter(instance=>!ancestors.has(instance.id));
-  if(candidates.length)result.set(leader,candidates);
+  // Only the root of this validated mate chain can be an ancestor and a free follower.
+  const path: string[] = [];
+  let id = leader.id;
+  while(!rootById.has(id)){
+   const parent = leadersByFollower.get(id);
+   if(parent===undefined)break;
+   path.push(id);
+   id = parent;
+  }
+  const root = rootById.get(id)??id;
+  rootById.set(id,root);
+  for(const member of path)rootById.set(member,root);
+  if(roots.length>1||(roots.length===1&&roots[0].id!==root))leaders.set(leader,root);
  }
- return result;
+ return {
+  size:leaders.size,
+  keys:()=>leaders.keys(),
+  get(leader){
+   const root=leaders.get(leader);
+   return root===undefined?undefined:roots.filter(instance=>instance.id!==root);
+  },
+ };
 }
 
 const format = (n:number) => (Number(n.toFixed(4)) || 0).toLocaleString('ru-RU',{maximumFractionDigits:4});
@@ -96,7 +115,7 @@ function FixedOffset({world,leader,follower}: {
 
 type Props = {
  world: ReadonlyMap<string, AssemblyWorldPose>;
- candidates: ReadonlyMap<AssemblyInstance, readonly AssemblyInstance[]>;
+ candidates: FixedMateCandidates;
  groups: readonly AssemblyGroup[];
  paths: ReadonlyMap<string, readonly string[]>;
  bodies: readonly ExactBody[];
@@ -232,9 +251,9 @@ export function AssemblyFixedMateDialog({candidates,world,groups,paths,bodies,in
  const groupNames = new Map(groups.map(group => [group.id, group.name]));
  const displayPath = (instance: AssemblyInstance) =>
   [...(paths.get(instance.id)?.slice(0,-1) ?? []).map(id => groupNames.get(id)), instance.name].join(' / ');
- const leaders=Array.from(candidates.keys());
+ const leaders=useMemo(()=>Array.from(candidates.keys()),[candidates]);
  const leader=leaders.find(instance=>instance.id===leaderId);
- const followers=leader?candidates.get(leader)??[]:[];
+ const followers=useMemo(()=>leader?candidates.get(leader)??[]:[],[candidates,leader]);
  const followerValid=followers.some(instance=>instance.id===followerId);
  const follower=followers.find(instance=>instance.id===followerId);
  const leaderBody=bodies.find(body=>body.id===leader?.sourceBodyId);
