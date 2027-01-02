@@ -1,7 +1,7 @@
 import {jsPDF} from 'jspdf';
 import {svg2pdf} from 'svg2pdf.js';
 
-const FONT_FAMILY = 'DejaVu Sans';
+export const FONT_FAMILY = 'DejaVu Sans';
 const FONT_FILES = [
   ['DejaVuSans.ttf', 'normal'], ['DejaVuSans-Bold.ttf', 'bold'],
   ['DejaVuSans-Oblique.ttf', 'italic'], ['DejaVuSans-BoldOblique.ttf', 'bolditalic'],
@@ -28,16 +28,20 @@ function pageSize(svg: SVGSVGElement): [number, number] {
   if (box[2] > 5080 || box[3] > 5080) throw new Error('PDF: размер листа превышает 5080 мм');
   return [box[2], box[3]];
 }
-/** Active-sheet vector PDF with embedded Unicode text; never rasterizes the sheet. */
-export async function exportDrawingPdf(svg: SVGSVGElement): Promise<{blob: Blob; warnings: string[]}> {
-  const [width, height] = pageSize(svg);
+export async function registerPdfFonts(pdf: jsPDF): Promise<ArrayBuffer[]> {
   const bytes = await loadFonts();
-  const pdf = new jsPDF({unit: 'mm', format: [width, height], orientation: width >= height ? 'landscape' : 'portrait', putOnlyUsedFonts: true, compress: true});
   FONT_FILES.forEach(([filename, style], index) => {
     pdf.addFileToVFS(filename, base64(bytes[index]));
     pdf.addFont(filename, FONT_FAMILY, style);
   });
   pdf.setFont(FONT_FAMILY, 'normal');
+  return bytes;
+}
+/** Active-sheet vector PDF with embedded Unicode text; never rasterizes the sheet. */
+export async function exportDrawingPdf(svg: SVGSVGElement): Promise<{blob: Blob; warnings: string[]}> {
+  const [width, height] = pageSize(svg);
+  const pdf = new jsPDF({unit: 'mm', format: [width, height], orientation: width >= height ? 'landscape' : 'portrait', putOnlyUsedFonts: true, compress: true});
+  const bytes = await registerPdfFonts(pdf);
   const clone = svg.cloneNode(true) as SVGSVGElement;
   clone.querySelectorAll('[data-drawing-ui],[data-drawing-printable="false"]').forEach(element=>element.remove());
   const warnings = new Set<string>();
