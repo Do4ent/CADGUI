@@ -11,6 +11,18 @@ from test_kernel import create_box, prepare, rows
 from test_regression import browser, page
 
 
+def adaptive_hit_bounds(hit):
+    expect(hit).to_be_visible(timeout=120000)
+    last_clear = float(hit.get_attribute('data-motion-safe'))
+    first_hit = float(hit.get_attribute('data-motion-hit'))
+    contact = 2.25
+    resolution = 10 / 4096
+    assert contact - resolution <= last_clear <= contact < first_hit <= contact + resolution
+    assert first_hit - last_clear <= resolution
+    expect(hit).to_contain_text('2,248535 → 2,250977 мм')
+    return last_clear, first_hit
+
+
 def test_slider_warns_at_target_stops_at_last_clear_and_inspects_path(page, tmp_path):
     prepare(page)
     page.get_by_title('Новый документ', exact=True).click()
@@ -47,6 +59,7 @@ def test_slider_warns_at_target_stops_at_last_clear_and_inspects_path(page, tmp_
     mode = panel.get_by_role('combobox', name='Контроль столкновений', exact=True)
     target = panel.get_by_label('Значение перемещения', exact=True)
     intervals = panel.get_by_role('spinbutton', name='Число интервалов', exact=True)
+    adaptive = panel.get_by_role('checkbox', name='Адаптивное уточнение', exact=True)
     apply = panel.get_by_role('button', name='Применить перемещение', exact=True)
     cancel = panel.get_by_role('button', name='Отменить перемещение', exact=True)
     hit = panel.locator('[data-motion-status="hit"]')
@@ -70,6 +83,7 @@ def test_slider_warns_at_target_stops_at_last_clear_and_inspects_path(page, tmp_
 
     mode.select_option('stop')
     expect(intervals).to_have_value('20')
+    expect(adaptive).not_to_be_checked()
     intervals.fill('10')
     expect(hit).to_have_attribute('data-motion-hit', '3', timeout=120000)
     expect(hit).to_have_attribute('data-motion-safe', '2')
@@ -91,7 +105,8 @@ def test_slider_warns_at_target_stops_at_last_clear_and_inspects_path(page, tmp_
     panel.get_by_label('Конец диапазона', exact=True).fill('10')
     intervals.fill('10')
     expect(apply).to_be_disabled()
-    panel.get_by_role('button', name='Проверить траекторию', exact=True).click()
+    analyze = panel.get_by_role('button', name='Проверить траекторию', exact=True)
+    analyze.click()
     expect(hit).to_have_attribute('data-motion-hit', '3', timeout=120000)
     assert_world_pose(page, carriage, [3, 0, 0], 0)
     for occurrence in (carriage, obstacle):
@@ -100,6 +115,19 @@ def test_slider_warns_at_target_stops_at_last_clear_and_inspects_path(page, tmp_
     during_path = save_document(page, tmp_path, 'motion-during-path.json')
     for key in ('assemblyInstances', 'assemblyFixedMates', 'exactModel'):
         assert during_path[key] == before[key]
+
+    # One coarse interval samples only the clear poses at X=0 and X=10.
+    intervals.fill('1')
+    analyze.click()
+    clear = panel.locator('[data-motion-status="clear"]')
+    expect(clear).to_be_visible(timeout=120000)
+    adaptive.check()
+    expect(clear).to_have_count(0)
+    analyze.click()
+    _, first_hit = adaptive_hit_bounds(hit)
+    assert_world_pose(page, carriage, [first_hit, 0, 0], 0)
+    expect(apply).to_be_disabled()
+
     cancel.click()
     expect(mode).to_have_count(0)
     expect(page.locator('[data-interference-role]')).to_have_count(0)
@@ -108,3 +136,18 @@ def test_slider_warns_at_target_stops_at_last_clear_and_inspects_path(page, tmp_
     page.evaluate('document.activeElement?.blur()')
     page.keyboard.press('Control+y')
     assert_world_pose(page, carriage, [2, 0, 0], 0)
+
+    page.keyboard.press('Control+z')
+    assert_world_pose(page, carriage, [0, 0, 0], 0)
+    drive.click()
+    mode.select_option('stop')
+    intervals.fill('1')
+    adaptive.check()
+    target.fill('10')
+    last_clear, _ = adaptive_hit_bounds(hit)
+    assert_world_pose(page, carriage, [last_clear, 0, 0], 0)
+    apply.click()
+    expect(mode).to_have_count(0)
+    assert_world_pose(page, carriage, [last_clear, 0, 0], 0)
+    refined = save_document(page, tmp_path, 'motion-adaptive-stopped.json')
+    assert refined['assemblyFixedMates'] == [{**mate, 'sliderOffset': last_clear}]

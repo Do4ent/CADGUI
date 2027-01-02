@@ -16,6 +16,7 @@ interface Session {
   checked: boolean;
   collision: CollisionMode;
   steps: number;
+  adaptive: boolean;
   range?: MotionRange;
   draft?: string;
 }
@@ -45,7 +46,7 @@ export function useMechanism(source: CadDocument, enabled: boolean, apply: (mate
     const value=driveValue(m,mode);
     if(value===undefined)return;
     setError('');
-    setSession({source,id:m.followerId,mode,value,close:false,checked:false,collision:'off',steps:20});
+    setSession({source,id:m.followerId,mode,value,close:false,checked:false,collision:'off',steps:20,adaptive:false});
   }
   const collision=useMotionCollision(source,runtime,active,active&&mate?driveValue(mate,active.mode):undefined);
   const displayed=collision.display;
@@ -90,7 +91,7 @@ export function useMechanism(source: CadDocument, enabled: boolean, apply: (mate
   const drag={followerId:id,cancel,move:(pixels:number)=>change(v=>v+pixels*(rotation?0.5:0.1))};
   const result=active.draft===undefined?preview.result:undefined;
   const canApply=!!result&&collision.canApply&&displayed!==initial;
-  function configure(change: Partial<Pick<Session,'collision'|'steps'|'range'|'draft'>>) {
+  function configure(change: Partial<Pick<Session,'collision'|'steps'|'range'|'draft'|'adaptive'>>) {
     setError('');
     setSession(previous=>previous&&previous===active?{...previous,checked:false,range:undefined,...change}:previous);
   }
@@ -119,6 +120,7 @@ export function useMechanism(source: CadDocument, enabled: boolean, apply: (mate
       {close&&<span>Второй привод удерживает конечное вхождение в исходной позе до применения.</span>}
       <MotionCollisionControls key={id+mode} mode={active.collision} onMode={collision=>configure({collision,draft:undefined})}
         initial={initial} value={value} min={min} max={max} unit={unit} steps={active.steps}
+        adaptive={active.adaptive} onAdaptive={adaptive=>configure({adaptive})}
         onSteps={steps=>configure({steps})} onAnalyze={range=>configure({range})}
         onClear={()=>configure({})} onCancel={collision.cancel} state={collision.state}/>
       {preview.message&&<div role="alert">{preview.message}</div>}

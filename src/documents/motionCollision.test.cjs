@@ -137,3 +137,34 @@ test('reverse hinge scan stops at the first positive sampled angle and rejects o
   assert.equal((await invalid.done).status, 'error');
   assert.equal(invalid.calls.length, 0);
 });
+
+test('adaptive search brackets an interior overlap in either travel direction', async () => {
+  const overlap = (a, b) => a.brep === 'driver' && b.brep === 'target' &&
+    a.position[0] > 40.25 && a.position[0] < 41.75 ? 1 : 0;
+  for (const [from, to, edge] of [[0, 10, 5.25], [10, 0, 6.75]]) {
+    const range = {...request, from, to, steps: 1};
+    assert.equal((await sweep(source, range, knownBounds, overlap).done).status, 'clear');
+    const run = sweep(source, {...range, adaptive: true}, knownBounds, overlap);
+    const result = await run.done;
+    const sign = Math.sign(to - from);
+    assert.equal(result.status, 'hit');
+    assert.ok(sign * (result.hit.value - edge) > 0);
+    assert.ok(sign * (edge - result.lastClear) >= 0);
+    assert.ok(Math.abs(result.hit.value - result.lastClear) <= 10 / 4096);
+    assert.ok(run.states.every(s => s.checked <= s.total));
+    assert.equal(run.resets(), 1);
+  }
+});
+
+test('adaptive search skips separated sweeps and falls back when bounds are missing', async () => {
+  const range = {...request, to: 0.5, steps: 1, adaptive: true};
+  const far = sweep(source, range, knownBounds, () => 0);
+  assert.equal((await far.done).checked, 2);
+  assert.equal(far.calls.length, 0);
+  const unknown = sweep(source, range, new Map(), () => 0);
+  assert.deepEqual(await unknown.done, {status: 'clear', checked: 17, total: 17, lastClear: 0.5});
+  const initial = await sweep(source, range, new Map(), () => 1).done;
+  assert.equal(initial.checked, 1);
+  assert.equal(initial.status, 'hit');
+  assert.equal(initial.lastClear, undefined);
+});

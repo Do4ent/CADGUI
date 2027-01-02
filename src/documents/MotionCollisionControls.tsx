@@ -12,6 +12,8 @@ interface MotionCollisionControlsProps {
   unit: string;
   steps: number;
   onSteps: (steps: number) => void;
+  adaptive: boolean;
+  onAdaptive: (enabled: boolean) => void;
   onAnalyze: (range: MotionRange) => void;
   onClear: () => void;
   onCancel: () => void;
@@ -19,6 +21,12 @@ interface MotionCollisionControlsProps {
 }
 
 const format = new Intl.NumberFormat('ru-RU', {maximumSignificantDigits: 7});
+const precise = new Intl.NumberFormat('ru-RU', {maximumSignificantDigits: 17});
+
+function formatBracket(clear: number, hit: number) {
+  const display = format.format(clear) === format.format(hit) ? precise : format;
+  return `${display.format(clear)} → ${display.format(hit)}`;
+}
 const compactField = {display: 'grid', gap: 2, minWidth: 0};
 const control = {width: '100%', minWidth: 0, borderRadius: 0};
 const caption = {display: 'flex', alignItems: 'center', gap: 4};
@@ -28,7 +36,8 @@ function validSteps(steps: number) {
 }
 
 export function MotionCollisionControls({
-  mode, onMode, initial, value, min, max, unit, steps, onSteps, onAnalyze, onClear, onCancel, state,
+  mode, onMode, initial, value, min, max, unit, steps, onSteps, adaptive, onAdaptive,
+  onAnalyze, onClear, onCancel, state,
 }: MotionCollisionControlsProps) {
   const rangeId = useId();
   const [fromDraft, setFromDraft] = useState<string>();
@@ -41,6 +50,7 @@ export function MotionCollisionControls({
   const validCount = validSteps(steps);
   const sampling = mode === 'stop' || mode === 'path';
   const running = state?.status === 'running';
+  const bracketStart = sampling && adaptive ? state?.lastClear : undefined;
 
   return <>
     <label style={compactField}>
@@ -64,7 +74,18 @@ export function MotionCollisionControls({
           }}/>
       </label>
       {!validCount && <span role="alert">Введите целое число интервалов от 1 до 200.</span>}
-      <span>Проверяются отдельные положения, включая обе границы. Между ними столкновения могут быть пропущены.</span>
+      <label style={caption}>
+        <input type="checkbox" checked={adaptive} aria-describedby={adaptive ? `${rangeId}-adaptive-help` : undefined}
+          onChange={event => onAdaptive(event.currentTarget.checked)}/>
+        <span aria-hidden="true"><TechnicalIcon kind="preview" size={16}/></span>
+        Адаптивное уточнение
+      </label>
+      {adaptive && <span id={`${rangeId}-adaptive-help`}>
+        При возможном пересечении добавляются пробы с разбиением исходного интервала до 16 частей.
+        Граница столкновения уточняется до 12 делений пополам (до 1/4096 исходного интервала).
+        Кратковременные столкновения между проверенными положениями могут быть пропущены.
+      </span>}
+      {!adaptive && <span>Проверяются отдельные положения, включая обе границы. Между ними столкновения могут быть пропущены.</span>}
     </>}
     {mode === 'warn' && <span>Проверяется текущее положение. Предупреждение не запрещает применение.</span>}
     {mode === 'path' && <span>Анализ не изменяет сборку. При обнаружении столкновения показана первая найденная поза.</span>}
@@ -99,14 +120,16 @@ export function MotionCollisionControls({
     {mode !== 'off' && state && <>
       <div role={state.status === 'error' ? 'alert' : 'status'}
         data-motion-status={state.status} data-motion-hit={state.hit?.value} data-motion-safe={state.lastClear}>
-        {running && <>Проверено положений: {state.checked} из {state.total}.</>}
+        {running && <>Проверено положений: {state.checked} из {state.total}{adaptive && sampling ? ' запланированных' : ''}.</>}
         {state.status === 'clear' && <>В проверенных положениях столкновений нет.</>}
         {state.status === 'hit' && state.hit && <>
           Столкновение: {state.hit.names.join(' и ')}.
-          {' '}{sampling ? 'Первое обнаруженное положение' : 'Положение'}: {format.format(state.hit.value)} {unit}.
+          {' '}{bracketStart !== undefined
+            ? <>Уточнённая граница (без столкновения → со столкновением): {formatBracket(bracketStart, state.hit.value)} {unit}.</>
+            : <>{sampling ? 'Первое обнаруженное положение' : 'Положение'}: {format.format(state.hit.value)} {unit}.</>}
           {' '}Объём пересечения: {format.format(state.hit.volume)} мм³.
         </>}
-        {state.status === 'hit' && mode === 'stop' && state.lastClear !== undefined && <>
+        {state.status === 'hit' && mode === 'stop' && !adaptive && state.lastClear !== undefined && <>
           {' '}Последнее проверенное положение без столкновения: {format.format(state.lastClear)} {unit}.
         </>}
         {state.status === 'hit' && mode === 'stop' && state.lastClear === undefined &&

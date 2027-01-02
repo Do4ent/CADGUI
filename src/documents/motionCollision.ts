@@ -6,7 +6,8 @@ import type {AssemblyMate} from './assemblyMates';
 import {assessPatternOverlap} from './assemblyPattern';
 import type {CadDocument} from './documentModel';
 import {driveLimits, driveValue, previewDrive} from './mechanism';
-import type {MotionRequest, MotionStatus} from './motionCollisionTypes';
+import {mayCollideBetween} from './motionSweepBounds';
+import type {MotionHit, MotionRequest, MotionStatus} from './motionCollisionTypes';
 import {interferenceOperand, type PatternPair} from './patternInterference';
 
 function drivenChain(mates: readonly AssemblyMate[], request: MotionRequest) {
@@ -65,16 +66,18 @@ export function checkMotion(
       const driven = solids.filter(item => moving.has(item.id));
       const orderedSolids = [...stationary, ...driven];
 
-      for (let index = 0; index < total; index++) {
-        const fraction = index / steps;
-        const value = index === 0 ? from : index === steps ? to : (1 - fraction) * from + fraction * to;
+      const missing = active.find(item => !bodies.has(item.sourceBodyId));
+      if (missing) throw Error(`Нет данных тела для вхождения «${missing.name}».`);
+      if (!driven.length) throw Error('В движущейся цепи нет доступных объёмных тел.');
+
+      function pose(value: number) {
         const preview = previewDrive(instances, groups, mates, request.id, request.mode, value, request.close);
-        if (index === 0) {
-          const missing = active.find(item => !bodies.get(item.sourceBodyId) && (moving.has(item.id) || driven.length));
-          if (missing) throw Error(`Нет данных тела для вхождения «${missing.name}».`);
-          if (!driven.length) throw Error('В движущейся цепи нет доступных объёмных тел.');
-        }
         const {world} = resolveAssemblyHierarchy(instances, groups, preview.mates);
+        return {value: preview.value, world};
+      }
+      type Pose = ReturnType<typeof pose>;
+
+      async function sample({value, world}: Pose): Promise<MotionHit | undefined> {
         const pairs: PatternPair[] = [];
         assessPatternOverlap(orderedSolids, stationary.length, world, bounds, (a, b) => {
           if (!moving.has(b.id)) pairs.push([a, b]);
@@ -88,24 +91,63 @@ export function checkMotion(
           if (stopped) return;
           if (!Number.isFinite(volume) || volume < 0) throw Error('Некорректный объём пересечения.');
           if (volume > 0) {
-            finish({...state, status: 'hit', checked: index + 1,
-              hit: {ids: [a.id, b.id], names: [a.name, b.name], value: preview.value, volume}});
-            return;
+            return {ids: [a.id, b.id], names: [a.name, b.name], value, volume};
           }
         }
-
-        state = {...state, checked: index + 1, lastClear: preview.value};
-        if (state.checked === total) {
-          finish({...state, status: 'clear'});
-          return;
-        }
-        publish(state);
-        if (state.checked % 8 === 0) {
-          // A sweep with no exact candidates still yields for cancellation and progress.
-          await new Promise(resolve => setTimeout(resolve, 0));
-        }
-        if (stopped) return;
       }
+
+      async function evaluate(point: Pose) {
+        const hit = await sample(point);
+        if (stopped) return;
+        state = {...state, checked: state.checked + 1, ...(hit ? {} : {lastClear: point.value})};
+        if (!hit && state.checked < state.total) publish(state);
+        // Yield even when every sample was rejected by the broad phase.
+        if (state.checked % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+        return hit;
+      }
+
+      // Traverse left to right in drive order, also for decreasing travel. The
+      // right endpoint cannot be recorded as safe before its interior is checked.
+      async function interval(left: Pose, right: Pose, depth: number): Promise<MotionHit | undefined> {
+        if (stopped) return;
+        const middle = (left.value + right.value) / 2;
+        if (request.adaptive && depth < 4 && middle !== left.value && middle !== right.value &&
+            (request.close || mayCollideBetween(driven, stationary, bounds, left.world, right.world,
+              driver!, request.mode, right.value - left.value))) {
+          state = {...state, total: state.total + 1};
+          const mid = pose(middle);
+          const earlier = await interval(left, mid, depth + 1);
+          if (earlier || stopped) return earlier;
+          return interval(mid, right, depth + 1);
+        }
+
+        let hit = await evaluate(right);
+        if (!request.adaptive || !hit || stopped) return hit;
+        // Refine only a confirmed clear-to-overlap bracket. Every new sample
+        // checks all candidate pairs, as a different pair may collide earlier.
+        let safe = left.value;
+        for (let level = depth; level < 12; level++) {
+          const value = (safe + hit.value) / 2;
+          if (value === safe || value === hit.value) break;
+          state = {...state, total: state.total + 1};
+          const candidate = await evaluate(pose(value));
+          if (stopped) return;
+          if (candidate) hit = candidate;
+          else safe = value;
+          if (candidate) publish(state);
+        }
+        return hit;
+      }
+
+      let previous = pose(from);
+      let hit = await evaluate(previous);
+      for (let index = 1; index < total && !hit && !stopped; index++) {
+        const fraction = index / steps;
+        const next = pose(index === steps ? to : (1 - fraction) * from + fraction * to);
+        hit = await interval(previous, next, 0);
+        previous = next;
+      }
+      if (!stopped) finish(hit ? {...state, status: 'hit', hit} : {...state, status: 'clear'});
     } catch (error) {
       if (!stopped) finish({...state, status: 'error', error: error instanceof Error ? error.message : String(error)});
     }

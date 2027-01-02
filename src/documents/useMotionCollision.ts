@@ -14,23 +14,24 @@ interface Drive {
   close: boolean;
   collision: CollisionMode;
   steps: number;
+  adaptive: boolean;
   range?: MotionRange;
   draft?: string;
 }
 
 export function useMotionCollision(source: CadDocument, runtime: ExactSelectionRuntime,
   drive: Drive | null, initial: number | undefined) {
-  const {id, mode, close, value, collision, steps, range, draft} = drive ?? {};
+  const {id, mode, close, value, collision, steps, adaptive, range, draft} = drive ?? {};
   // Keep the request stable through unrelated inspection and UI updates. A new
   // request must invalidate the previous permission to apply before effects run.
   const request = useMemo<MotionRequest | undefined>(() => {
     if (!id || !mode || close === undefined || value === undefined || initial === undefined ||
         draft !== undefined || !collision || collision === 'off') return;
-    if (collision === 'path') return range && {...range, id, mode, close};
+    if (collision === 'path') return range && {...range, id, mode, close, adaptive};
     if (collision === 'warn') return {from:value, to:value, steps:1, id, mode, close};
     if (!steps || !Number.isInteger(steps) || steps < 1 || steps > 200) return;
-    return {from:initial, to:value, steps, id, mode, close};
-  }, [source, id, mode, close, value, collision, steps, range, draft, initial]);
+    return {from:initial, to:value, steps, id, mode, close, adaptive};
+  }, [source, id, mode, close, value, collision, steps, adaptive, range, draft, initial]);
   const [scan, setScan] = useState<{request: MotionRequest; state: MotionStatus}>();
   const cancel = useRef<() => void>();
   useLayoutEffect(() => {
