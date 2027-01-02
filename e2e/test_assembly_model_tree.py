@@ -8,7 +8,7 @@ from test_assembly_groups import add_subassembly
 from test_assembly_instances import add_occurrence
 from test_drawing import save_document
 from test_kernel import create_box, prepare
-from test_regression import browser, page
+from test_regression import browser, page, reload_editor
 from test_selection import command
 
 
@@ -77,6 +77,12 @@ def test_assembly_model_tree_occurrences_visibility_selection_and_filter(page, t
     expect(rows.last).to_be_focused()
     expect(rows.last).to_have_attribute('aria-selected', 'true')
     rows.last.press('Home')
+    parent = tree.get_by_role('treeitem', name=parent_name, exact=True)
+    child = tree.get_by_role('treeitem', name=child_name, exact=True)
+    expect(parent).to_be_focused()
+    parent.press('ArrowDown')
+    expect(child).to_be_focused()
+    child.press('ArrowDown')
     expect(nested_row).to_be_focused()
     expect(nested_row).to_have_attribute('aria-selected', 'true')
     nested_row.get_by_title('Скрыть', exact=True).click()
@@ -86,3 +92,73 @@ def test_assembly_model_tree_occurrences_visibility_selection_and_filter(page, t
     restored = save_document(page, tmp_path, 'model-tree-restored.json')
     assert restored['assemblyInstances'] == saved['assemblyInstances']
     assert restored['assemblyGroups'] == saved['assemblyGroups']
+
+    sibling_name = 'Опора'
+    sibling_id = add_subassembly(page, sibling_name, [0, 2, 0], parent_id)
+    sibling_occurrence_id = occurrence_ids[root_names[0]]
+    sibling_properties = page.locator(f'[data-assembly-occurrence="{sibling_occurrence_id}"]')
+    sibling_properties.get_by_role('button', name='Изменить вхождение', exact=True).click()
+    dialog.get_by_label('Родительская подсборка', exact=True).select_option(sibling_id)
+    dialog.get_by_role('button', name='ОК', exact=True).click()
+    expect(dialog).not_to_be_visible()
+
+    sibling = tree.get_by_role('treeitem', name=sibling_name, exact=True)
+    sibling_occurrence = tree.locator(f'[role="treeitem"][data-occurrence-id="{sibling_occurrence_id}"]')
+    expect(sibling).to_have_attribute('aria-expanded', 'true')
+    expect(sibling_occurrence).to_be_visible()
+    nested_row.get_by_text(nested_name, exact=True).click()
+    child.press('Enter')
+    expect(child).to_have_attribute('aria-expanded', 'false')
+    expect(nested_row).to_be_hidden()
+    expect(sibling_occurrence).to_be_visible()
+    sibling.press('ArrowLeft')
+    expect(sibling).to_have_attribute('aria-expanded', 'false')
+    expect(rows).to_have_count(1)
+    expect(marker).to_have_attribute('data-occurrence-selected', 'true')
+    expect(marker).to_have_attribute('data-occurrence-visible', 'true')
+    expect(footer).to_have_text(re.compile(r'^3\b.*·\s*3\b'))
+
+    parent.press('ArrowLeft')
+    expect(parent).to_have_attribute('aria-expanded', 'false')
+    expect(child).to_be_hidden()
+    expect(sibling).to_be_hidden()
+    component_filter.fill('ВЫХОДНОЙ')
+    expect(parent).to_have_attribute('aria-expanded', 'true')
+    expect(child).to_have_attribute('aria-expanded', 'true')
+    expect(sibling).to_be_hidden()
+    expect(nested_row).to_be_visible()
+    expect(nested_row).to_have_attribute('aria-selected', 'true')
+    expect(rows).to_have_count(1)
+    component_filter.clear()
+    expect(parent).to_have_attribute('aria-expanded', 'false')
+
+    parent.press('ArrowRight')
+    expect(parent).to_have_attribute('aria-expanded', 'true')
+    expect(child).to_have_attribute('aria-expanded', 'false')
+    expect(sibling).to_have_attribute('aria-expanded', 'false')
+    expect(nested_row).to_be_hidden()
+    expect(sibling_occurrence).to_be_hidden()
+    child.press('ArrowRight')
+    expect(child).to_have_attribute('aria-expanded', 'true')
+    expect(nested_row).to_be_visible()
+    expect(nested_row).to_have_attribute('aria-selected', 'true')
+    expect(sibling_occurrence).to_be_hidden()
+    expect(footer).to_have_text(re.compile(r'^3\b.*·\s*3\b'))
+
+    nested_row.press('ArrowLeft')
+    expect(child).to_be_focused()
+    child.press('ArrowRight')
+    expect(nested_row).to_be_focused()
+    parent.click()
+    expect(parent).to_have_attribute('aria-expanded', 'false')
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    tabs.first.click()
+    expect(parent).to_have_count(0)
+    tabs.nth(1).click()
+    expect(parent).to_have_attribute('aria-expanded', 'false')
+    reload_editor(page)
+    expect(parent).to_have_attribute('aria-expanded', 'false')
+    parent.press('Space')
+    expect(child).to_have_attribute('aria-expanded', 'true')
+    expect(sibling).to_have_attribute('aria-expanded', 'false')
+    expect(nested_row).to_be_visible()

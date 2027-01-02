@@ -7,6 +7,8 @@ export type AssemblyModelTreeRow = {
   depth: number;
   kind: 'group' | 'instance';
   visible: boolean;
+  expanded?: boolean;
+  forcedOpen?: boolean;
 };
 
 export function buildAssemblyModelTree(
@@ -14,6 +16,7 @@ export function buildAssemblyModelTree(
   groups: readonly AssemblyGroup[],
   filter: string,
   hidden: ReadonlySet<string> = new Set(),
+  collapsed: ReadonlySet<string> = new Set(),
 ): {rows: AssemblyModelTreeRow[]; total: number; visible: number} {
   const childrenByParent = new Map<string | undefined, Omit<AssemblyModelTreeRow, 'depth' | 'visible'>[]>();
   function addChildren(items: readonly (AssemblyGroup | AssemblyInstance)[], kind: AssemblyModelTreeRow['kind']) {
@@ -28,13 +31,21 @@ export function buildAssemblyModelTree(
   addChildren(instances, 'instance');
 
   const query = filter.trim().toLowerCase();
+  const filtering = query.length > 0;
   const rows: AssemblyModelTreeRow[] = [];
   function visit(parentId: string | undefined, depth: number, ancestorMatches: boolean) {
     for (const row of childrenByParent.get(parentId) ?? []) {
       const matches = ancestorMatches || row.name.toLowerCase().includes(query);
       const index = rows.length;
-      rows.push({...row, depth, visible: row.kind === 'group' || !hidden.has(row.id)});
-      if (row.kind === 'group') visit(row.id, depth + 1, matches);
+      const treeRow: AssemblyModelTreeRow = {
+        ...row, depth, visible: row.kind === 'group' || !hidden.has(row.id),
+      };
+      rows.push(treeRow);
+      if (row.kind === 'group' && childrenByParent.has(row.id)) {
+        treeRow.expanded = filtering || !collapsed.has(row.id);
+        if (filtering) treeRow.forcedOpen = true;
+        if (treeRow.expanded) visit(row.id, depth + 1, matches);
+      }
       if (!matches && rows.length === index + 1) rows.pop();
     }
   }

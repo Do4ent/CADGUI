@@ -256,7 +256,7 @@ function Editor({documents}:{documents:ReturnType<typeof useEditorDocuments>}){c
  // They reconcile faces, but must not consume a pending new-body request.
  useEffect(()=>{setExactSelection(current=>exactRuntime.reconcile(current,documents.exactModel))},[exactRuntime,documents.exactModel,exactVersion]);
  const [filter,setFilter]=useState('');
- const occurrenceTree=useAssemblyTree(documents.activeId,documents.tabs,tab==='Сборка',assemblyInstances,assemblyGroups,filter);
+ const occurrenceTree=useAssemblyTree(documents.activeId,documents.tabs,tab==='Сборка',assemblyInstances,assemblyGroups,filter,documents.recoveryPending);
  const componentCount=items.length+occurrenceTree.total;
  const visibleCount=items.filter(item=>item.visible).length+occurrenceTree.visible;
  function selectOccurrence(id:string){
@@ -370,11 +370,30 @@ if(e.key==='Escape'){occurrenceTree.select(undefined);setMenu(null);setShortcutH
    {id==='loft'?'Поверхность по сечениям':'Поверхность по траектории'}
   </button>)}
  </Dialog>}<main ref={panelActions.root} className="workspace"><DockManager resetRequest={dockPanelRequest} panels={{tree:<> <div className="tree-search"><Search size={14}/><input placeholder="Фильтр компонентов" value={filter} onChange={e=>setFilter(e.target.value)}/></div><div className="tree" ref={treeRef} tabIndex={0} onKeyDown={event=>{
-  if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+  if(!['ArrowDown','ArrowUp','Home','End','ArrowLeft','ArrowRight'].includes(event.key))return;
   const nodes=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role=treeitem]'));
   const index=nodes.indexOf(event.target as HTMLElement);
   if(index<0&&event.target!==event.currentTarget)return;
   event.preventDefault();
+  if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+    const current=nodes[index];
+    if(!current?.dataset.groupId&&!current?.dataset.occurrenceId)return;
+    const level=Number(current.getAttribute('aria-level'));
+    const expanded=current.getAttribute('aria-expanded');
+    const right=event.key==='ArrowRight';
+    if(current.dataset.groupId&&expanded===(right?'false':'true')&&!filter.trim()){
+      occurrenceTree.toggleGroup(current.dataset.groupId);
+    }else if(right&&expanded==='true'){
+      const child=nodes[index+1];
+      if(Number(child?.getAttribute('aria-level'))===level+1){
+        child.focus();
+        if(child.dataset.occurrenceId)selectOccurrence(child.dataset.occurrenceId);
+      }
+    }else if(!right&&level>1){
+      nodes.slice(0,index).reverse().find(node=>node.dataset.groupId&&Number(node.getAttribute('aria-level'))===level-1)?.focus();
+    }
+    return;
+  }
   const currentNode=nodes.find(node=>node.dataset.treeId===selected||
     (occurrenceTree.selected&&node.dataset.occurrenceId===occurrenceTree.selected.id));
   const next=event.key==='End'?nodes.at(-1):event.key==='Home'?nodes[0]:index<0?currentNode??nodes[0]:
@@ -385,7 +404,7 @@ if(e.key==='Escape'){occurrenceTree.select(undefined);setMenu(null);setShortcutH
   else if(next?.dataset.treeId)selectWithModifiers(next.dataset.treeId,event,nodes.flatMap(n=>n.dataset.treeId?[n.dataset.treeId]:[]));
  }} role="tree" aria-multiselectable="true" aria-label="Компоненты модели"><div className="environment-tree-label">{(environmentDetails[tab]?.groups||[]).join(" · ")}</div><div className="tree-root"><ChevronDown size={14}/> 📁 {environmentDetails[tab]?.root||"Документ"} · {documents.document.name} <small>{componentCount}</small></div>{[...new Set(items.map(x=>x.group))].map(g=><div key={g}><div className="tree-group"><ChevronDown size={13}/> 📂 {g}</div>{items.filter(x=>x.group===g&&x.name.toLowerCase().includes(filter.toLowerCase())).map(x=><div key={x.id} className={'tree-item '+(selection.selectedIds.includes(x.id)?'selected':'')} role="treeitem" aria-selected={selection.selectedIds.includes(x.id)} tabIndex={selected===x.id||(!selected&&items[0]?.id===x.id)?0:-1} data-tree-id={x.id} onClick={event=>selectWithModifiers(x.id,event)} onKeyDown={e=>{if(e.target!==e.currentTarget)return;const nodes=Array.from(treeRef.current?.querySelectorAll<HTMLElement>('[data-tree-id]')||[]);if(e.key==='Enter'||e.key===' '){e.preventDefault();selectWithModifiers(x.id,e,nodes.map(node=>node.dataset.treeId!))}else if(e.key==='F10'&&e.shiftKey||e.key==='ContextMenu'){e.preventDefault();const r=e.currentTarget.getBoundingClientRect();if(!selection.selectedIds.includes(x.id))setSelected(x.id);setMenu({x:r.left+24,y:r.top+20,id:x.id,kind:'component'})}}} onContextMenu={e=>{e.preventDefault();if(!selection.selectedIds.includes(x.id))setSelected(x.id);setMenu({x:e.clientX,y:e.clientY,id:x.id,kind:'component'})}}><button title={x.visible?'Скрыть':'Показать'} onClick={e=>{e.stopPropagation();patch(x.id,{visible:!x.visible})}}>{x.visible?<Eye size={14}/>:<EyeOff size={14}/>}</button><Box size={14} className="part-icon"/><span>{x.name}</span></div>)}</div>)}
  <AssemblyModelTree rows={occurrenceTree.rows} selectedId={occurrenceTree.selected?.id}
-   onSelect={selectOccurrence} onToggle={occurrenceTree.toggle}/>
+   onSelect={selectOccurrence} onToggle={occurrenceTree.toggle} onToggleGroup={occurrenceTree.toggleGroup}/>
  </div><div className="pane-footer"><ModelTreeCount total={componentCount} visible={visibleCount}/></div> </>,properties:<><div ref={propertiesRef} data-property-editor="true" aria-label="Редактор свойств"> {tab==='Сборка'&&<AssemblyInstancesPanel onClearance={clearance.open} clearanceReason={clearance.reason} onInterference={interference.open} interferenceReason={interference.reason} onPattern={pattern.open} patternReason={pattern.reason} renderDrive={motion.open} key={'assembly-'+documents.activeId} instances={assemblyInstances} displayInstances={solvedAssemblyInstances} groups={assemblyGroups} paths={assemblyHierarchy.paths} world={assemblyHierarchy.world} onGroupsChange={documents.setAssemblyGroups} mates={assemblyMates} bodies={documents.exactModel.bodies} onChange={documents.setAssemblyInstances} creationPickActive={creatingMate&&!!facePick} canCreateMate={hasFixedMatePair} onCreateMate={()=>runCommand('mate')} onDetach={documents.detachAssemblyMate} onEditParameter={documents.setAssemblyMateParameter} inspectPlanarFaces={inspectAssemblyPlanarFaces} onViewportPick={setEditFacePick} onFaceHighlights={setEditFaceHighlights}/>} {tab!=='Чертёж'&&<SketchPanel bodyBooleanCreateRequest={bodyBooleanRequest?.documentId===documents.activeId?bodyBooleanRequest:null} onBodyBooleanRequestHandled={id=>setBodyBooleanRequest(current=>current?.id===id?null:current)} fusionCreateRequest={fusionRequest?.documentId===documents.activeId?fusionRequest.id:0} onFusionRequestHandled={()=>setFusionRequest(null)} revolutionCreateRequest={revolutionRequest?.documentId===documents.activeId?revolutionRequest.id:0} onRevolutionRequestHandled={()=>setRevolutionRequest(null)} key={'sketch-'+documents.activeId} state={documents.sketchModel} exactModel={documents.exactModel} documentId={documents.activeId} revision={documents.document} onChange={(source,exact,current,choose)=>documents.setSketchModel(source,exact,undefined,current,choose)} onSelectBody={bodyId=>{selectExactBody(documents.activeId,bodyId);setSelected(null);setSelectedAnnotationId(null)}}/>}{tab!=='Чертёж'&&<ExactModelPanel runtime={exactRuntime} onSelectBody={bodyId=>selectExactBody(documents.activeId,bodyId)} key={'exact-'+documents.activeId} state={documents.exactModel} onChange={documents.setExactModel} selected={exactSelection} onSelect={value=>{acceptExactSelection(value);if(value){setSelected(null);setSelectedAnnotationId(null)}}} documentId={documents.activeId} revision={documents.document}/>}{tab!=='Чертёж'&&<ModelAnnotationPanel key={documents.activeId} state={documents.modelAnnotations} items={items} selectedId={selectedAnnotationId} onSelect={id=>{setSelectedAnnotationId(id);if(id){setExactSelection(null);setSelected(null)}}} onChange={documents.setModelAnnotations} selectedComponentId={selected} createRequest={annotationCreateRequest}/>}<EnvironmentPanel tab={tab} selectedName={current?.name} onDemo={name=>{const aliases:Record<string,string>={"Изолировать":"isolate","Вписать":"fit","Рёбра":"wire"};const id=aliases[name];if(id){runCommand(id)}else{log("Команда среды «"+tab+"»: "+name+" (демонстрация)")}}}/> {current?<div className="properties"><div className="selected-name"><Box size={26}/><div><strong>{current.name}</strong><small>{current.kind} · {current.id}</small></div></div><label>Имя компонента<input value={current.name} onChange={e=>patch(current.id,{name:e.target.value})}/></label><label>Группа<input value={current.group} onChange={e=>patch(current.id,{group:e.target.value})}/></label>{current.kind==='box'||current.kind==='cylinder'||current.kind==='pipe'?<>
  <div className="section-heading">Положение (мм)</div><p>{current.pos.join(' · ')}</p>
  <div className="section-heading">Размеры (мм)</div><p>{(current.kind==='box'?current.size:current.size.slice(0,2)).join(' × ')}</p>

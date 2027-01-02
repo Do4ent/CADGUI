@@ -1,42 +1,53 @@
-import {Box, ChevronDown, Eye, EyeOff} from 'lucide-react';
+import {Box, ChevronDown, ChevronRight, Eye, EyeOff} from 'lucide-react';
 import type {KeyboardEvent} from 'react';
 
 import type {AssemblyModelTreeRow} from './buildAssemblyModelTree';
+import './assemblyModelTree.css';
 
 interface AssemblyModelTreeProps {
   rows: readonly AssemblyModelTreeRow[];
   selectedId?: string;
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
+  onToggleGroup: (id: string) => void;
 }
 
-export function AssemblyModelTree({rows, selectedId, onSelect, onToggle}: AssemblyModelTreeProps) {
-  const activeId = rows.find(row => row.kind === 'instance' && row.id === selectedId)?.id
-    ?? rows.find(row => row.kind === 'instance')?.id;
+function activateOnKey(event: KeyboardEvent<HTMLDivElement>, action: () => void) {
+  if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+  event.preventDefault();
+  action();
+}
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>, id: string) {
-    if (event.target !== event.currentTarget) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onSelect(id);
-      return;
-    }
-  }
+export function AssemblyModelTree({rows, selectedId, onSelect, onToggle, onToggleGroup}: AssemblyModelTreeProps) {
+  const activeRow = rows.find(row => row.kind === 'instance' && row.id === selectedId)
+    ?? rows.find(row => row.kind === 'instance')
+    ?? rows[0];
 
   return <>{rows.map(row => {
     const indent = row.depth * 15;
     if (row.kind === 'group') {
-      return <div key={`group:${row.id}`} className="tree-group" style={{paddingLeft: 15 + indent}}>
-        <ChevronDown size={13} aria-hidden="true"/> 📂 <span>{row.name}</span>
+      const canToggle = row.expanded !== undefined && !row.forcedOpen;
+      const Chevron = row.expanded ? ChevronDown : ChevronRight;
+      const toggle = canToggle ? () => onToggleGroup(row.id) : undefined;
+      return <div key={`group:${row.id}`} className={canToggle ? 'tree-group assembly-tree-toggle' : 'tree-group'}
+        role="treeitem" aria-label={row.name} aria-level={row.depth + 1} aria-expanded={row.expanded}
+        tabIndex={row === activeRow ? 0 : -1} data-group-id={row.id}
+        title={row.forcedOpen ? 'Группа раскрыта для показа результатов поиска' : undefined}
+        style={{paddingLeft: 15 + indent}} onClick={toggle}
+        onKeyDown={toggle ? event => activateOnKey(event, toggle) : undefined}>
+        <span className="assembly-tree-chevron" aria-hidden="true">
+          {row.expanded !== undefined && <Chevron size={13}/>}
+        </span>
+        <span aria-hidden="true">{row.expanded ? '📂' : '📁'}</span> <span>{row.name}</span>
       </div>;
     }
 
     const selected = row.id === selectedId;
     return <div key={`instance:${row.id}`} className={selected ? 'tree-item selected' : 'tree-item'}
       role="treeitem" aria-selected={selected} aria-level={row.depth + 1}
-      tabIndex={row.id === activeId ? 0 : -1} data-occurrence-id={row.id}
+      tabIndex={row === activeRow ? 0 : -1} data-occurrence-id={row.id}
       style={{paddingLeft: 30 + indent}} onClick={() => onSelect(row.id)}
-      onKeyDown={event => handleKeyDown(event, row.id)}>
+      onKeyDown={event => activateOnKey(event, () => onSelect(row.id))}>
       <button type="button" title={row.visible ? 'Скрыть' : 'Показать'} onClick={event => {
         event.stopPropagation();
         onToggle(row.id);
