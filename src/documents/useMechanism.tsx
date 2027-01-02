@@ -92,7 +92,7 @@ export function useMechanism(source: CadDocument, enabled: boolean, apply: (mate
   const canApply=!!result&&collision.canApply&&displayed!==initial;
   function configure(change: Partial<Pick<Session,'collision'|'steps'|'range'|'draft'>>) {
     setError('');
-    setSession(previous=>previous===active?{...previous,checked:false,range:undefined,...change}:previous);
+    setSession(previous=>previous&&previous===active?{...previous,checked:false,range:undefined,...change}:previous);
   }
   return {drag, collisionPair:collision.pair, mates:result?.mates, open:(m:AssemblyMate)=>m.followerId===id?
     <fieldset style={{display:'grid',gap:6,minWidth:0,padding:8,border:'1px solid var(--accent,#287db4)'}}>

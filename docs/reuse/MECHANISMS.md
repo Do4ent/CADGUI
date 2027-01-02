@@ -29,8 +29,46 @@ drag discards the preview. Changing documents also ends the session. Closure
 is local to this edit. Arbitrary multi-link loops and persistent endpoint
 constraints remain outside this command.
 
+## Collision control
+
+Open **Контроль столкновений** in the drive panel. Each drive starts with
+the check off. The three active modes use the current mate limits, solved
+world positions and closure settings.
+
+- **Предупреждать** checks the requested pose after input settles. A positive
+  common volume highlights the first colliding pair and displays its names and
+  volume in mm³. Applying that pose remains possible after the warning.
+- **Остановиться при столкновении** checks from the committed drive value
+  towards the target. The target field retains the request. The viewport and
+  position display stop at the last clear sample. Apply commits only that
+  sampled pose. An initial collision, failed or cancelled check prevents Apply.
+- **Проверить траекторию** checks a specified range in either direction.
+  Choose the start, end and number of intervals, then press the analysis
+  button. The preview shows the first sampled collision or the last clear
+  pose. This mode does not commit any movement.
+
+Stop and path checks divide the range into 1–200 equal intervals (20 by
+default), including both endpoints. A zero-length range checks a single pose.
+Short collisions between samples can be missed. The reported first hit is
+the first sampled interference, with no interpolation of the time of contact.
+For example, a 0–10 mm sweep with ten intervals checks 0, 1, 2, …, 10 mm.
+If 3 mm is the first positive sample, Stop previews 2 mm and Path shows 3 mm.
+
+The scan checks active moving solids against stationary solids, including
+hidden occurrences. It excludes suppressed outputs, surfaces, pairs within
+the same rigid moving chain and pairs that remain stationary. A child held
+by closure and its descendants are stationary. Use the whole-assembly
+interference command to check unrelated pairs. Unavailable bounds fall back
+to the OCCT solid check. Face contact alone does not count as a collision.
+Changing the drive request discards pending worker results. Cancelling the
+check leaves the drive session open. Cancelling movement restores the document.
+
 ## Regression checks
 
 Run `node src/documents/mechanism.test.cjs` for drive and residual checks.
 Run `pytest -q e2e/test_mechanism.py` against the preview server for pointer
 movement, limits, cancellation, compensation, serialization and history.
+
+Run `node src/documents/motionCollision.test.cjs` for sampled drive checks
+and `python -m pytest -q e2e/test_motion_collision.py` for warning, stop,
+range analysis, saved document equality and undo/redo.
