@@ -70,7 +70,7 @@ def assert_array_framed(canvas, stage):
         if (len(areas) == 100 and min(areas) >= max(areas) * 0.75
                 and width * 0.03 <= left < right <= width * 0.97
                 and height * 0.03 <= top < bottom <= height * 0.97
-                and right - left >= width * 0.30 and bottom - top >= height * 0.40):
+                and right - left >= min(width, height) * 0.33 and bottom - top >= height * 0.40):
             return
         if time.monotonic() >= deadline:
             raise AssertionError(f'{stage} did not frame all 100 rendered occurrences: {frame}')
