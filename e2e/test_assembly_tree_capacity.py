@@ -1,4 +1,4 @@
-"""Exercise both assembly document limits with one shared exact body."""
+"""Exercise assembly capacity and viewport framing with one shared exact body."""
 
 import base64
 import json
@@ -140,3 +140,63 @@ def test_full_capacity_tree_search_and_round_trip(page, tmp_path):
     saved = save_document(page, tmp_path, 'capacity-saved.json')
     assert saved['assemblyGroups'] == groups
     assert saved['assemblyInstances'] == parts
+
+
+def test_thousand_shared_occurrences_import_search_and_save(page, tmp_path):
+    prepare(page)
+    page.get_by_title('Новый документ', exact=True).click()
+    create_box(page, size=(6, 6, 6))
+    doc = save_document(page, tmp_path, 'shared-source.json')
+    body = doc['exactModel']['bodies'][0]
+    body['visible'] = False
+    groups = [
+        dict(id=f'array-{i}', name=f'Секция {i}',
+             position=[i % 5 * 120, i // 5 * 120, 0], rotation=[0, 0, 0])
+        for i in range(10)
+    ]
+    parts = [
+        dict(id=f'copy-{i:04}', parentId=groups[i // 100]['id'],
+             sourceBodyId=body['id'], name=f'Пластина {i}', designation=f'ПЛ-{i:04}',
+             position=[i % 10 * 12, i // 10 % 10 * 12, 0], rotation=[0, 0, 0])
+        for i in range(1000)
+    ]
+    doc.update(schemaVersion=60, assemblyGroups=groups, assemblyInstances=parts)
+    fixture = tmp_path / 'shared-array.json'
+    fixture.write_text(json.dumps(doc), encoding='utf-8')
+
+    page.get_by_role('button', name='Сборка', exact=True).click()
+    panel = page.get_by_role('region', name='Вхождения деталей', exact=True)
+    add_occurrence = panel.get_by_role('button', name='Добавить вхождение', exact=True)
+    expect(add_occurrence).to_be_enabled()
+    tabs = page.get_by_role('tablist', name='Документы').get_by_role('tab')
+    count = tabs.count()
+    heap_before = page.evaluate('performance.memory?.usedJSHeapSize ?? null')
+    start = time.monotonic()
+    page.get_by_label('Импорт документа JSON', exact=True).set_input_files(str(fixture))
+    expect(tabs).to_have_count(count + 1, timeout=120000)
+    tree = page.get_by_role('tree', name='Компоненты модели')
+    rows = tree.locator('[data-occurrence-id]')
+    expect(rows).to_have_count(1000, timeout=120000)
+    meshes = page.locator('.view-wrap').locator('[data-assembly-instance][data-occurrence-visible="true"]')
+    expect(meshes).to_have_count(1000, timeout=120000)
+    expect(meshes.and_(page.locator('[data-assembly-instance="copy-0999"]'))).to_be_attached()
+    load_ms = (time.monotonic() - start) * 1000
+    heap_after = page.evaluate('performance.memory?.usedJSHeapSize ?? null')
+    print(f'1000 assembly occurrences import to ready: {load_ms:.0f} ms')
+    if heap_before is not None and heap_after is not None:
+        print(f'Browser JS heap before and after import: {heap_before:,} and {heap_after:,} bytes')
+
+    expect(add_occurrence).to_be_disabled()
+    search = page.get_by_placeholder('Фильтр компонентов')
+    search.fill('пл-0999')
+    expect(rows).to_have_count(1)
+    expect(rows).to_have_attribute('data-occurrence-id', 'copy-0999')
+    expect(tree.locator('[data-group-id]')).to_have_attribute('data-group-id', 'array-9')
+    search.clear()
+    expect(rows).to_have_count(1000)
+
+    saved = save_document(page, tmp_path, 'shared-array-saved.json')
+    assert saved['schemaVersion'] == doc['schemaVersion']
+    assert saved['assemblyGroups'] == groups
+    assert saved['assemblyInstances'] == parts
+    assert saved['exactModel']['bodies'] == [body]
